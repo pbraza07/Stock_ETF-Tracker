@@ -130,7 +130,11 @@ PERSISTED_TABLE_RENAMES = {
 }
 
 
-MAX_PROFIT_SAVED_COLUMNS = list(dict.fromkeys(MAX_PROFIT_SAVED_COLUMNS + RECESSION_SAVED_COLUMNS))
+MAX_PROFIT_SAVED_COLUMNS = list(dict.fromkeys([
+    "Rank", "Sector rank", "Symbol", "Name", "Sector", "Score", "Peers incl. stock",
+    "1M", "3M", "6M", "Acceleration (pp)", "Momentum data date", "Model run date",
+    *MAX_PROFIT_SAVED_COLUMNS, *RECESSION_SAVED_COLUMNS,
+]))
 
 
 def _primary_factor_columns(kind):
@@ -139,6 +143,19 @@ def _primary_factor_columns(kind):
 
 def _display_evidence(table):
     return table.reindex(columns=MAX_PROFIT_SAVED_COLUMNS).rename(columns=PERSISTED_TABLE_RENAMES)
+
+
+def momentum_evidence(table, market):
+    from current_stock_ranks import rank_snapshot
+    ranked, date, _ = rank_snapshot(market, "Sustained momentum")
+    acceleration, _, _ = rank_snapshot(market, "Improving momentum")
+    evidence = ranked.set_index("Symbol")
+    out = table.copy()
+    for column in ["Sector rank", "Score", "Peers incl. stock", "1M", "3M", "6M"]:
+        out[column] = out.Symbol.map(evidence[column])
+    out["Acceleration (pp)"] = out.Symbol.map(acceleration.set_index("Symbol")["Acceleration (pp)"])
+    out["Momentum data date"] = str(date.date()) if pd.notna(date) else None
+    return out
 
 
 def _legacy_factor_run(table, kind):
@@ -208,7 +225,7 @@ def _ranking_factor_config(display):
             "Consistency Score (10%)", "Consistency Score (5%)",
         }
     ]
-    for column in percent_columns:
+    for column in percent_columns + ["1M", "3M", "6M"]:
         config[column] = st.column_config.NumberColumn(format="%.2f%%")
 
     for column in display.columns:
@@ -277,23 +294,17 @@ def render_persisted_ranked_table(kind, market):
                 break
         st.caption("Older saved runs may lack comparison values. Recalculate Top 5 to generate both sets of scores for every eligible stock.")
     targets = load_targets(tuple(table.Symbol.astype(str)))
-    display = _persisted_display_table(table, kind, market, targets)
+    enriched = momentum_evidence(table, market)
+    enriched["Model run date"] = generated
+    display = _persisted_display_table(enriched, kind, market, targets)
     if kind == "Max Profit":
         st.caption("Added recession scores are comparison evidence; Max-Profit ranking and its formula remain unchanged. Recession factor weights belong to the recession formula.")
         if "Defense Score" not in table.columns:
             st.info("This saved run did not retain recession evidence. Recalculate Top 5 to populate the added columns.")
     with st.expander("How to read analyst targets and dates"):
         st.caption(TARGET_HELP)
-    show_details = st.toggle("Show all ranking evidence and source dates", value=True,
-                             key="ranking_full_evidence_" + kind)
-    compact = [c for c in display.columns if c in {
-        "Rank", "Ticker", "Company", "Sector", "Current Price", "Target Price Median",
-        "Median Target Upside %"} or c.startswith("Final ")]
-    shown = display if show_details else display[compact]
-    if not show_details:
-        st.caption("Summary view. Enable all evidence to inspect every factor, target, and source date.")
     st.dataframe(
-        shown,
+        display,
         hide_index=True,
         column_config=_ranking_factor_config(display),
         width="stretch",
@@ -515,7 +526,9 @@ def render_ranked_table(
     st.caption(str(result["metadata"]))
     for warning in result.get("warnings", []):
         st.caption(warning)
-    display = _display_evidence(table)
+    enriched = momentum_evidence(table, market)
+    enriched["Model run date"] = result["metadata"].get("Ranking Generated")
+    display = _display_evidence(enriched)
     st.dataframe(
         display,
         hide_index=True,

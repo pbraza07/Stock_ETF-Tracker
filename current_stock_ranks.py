@@ -1,6 +1,5 @@
 """Sector-relative screens using comparable, dated stock returns."""
 import numpy as np
-from ranking_column_help import HELP
 import pandas as pd
 
 SCREENS = {
@@ -56,13 +55,29 @@ def render_current_ranks(snapshot):
         ranked = ranked.loc[ranked.Sector == sector]
     if st.checkbox("Show top five per sector", value=True):
         ranked = ranked.loc[ranked["Sector rank"] <= 5]
-    columns = ["Sector", "Sector rank", "Symbol", "Name", "Score", "Peers incl. stock", *PERIODS]
-    if "Acceleration (pp)" in ranked:
-        columns.append("Acceleration (pp)")
-    st.dataframe(ranked[columns], hide_index=True, width="stretch", column_config={
-        field: (st.column_config.NumberColumn(format="%.2f%%", help=HELP[field]) if field in PERIODS
-                else st.column_config.Column(help="Sector-relative score from 0 to 100. " + SCREENS[screen]
-                                             if field == "Score" else HELP[field]))
-        for field in columns
-    })
+    from top12_ui import (_latest_persisted_run, _persisted_display_table,
+                          _ranking_factor_config, load_targets)
+    ranked = ranked.copy()
+    ranked["Momentum data date"] = str(date.date())
+    if "Acceleration (pp)" not in ranked:
+        accelerating, _, _ = rank_snapshot(snapshot, "Improving momentum")
+        ranked["Acceleration (pp)"] = ranked.Symbol.map(accelerating.set_index("Symbol")["Acceleration (pp)"])
+    # Each ticker gets one complete model observation, with its original date.
+    runs = []
+    for kind in ("Recession", "Max Profit"):
+        _, run, holdings = _latest_persisted_run(kind)
+        if run and not holdings.empty:
+            holdings = holdings.copy()
+            holdings["Model run date"] = (run.get("Metadata") or {}).get("Ranking Generated") or run.get("Timestamp")
+            runs.append(holdings)
+    if runs:
+        evidence = pd.concat(runs).sort_values("Model run date", kind="stable").drop_duplicates("Symbol", keep="last")
+        fields = evidence.columns.difference([*ranked.columns, "Rank", "Why Selected", "Price"])
+        ranked = ranked.join(evidence.set_index("Symbol")[fields], on="Symbol")
+    ranked["Why Selected"] = SCREENS[screen]
+    display = _persisted_display_table(ranked, "Current", snapshot, load_targets(tuple(ranked.Symbol)))
+    config = _ranking_factor_config(display)
+    config["Score"]["help"] = "Sector-relative score from 0 to 100. " + SCREENS[screen]
+    st.dataframe(display, hide_index=True, width="stretch", column_config=config)
+    st.caption("Sector rank follows the selected momentum method. Rank applies to the two strategy lists. Model evidence appears for matched stocks from saved strategy runs.")
     st.caption("Scores run from 0 to 100 within each sector. Even the leader can have negative returns. Rankings use the latest snapshot date, require complete inputs and at least two eligible stocks per sector, and share ranks for ties.")

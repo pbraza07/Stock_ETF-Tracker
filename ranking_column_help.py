@@ -65,3 +65,9 @@ for p in (10, 25, 50, 75, 90):
 for p, weight in [(50, 20), (75, 15)]:
     HELP[f"Future P{p} Score ({weight}%)"] = f"Ranks each stock’s {p}th-percentile modeled annual return against the other eligible stocks."
     HELP[f"P{p} Projected Profit"] = f"{p}th-percentile modeled dollar gain or loss on a $100,000 starting investment over five years."
+
+HELP.update({
+    "Score": "Sector-relative momentum score, from 0 to 100. The two strategy tables show sustained momentum.",
+    "Momentum data date": "Snapshot date used to calculate momentum and peer standings.",
+    "Model run date": "When the displayed strategy scores and model projections were generated.",
+})
