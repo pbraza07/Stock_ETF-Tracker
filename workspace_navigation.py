@@ -8,6 +8,7 @@ DESTINATIONS = {
     "Recession Indicators": ("Markets", "Economy signals", "Explore indicators that track changes in the economy over time."),
     "◈ Market Navigator": ("Research", "Find a stock", "Enter a company’s ticker (its trading symbol) to see past returns and analyst estimates."),
     "⚖ Stock & ETF Comparison": ("Research", "Compare investments", "Choose stocks or exchange-traded funds (ETFs) to compare over the same dates."),
+    "Stock Ranks based on current market data": ("Research", "Stock Ranks based on current market data", "Compare the latest stock returns within each sector."),
     "Favorite Picks": ("Research", "Sector rankings", "See how stocks rank within each industry group, or run a fresh ranking."),
     "◈ Sector Performance": ("Research", "Compare sectors", "Choose a time period to compare returns across industry groups."),
     "Quality Growth & Return Opportunities": ("Research", "Find quality and growth stocks", "Explore companies by growth, financial quality and risk."),

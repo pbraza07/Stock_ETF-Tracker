@@ -2623,6 +2623,7 @@ _top_tab_labels = [
     "Recession Indicators",
     "Quality Growth & Return Opportunities",
     "🔔 Alerts & Help",
+    "Stock Ranks based on current market data",
 ]
 from runtime_performance import preserve_navigation_state
 preserve_navigation_state()
@@ -2631,7 +2632,7 @@ if bool(st.session_state.pop("future_projection_focus", False)):
 # Register navigation before consulting it: frontend tab state resolves here.
 from workspace_navigation import render_navigation
 _workspace_tabs = render_navigation(_top_tab_labels)
-news_tab, market_tab, favorite_tab, portfolio_tab, future_tab, compare_tab, sector_tab, recession_tab, quality_tab, alerts_tab = _workspace_tabs
+news_tab, market_tab, favorite_tab, portfolio_tab, future_tab, compare_tab, sector_tab, recession_tab, quality_tab, alerts_tab, current_ranks_tab = _workspace_tabs
 _active_workspace = next((label for label, tab in zip(_top_tab_labels, _workspace_tabs) if tab.open), "📰 Market News")
 
 if _active_workspace not in ("📰 Market News", "Recession Indicators"):
@@ -2725,6 +2726,10 @@ if news_tab.open:
     with news_tab:
         from market_news_ui import render_market_news
         render_market_news()
+
+if current_ranks_tab.open:
+    from current_stock_ranks import render_current_ranks
+    render_current_ranks(snapshot)
 
 if quality_tab.open:
     with quality_tab:
