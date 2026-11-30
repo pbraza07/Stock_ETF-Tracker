@@ -67,3 +67,11 @@ payload = dict(stocks=stocks,groups=groups,dates=dates,updated=meta['updated_at_
                api=os.environ.get('RANKFOLIO_QUOTE_URL','').rstrip('/'))
 (OUT/'market.json').write_text(json.dumps(payload,allow_nan=False,separators=(',',':')))
 print('RankFolio stocks:',len(stocks),'ranking rows:',[len(g) for g in groups])
+
+# The initial rankings, styles and UI travel in the first CDN response.
+page = (OUT/'index.html').read_text().replace('<link rel="preload" href="market.json" as="fetch" crossorigin>', '')
+page = page.replace('<link rel="stylesheet" href="style.css">', '<style>' + (OUT/'style.css').read_text() + '</style>')
+page = page.replace('<script defer src="app.js"></script>', '')
+initial = json.dumps(payload, allow_nan=False, separators=(',', ':')).replace('<', r'\u003c')
+script = (OUT/'app.js').read_text().replace("fetch('market.json').then(r=>{if(!r.ok)throw Error();return r.json()})", 'Promise.resolve(' + initial + ')')
+(OUT/'index.html').write_text(page.replace('</body>', '<script>' + script + '</script></body>'))
