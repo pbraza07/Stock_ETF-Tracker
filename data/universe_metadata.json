@@ -1,14 +1,18 @@
 {
-  "refreshed_at_et": "2026-11-29T23:04:22.913090-05:00",
-  "refreshed_at_display_et": "Nov 29, 2026 11:04:22 PM EST",
+  "refreshed_at_et": "2026-11-30T11:16:59.188066-05:00",
+  "refreshed_at_display_et": "Nov 30, 2026 11:16:59 AM EST",
   "timezone": "America/New_York",
   "source": "Nasdaq Stock Screener",
   "stock_market_cap_rule": "> $100B",
-  "stock_count": 158,
+  "stock_count": 161,
   "etf_count": 213,
-  "added_count": 0,
+  "added_count": 3,
   "removed_count": 0,
-  "added_symbols": [],
+  "added_symbols": [
+    "BNY",
+    "FTNT",
+    "SNDK"
+  ],
   "removed_symbols": [],
   "analyst_rating_change_count": 0,
   "analyst_rating_changes": []
