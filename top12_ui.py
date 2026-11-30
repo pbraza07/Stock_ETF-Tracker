@@ -5,6 +5,7 @@ import hashlib
 import json
 import logging
 from datetime import datetime, timezone
+from ranking_column_help import HELP
 import pandas as pd
 import numpy as np
 import streamlit as st
@@ -220,6 +221,8 @@ def _ranking_factor_config(display):
     for column in ["Target Price Low", "Target Price Median", "Target Price High", "Current Price Minus Low Target"]:
         if column in display:
             config[column] = st.column_config.NumberColumn(format="$%.2f")
+    for column in display.columns:
+        config.setdefault(column, st.column_config.Column())["help"] = HELP[column]
     return config
 
 

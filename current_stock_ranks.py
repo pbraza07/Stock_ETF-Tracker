@@ -1,5 +1,6 @@
 """Sector-relative screens using comparable, dated stock returns."""
 import numpy as np
+from ranking_column_help import HELP
 import pandas as pd
 
 SCREENS = {
@@ -59,6 +60,9 @@ def render_current_ranks(snapshot):
     if "Acceleration (pp)" in ranked:
         columns.append("Acceleration (pp)")
     st.dataframe(ranked[columns], hide_index=True, width="stretch", column_config={
-        field: st.column_config.NumberColumn(format="%.2f%%") for field in PERIODS
+        field: (st.column_config.NumberColumn(format="%.2f%%", help=HELP[field]) if field in PERIODS
+                else st.column_config.Column(help="Sector-relative score from 0 to 100. " + SCREENS[screen]
+                                             if field == "Score" else HELP[field]))
+        for field in columns
     })
     st.caption("Scores run from 0 to 100 within each sector. Even the leader can have negative returns. Rankings use the latest snapshot date, require complete inputs and at least two eligible stocks per sector, and share ranks for ties.")
