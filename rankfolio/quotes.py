@@ -1,0 +1,69 @@
+"""Read-only quote service. The static rankings load independently."""
+import json
+import math
+import os
+import re
+import threading
+import time
+from datetime import datetime, timedelta
+from functools import lru_cache
+from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
+from urllib.request import Request,urlopen
+from zoneinfo import ZoneInfo
+
+@lru_cache(maxsize=1024)
+def chart(symbol, interval, period, bucket):
+    url=f'https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range={period}&interval={interval}'
+    with urlopen(Request(url,headers={'User-Agent':'Mozilla/5.0'}),timeout=6) as response:
+        return json.load(response)['chart']['result'][0]
+
+def quote(symbol):
+    bucket=int(time.time()//120)
+    daily=chart(symbol,'1d','1mo',bucket)
+    meta=daily['meta']
+    tz=ZoneInfo(meta['exchangeTimezoneName'])
+    day=lambda t: datetime.fromtimestamp(t,tz).date().isoformat()
+    now=time.time()
+    today=day(now)
+    session=meta['currentTradingPeriod']['regular']
+    rows=[(day(t),p) for t,p in zip(daily['timestamp'],daily['indicators']['quote'][0]['close']) if p is not None]
+    trade=day(meta['regularMarketTime'])
+    previous=next(((d,p) for d,p in reversed(rows) if d<trade),None)
+    closed=trade<today or (day(session['end'])==trade and now>=session['end'])
+    close=next((p for d,p in reversed(rows) if d==trade and closed),None)
+    session_label='Regular session' if session['start']<=now<session['end'] else 'Outside regular session'
+    points=[]
+    try:
+        intra=chart(symbol,'5m','5d',bucket)
+        points=[[t,v] for t,v in zip(intra['timestamp'],intra['indicators']['quote'][0]['close']) if v is not None and day(t)==trade]
+    except (KeyError,ValueError,TypeError,OSError):
+        pass
+    return dict(price=meta['regularMarketPrice'],prev=previous[1] if previous else None,
+                prevDate=previous[0] if previous else None,close=close,trade=trade,today=today,
+                status=session_label,time=meta['regularMarketTime'],exchange=meta.get('fullExchangeName'),
+                currency=meta.get('currency'),points=points,range=[meta.get('regularMarketDayLow'),meta.get('regularMarketDayHigh')],
+                annual=[meta.get('fiftyTwoWeekLow'),meta.get('fiftyTwoWeekHigh')],volume=meta.get('regularMarketVolume'))
+
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.path=='/health':
+            status,payload=200,{'ok':True}
+        elif match:=re.fullmatch(r'/quote/([A-Z0-9][A-Z0-9.-]{0,11})',self.path):
+            try:
+                payload=quote(match[1])
+                status=200
+            except Exception:
+                status,payload=503,{'error':'Quote provider unavailable'}
+        else:
+            status,payload=404,{}
+        body=json.dumps(payload,allow_nan=False).encode()
+        self.send_response(status)
+        self.send_header('Content-Type','application/json')
+        self.send_header('Access-Control-Allow-Origin','*')
+        self.send_header('Cache-Control','public,max-age=90' if status==200 else 'no-store')
+        self.send_header('Content-Length',str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+if __name__=='__main__':
+    ThreadingHTTPServer(('0.0.0.0',int(os.environ.get('PORT','8001'))),Handler).serve_forever()

@@ -1,0 +1,69 @@
+"""Publish only RankFolio public assets and MarketScope stock research fields."""
+import json
+import math
+import os
+import shutil
+import sys
+from pathlib import Path
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from current_stock_ranks import rank_snapshot
+
+DATA = ROOT / 'data'
+OUT = ROOT / 'rankfolio-dist'
+OUT.mkdir(exist_ok=True)
+for asset in ('index.html','style.css','app.js'):
+    shutil.copy(Path(__file__).with_name(asset), OUT / asset)
+
+def number(value):
+    try:
+        n = float(value)
+        return round(n, 4) if math.isfinite(n) else None
+    except (TypeError, ValueError):
+        return None
+
+snapshot = pd.read_csv(DATA / 'market_snapshot.csv')
+stocks = {}
+for row in snapshot[snapshot.Type.eq('Stock')].fillna('').to_dict('records'):
+    symbol = row['Symbol']
+    stocks[symbol] = dict(name=row['Name'], sector=row['Sector'], price=number(row['Price']),
+                          change=number(row['1D']), date=row['Data As Of'], cap=number(row['MarketCap']),
+                          returns=[number(row[key]) for key in ('1M','3M','6M','YTD')])
+ranked, date, _ = rank_snapshot(snapshot, 'Sustained momentum')
+leaders = []
+for row in ranked.sort_values(['Sector rank','Score','Symbol'],ascending=[True,False,True]).to_dict('records'):
+    leaders.append(dict(symbol=row['Symbol'], rank=int(row['Sector rank']), score=number(row['Score']),
+                        sector=row['Sector'], driver=f"Momentum score {row['Score']:.1f}/100 across 1, 3 and 6 months."))
+groups = [leaders]
+dates = [str(date.date())]
+for kind in ('Recession','Max Profit'):
+    path = DATA / ('top12_' + kind.lower().replace(' ','_') + '_history.json')
+    runs = json.loads(path.read_text()).get('runs',[]) if path.exists() else []
+    rows = []
+    observed = None
+    for run in reversed(runs):
+        holdings = run.get('Holdings') or []
+        meta = run.get('Metadata') or {}
+        if meta.get('Selection Policy') != 'Top 5 per sector' or not holdings:
+            continue
+        if not all({'Rank','Symbol','Sector',kind+' Score'} <= set(h) for h in holdings):
+            continue
+        counts = {}
+        for h in sorted(holdings,key=lambda h: float(h['Rank'])):
+            sector,sym = h['Sector'],h['Symbol']
+            counts[sector] = counts.get(sector,0)+1
+            stocks.setdefault(sym, dict(name=h.get('Name') or sym,sector=sector,returns=[]))
+            rows.append(dict(symbol=sym,rank=counts[sector],sector=sector,score=number(h[kind+' Score']),
+                             driver=h.get('Why Selected') or f"Selected by the {kind} model.",
+                             drawdown=number(h.get('Maximum Drawdown %')),modelRank=h['Rank']))
+        observed = meta.get('Ranking Generated') or run.get('Timestamp')
+        break
+    groups.append(rows)
+    dates.append(observed)
+meta = json.loads((DATA / 'snapshot_metadata.json').read_text())
+payload = dict(stocks=stocks,groups=groups,dates=dates,updated=meta['updated_at_display_et'],
+               api=os.environ.get('RANKFOLIO_QUOTE_URL','').rstrip('/'))
+(OUT/'market.json').write_text(json.dumps(payload,allow_nan=False,separators=(',',':')))
+print('RankFolio stocks:',len(stocks),'ranking rows:',[len(g) for g in groups])
