@@ -21,7 +21,7 @@ def leader_runs():
     if git('rev-parse', '--is-shallow-repository').strip() == b'true':
         known = subprocess.run(['git', 'merge-base', '--is-ancestor', BASE, 'HEAD'], cwd=ROOT)
         if known.returncode:
-            git('fetch', '--shallow-since=2026-11-29', 'origin', 'main')
+            git('fetch', '--shallow-since=2026-11-29', 'https://github.com/pbraza07/Stock_ETF-Tracker.git', 'main')
     revisions = git('log', '--first-parent', '--reverse', '--format=%H', BASE+'..HEAD', '--', SNAPSHOT)
     for revision in [BASE, *revisions.decode().split()]:
         source = pd.read_csv(io.BytesIO(git('show', revision+':'+SNAPSHOT)))
