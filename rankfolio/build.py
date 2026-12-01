@@ -10,6 +10,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from current_stock_ranks import rank_snapshot
+from history import publish_history
 
 DATA = ROOT / 'data'
 OUT = ROOT / 'rankfolio-dist'
@@ -25,10 +26,19 @@ def number(value):
         return None
 
 snapshot = pd.read_csv(DATA / 'market_snapshot.csv')
+# Use the same completed calendar years and adjusted returns as MarketScope.
+end_year = pd.to_datetime(snapshot['Data As Of'], utc=True, errors='coerce').max().year - 1
+
+def annualized(row, years):
+    returns = [number(row.get(str(year))) for year in range(end_year-years+1,end_year+1)]
+    if any(r is None or r < -100 for r in returns):
+        return None
+    return round((math.prod(1+r/100 for r in returns)**(1/years)-1)*100, 2)
+
 stocks = {}
 for row in snapshot[snapshot.Type.eq('Stock')].fillna('').to_dict('records'):
     symbol = row['Symbol']
-    stocks[symbol] = dict(name=row['Name'], sector=row['Sector'], price=number(row['Price']),
+    stocks[symbol] = dict(cagr=[annualized(row,n) for n in (1,5,10,20)],name=row['Name'], sector=row['Sector'], price=number(row['Price']),
                           change=number(row['1D']), date=row['Data As Of'], cap=number(row['MarketCap']),
                           returns=[number(row[key]) for key in ('1M','3M','6M','YTD')])
 ranked, date, _ = rank_snapshot(snapshot, 'Sustained momentum')
@@ -63,7 +73,8 @@ for kind in ('Recession','Max Profit'):
     groups.append(rows)
     dates.append(observed)
 meta = json.loads((DATA / 'snapshot_metadata.json').read_text())
-payload = dict(stocks=stocks,groups=groups,dates=dates,updated=meta['updated_at_display_et'],
+publish_history(DATA, OUT)
+payload = dict(cagrYear=end_year,stocks=stocks,groups=groups,dates=dates,updated=meta['updated_at_display_et'],
                api=os.environ.get('RANKFOLIO_QUOTE_URL','').rstrip('/'))
 (OUT/'market.json').write_text(json.dumps(payload,allow_nan=False,separators=(',',':')))
 print('RankFolio stocks:',len(stocks),'ranking rows:',[len(g) for g in groups])

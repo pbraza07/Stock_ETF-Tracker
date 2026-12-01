@@ -46,8 +46,56 @@ controls.style.margin='0 0 12px';
 controls.innerHTML='<label>Sort by <select id="ordering" style="padding:8px;border:1px solid #cad1d5;border-radius:8px;background:white"><option value="score">Model score</option><option value="dailyHigh">Daily return · highest first</option><option value="dailyLow">Daily return · lowest first</option></select></label><details><summary style="padding:6px 0">How stocks are ranked</summary><p id="rankGuide"></p></details>';
 $('cards').before(controls);
 $('ordering').addEventListener('change',()=>{limit=18;update()});
+let changesOpen=false, historyFilter='All changes';
+const histories=new Map(), loadingHistory=new Set(), failedHistory=new Set();
+function cagrCard(stock){
+ const cells=[1,5,10,20].map((years,i)=>'<span>'+years+'Y<b>'+pct(stock.cagr?.[i])+'</b></span>').join('');
+ return '<span class="cagr"><small>Annualized return · through Dec '+data.cagrYear+'</small><span class="cagr-grid">'+cells+'</span></span>';
+}
+const historyPanel=document.createElement('section');
+historyPanel.hidden=true;
+historyPanel.innerHTML='<label>Show <select aria-label="Change type"><option>All changes</option><option>Added</option><option>Removed</option><option>Rank changed</option></select></label><p class="small"></p><div aria-live="polite"></div>';
+$('cards').before(historyPanel);
+historyPanel.querySelector('select').onchange=e=>{historyFilter=e.target.value;limit=18;renderHistory()};
+const changeTime=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
+function renderHistory(){
+ const category=mode, ledger=histories.get(category), output=historyPanel.querySelector('div');
+ const info=historyPanel.querySelector('p');
+ if(!ledger){
+   info.textContent='';$('more').hidden=true;
+   if(failedHistory.has(category)){output.innerHTML='<button id="retryHistory">Reload change history</button>';return}
+   output.textContent='Loading recorded ranking changes…';
+   if(loadingHistory.has(category))return;
+   loadingHistory.add(category);
+   fetch('changes-'+category+'.json').then(r=>{if(!r.ok)throw Error();return r.json()})
+     .then(value=>histories.set(category,value)).catch(()=>failedHistory.add(category))
+     .finally(()=>{loadingHistory.delete(category);if(changesOpen&&mode===category)renderHistory()});
+   return;
+ }
+ info.textContent=ledger.first?'All-sector model ranks · Baseline '+changeTime.format(new Date(ledger.first))+' · Latest observation '+changeTime.format(new Date(ledger.last)):'No recorded baseline yet.';
+ const type=([,,old,next])=>old==null?'Added':next==null?'Removed':'Rank changed';
+ const items=ledger.events.filter(event=>historyFilter==='All changes'||type(event)===historyFilter);
+ output.innerHTML=items.slice(0,limit).map(event=>{
+   const [stamp,symbol,old,next]=event;
+   return '<div class="change-row"><b>'+esc(symbol)+'</b><span>'+type(event)+' · '+(old==null?'#'+next:next==null?'from #'+old:'#'+old+' → #'+next)+'</span><small>'+changeTime.format(new Date(stamp))+'</small></div>'
+ }).join('')||'<p class="empty">No matching changes between recorded observations.</p>';
+ $('more').textContent='Show more changes';$('more').hidden=items.length<=limit;
+}
 function update(){
  if(!data)return;
+ document.body.classList.toggle('changes-view',changesOpen);
+ historyPanel.hidden=!changesOpen;
+ controls.style.display=changesOpen?'none':'';
+ $('search').closest('.filters').style.display=changesOpen?'none':'';
+ $('cards').hidden=changesOpen;
+ if(changesOpen){
+   $('heading').textContent='Ranking changes';
+   $('stamp').textContent='MarketScope · '+['Market Leaders','Recession Resilience','Profit Potential'][mode];
+   document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.mode)===mode));
+   document.querySelectorAll('[data-nav]').forEach(b=>b.setAttribute('aria-current',b.dataset.nav==='changes'?'page':'false'));
+   renderHistory();return;
+ }
+ $('more').textContent='Show more stocks';
  const query=$('search').value.trim().toLowerCase(),sector=$('sector').value;
  const sort=$('ordering').value;
  const rows=orderStocks(data.groups[mode],data.stocks,sector,sort);
@@ -67,7 +115,7 @@ function update(){
  document.querySelectorAll('[data-nav]').forEach(b=>b.setAttribute('aria-current',b.dataset.nav===(watch?'watch':'top')?'page':'false'));
  $('cards').innerHTML=visible.slice(0,limit).map(r=>{
  const s=r.symbol,d=data.stocks[s];
- return '<div class="card '+(s===selected?'active':'')+'"><button class="open" data-open="'+esc(s)+'"><span class="row"><span class="rank">'+(r.rank?'#'+r.rank:'—')+'</span>'+logo(s)+'<span><span class="company">'+esc(name(s))+'</span><br><span class="ticker">'+esc(s)+' · '+esc(r.sector)+'</span></span></span><span class="prices"><b class="price">'+money(d.price)+'</b>'+pill(pct(d.change),d.change)+'</span><span class="driver"><b>Ranking driver</b> · '+esc(driver(r))+'</span></button>'+save(s)+'</div>'
+ return '<div class="card '+(s===selected?'active':'')+'"><button class="open" data-open="'+esc(s)+'"><span class="row"><span class="rank">'+(r.rank?'#'+r.rank:'—')+'</span>'+logo(s)+'<span><span class="company">'+esc(name(s))+'</span><br><span class="ticker">'+esc(s)+' · '+esc(r.sector)+'</span></span></span><span class="prices"><b class="price">'+money(d.price)+'</b>'+pill(pct(d.change),d.change)+'</span><span class="driver"><b>Ranking driver</b> · '+esc(driver(r))+'</span>'+cagrCard(d)+'</button>'+save(s)+'</div>'
  }).join('')||'<p class="empty">'+(watch&&!saved.size?'Save a stock using its bookmark to see it here.':!rows.length?'No completed MarketScope run is available for this ranking.':'No stocks match these filters.')+'</p>';
  $('more').hidden=visible.length<=limit;
  detail();
@@ -99,7 +147,8 @@ document.addEventListener('click',e=>{
  if(b.dataset.open){selected=b.dataset.open;if(matchMedia('(max-width:760px)').matches){history.pushState(null,'','#'+encodeURIComponent(selected));document.body.classList.add('detail-open')}$('detailPane').querySelector('.scroll').scrollTop=0;update();$('back').focus({preventScroll:true});return}
  if(b.id==='back'){closeDetail();$('listPane').querySelector('.active .open')?.focus({preventScroll:true});return}
  if('mode' in b.dataset){mode=Number(b.dataset.mode);limit=18;update()}
- if(b.dataset.nav){watch=b.dataset.nav==='watch';closeDetail();limit=18;$('search').value='';$('sector').selectedIndex=0;update()}
+ if(b.id==='retryHistory'){failedHistory.delete(mode);renderHistory();return}
+ if(b.dataset.nav){changesOpen=b.dataset.nav==='changes';watch=b.dataset.nav==='watch';closeDetail();limit=18;$('search').value='';$('sector').selectedIndex=0;update()}
  if(b.id==='more'){limit+=24;update()}
 });
 window.addEventListener('popstate',()=>{document.body.classList.toggle('detail-open',!!location.hash);detail()});
