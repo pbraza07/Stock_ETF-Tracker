@@ -11,7 +11,10 @@ from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from urllib.request import Request,urlopen
 from zoneinfo import ZoneInfo
 
-@lru_cache(maxsize=1024)
+from trade_signals import FRAMES, analyze, closed_bars
+from fx_market import RANGES, rates
+
+@lru_cache(maxsize=160)
 def chart(symbol, interval, period, bucket):
     url=f'https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range={period}&interval={interval}'
     with urlopen(Request(url,headers={'User-Agent':'Mozilla/5.0'}),timeout=6) as response:
@@ -60,6 +63,23 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path=='/health':
             status,payload=200,{'ok':True}
+        elif match:=re.fullmatch(r'/fx/([A-Z]{3})/([A-Z]{3})/(1D|5D|1W|1M|YTD|1Y|5Y|10Y)',self.path):
+            try:
+                status,payload=200,rates(*match.groups(),chart,int(time.time()//120))
+            except (OSError,ValueError,KeyError,TypeError,IndexError,ZeroDivisionError):
+                status,payload=503,{'error':'FX history unavailable'}
+        elif match:=re.fullmatch(r'/signals/([A-Z0-9][A-Z0-9.-]{0,11})',self.path):
+            now=time.time()
+            payload={}
+            for source,interval,period in [(5,'5m','60d'),(60,'60m','2y'),(1440,'1d','10y')]:
+                try:
+                    raw=chart(match[1],interval,period,int(now//120))
+                    for frame,(width,minutes) in FRAMES.items():
+                        if width==source:
+                            payload[frame]=analyze(closed_bars(raw,source,minutes,now),minutes,now)
+                except (OSError,ValueError,KeyError,TypeError,IndexError):
+                    continue
+            status=200 if payload else 503
         elif match:=re.fullmatch(r'/futures/(ES|YM|NQ)',self.path):
             try:
                 status,payload=200,future_quote(match[1])
