@@ -2,3 +2,14 @@
 
 .cagr{display:block;margin-top:8px;border-top:1px solid #dce6e4;padding-top:6px}.cagr small{font-size:.72rem}.cagr-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;margin-top:3px}.cagr-grid span,.cagr-grid b{display:block;font-size:.78rem}.change-row{padding:10px 2px;border-bottom:1px solid #dce6e4;display:grid;grid-template-columns:1fr auto;gap:2px 12px}.change-row small{grid-column:1/-1}.changes-view #detailPane{display:none}.changes-view main{grid-template-columns:minmax(0,760px);justify-content:center}nav button{flex:1;min-width:0}
 .ranges{display:flex;flex-wrap:wrap;gap:3px;margin:10px 0}.ranges button{padding:4px 7px;min-height:40px;border-radius:7px;font-size:.82rem}.ranges [aria-pressed=true]{background:#006e69;color:white}.readout{display:block;font-size:.9rem;font-weight:700;color:#12685c}.scrub{touch-action:none;cursor:crosshair;user-select:none;height:165px}.axis{display:flex;justify-content:space-between;font-size:.7rem;color:#57616d}
+
+#priceChart .ranges{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.ranges button,.financial-grid .metric,.readout strong{border:1px solid var(--edge,#d8e1e5);background:var(--wash,#f4f7f8);color:var(--ink,#405562);border-radius:9px}
+.gain{--wash:#e5f6ed;--edge:#b4dfc9;--ink:#086044}.loss{--wash:#fbecef;--edge:#eac3ca;--ink:#96303d}.flat{--wash:#f4f6f8;--edge:#d6dee3;--ink:#4c5865}.size{--wash:#eef3fa;--edge:#c4d3e8;--ink:#344f76}
+#priceChart .ranges button{min-height:46px;padding:5px 2px;background:var(--wash);color:var(--ink);font-size:.8rem}
+.ranges b,.metric strong{display:block;font-variant-numeric:tabular-nums}
+#priceChart .ranges button[aria-pressed=true]{box-shadow:inset 0 0 0 2px currentColor;font-weight:750}
+.readout{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;color:#293745}.readout strong{padding:4px 7px}.readout small{flex-basis:100%;font-weight:500}
+.financial-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:8px 0 14px}.financial-grid .metric{padding:9px 12px}.metric.size{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between}.metric small{color:var(--ink)}
+
+.analyst{display:inline-block;border-radius:7px;padding:3px 8px;font-size:.76rem;font-weight:750;line-height:1.4;margin:3px 0 5px}.card .driver{display:-webkit-box}.strong-buy{background:#146241;color:white}.buy{background:#dcf4e6;color:#175b38}.hold{background:#fff0c4;color:#714d0b}.sell{background:#fde1e5;color:#8f2733}.strong-sell{background:#952c39;color:white}.unrated{background:#edf0f4;color:#505d6a}.rating-source{display:block;margin-bottom:8px}

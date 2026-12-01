@@ -40,7 +40,8 @@ stocks = {}
 for row in snapshot[snapshot.Type.eq('Stock')].fillna('').to_dict('records'):
     symbol = row['Symbol']
     stocks[symbol] = dict(cagr=[annualized(row,n) for n in (1,5,10,20)],name=row['Name'], sector=row['Sector'], price=number(row['Price']),
-                          change=number(row['1D']), date=row['Data As Of'], cap=number(row['MarketCap']),
+                          rating=row.get('Analyst Rating') or 'Not Rated', ratingSource=row.get('Rating Source') or '',
+                          ratingDate=row.get('Rating Updated ET') or '', change=number(row['1D']), date=row['Data As Of'], cap=number(row['MarketCap']),
                           returns=[number(row[key]) for key in ('1M','3M','6M','YTD')])
 ranked, date, _ = rank_snapshot(snapshot, 'Sustained momentum')
 leaders = []
