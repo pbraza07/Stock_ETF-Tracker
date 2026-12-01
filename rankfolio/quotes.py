@@ -44,10 +44,27 @@ def quote(symbol):
                 currency=meta.get('currency'),points=points,range=[meta.get('regularMarketDayLow'),meta.get('regularMarketDayHigh')],
                 annual=[meta.get('fiftyTwoWeekLow'),meta.get('fiftyTwoWeekHigh')],volume=meta.get('regularMarketVolume'))
 
+FUTURES = ('ES', 'YM', 'NQ')
+
+
+def future_quote(root):
+    meta = chart(root + '=F', '5m', '1d', int(time.time() // 120))['meta']
+    if meta.get('symbol') != root + '=F' or meta.get('instrumentType') != 'FUTURE':
+        raise ValueError('Unexpected instrument')
+    return dict(price=meta['regularMarketPrice'], previous=meta.get('previousClose'),
+                time=meta['regularMarketTime'], contract=meta.get('shortName'),
+                low=meta.get('regularMarketDayLow'), high=meta.get('regularMarketDayHigh'))
+
+
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path=='/health':
             status,payload=200,{'ok':True}
+        elif match:=re.fullmatch(r'/futures/(ES|YM|NQ)',self.path):
+            try:
+                status,payload=200,future_quote(match[1])
+            except (OSError,ValueError,KeyError,TypeError,IndexError):
+                status,payload=503,{'error':'Futures quote unavailable'}
         elif match:=re.fullmatch(r'/quote/([A-Z0-9][A-Z0-9.-]{0,11})',self.path):
             try:
                 payload=quote(match[1])
