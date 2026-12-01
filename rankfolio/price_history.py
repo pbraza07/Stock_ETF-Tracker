@@ -1,4 +1,5 @@
 """Price and chart snapshots. Publish per-symbol history outside the initial page."""
+from trading_ranges import trading_ranges
 import zipfile
 import hashlib
 import json
@@ -63,7 +64,7 @@ def history(symbol):
     else:
         # Thinly traded issues may only have dated daily observations.
         series.update({'5D':bars[-5:],'1D':[bars[-1]]})
-    return {'prev':sessions[prev][1],'prevDate':prev.isoformat(),'close':sessions[last][1],
+    return {'tradingRanges':trading_ranges(daily),'prev':sessions[prev][1],'prevDate':prev.isoformat(),'close':sessions[last][1],
             'trade':last.isoformat(),'currency':meta['currency'],'tz':meta['exchangeTimezoneName'],'series':series}
 
 
@@ -106,6 +107,4 @@ def publish(stocks, out):
     with ThreadPoolExecutor(max_workers=6) as pool:
         for symbol,closes in pool.map(publish_one,stocks):
             stocks[symbol]['settled']=closes
-            record=json.loads((target/(symbol+'.json')).read_text())
-            recent=[p for _,p in record['series']['1M']]
-            stocks[symbol]['averages']={str(n):sum(recent[-n:])/n if len(recent)>=n else None for n in (5,10)}
+            stocks[symbol]['tradingRanges']=closes.get('tradingRanges',{})

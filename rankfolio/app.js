@@ -138,15 +138,21 @@ function showFutures(){
  futureDetail();
 }
 const refreshMs=120000, attempts=new Map();
-function rollingAverages(stock,quote){
- const values=quote?.averages||stock.averages||{};
- return '<span class="avgTiles" title="Mean of 5 or 10 trading-session prices. The latest quote represents the current session.">'+[5,10].map(n=>'<span>'+n/5+'W avg<b>'+money(values[n],quote?.currency||'USD')+'</b></span>').join('')+'</span>';
+function rollingRanges(stock,quote){
+ const cells=[5,10].map(n=>{
+   const live=quote?.tradingRanges?.[n],range=live||stock.tradingRanges?.[n];
+   const label=n===5?'1-week range':'2-week range';
+   const value=range?money(range.low,quote?.currency||stock.settled?.currency||'USD')+' – '+money(range.high,quote?.currency||stock.settled?.currency||'USD'):'Unavailable';
+   const stamp=range&&!live?'<small>Through '+esc(range.through)+'</small>':'';
+   return '<span>'+label+'<b>'+value+'</b>'+stamp+'</span>';
+ });
+ return '<span class="rangeTiles" title="Lowest and highest traded prices over the last 5 or 10 trading sessions, including the latest session.">'+cells.join('')+'</span>';
 }
 function stockQuoteLine(symbol){
  const d=data.stocks[symbol],q=quotes.get(symbol)?.value;
  const change=q?(q.prev>0?100*(q.price/q.prev-1):null):d.change;
  const stamp=q?changeTime.format(new Date(q.time*1000))+' · Regular session · May be delayed':'MarketScope snapshot · '+(d.date||'Date unavailable');
- return '<span class="prices"><b class="price">'+money(q?.price??d.price,q?.currency||'USD')+'</b>'+pill(pct(change),change)+'</span><span class="small">'+esc(stamp)+'</span>'+rollingAverages(d,q);
+ return '<span class="prices"><b class="price">'+money(q?.price??d.price,q?.currency||'USD')+'</b>'+pill(pct(change),change)+'</span><span class="small">'+esc(stamp)+'</span>'+rollingRanges(d,q);
 }
 function detailVisible(){
  return !fxOpen&&!changesOpen&&(!matchMedia('(max-width:760px)').matches||document.body.classList.contains('detail-open'));
@@ -403,7 +409,7 @@ function detail(){
  const cc=(settled.close/settled.prev-1)*100;
  const today=new Intl.DateTimeFormat('en-CA',{timeZone:d.settled.tz,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
  const tile=(label,value,date='',tone='')=>'<div class="tile '+tone+'"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong><small>'+esc(date)+'</small></div>';
- $('detail').innerHTML=companyHeader+'<p class="muted">'+esc(q?q.status+' · '+q.trade+' '+fmtTime(q.time)+' ET · regular-session quote · May be delayed':'MarketScope snapshot · '+(d.date||data.updated))+'</p><div class="headline"><div>'+(q?'Current price':'Snapshot price')+'<div class="price">'+money(q?.price??d.price,currency)+'</div></div><div>'+(q?'Day change':'1D total return')+'<br>'+pill(q?(delta!==null?((delta>0?'+':'')+money(delta,currency)+' ('+pct(move)+')'):'—'):pct(d.change),q?delta:d.change)+'</div></div><div class="tiles">'+tile('Previous close',money(settled.prev,currency),settled.prevDate)+tile(settled.trade===today?'Today’s close':'Latest close',money(settled.close,currency),settled.trade)+tile('Closing change',pct(cc),'',performanceTone(cc))+'</div>'+rollingAverages(d,q)+'<section id="priceChart"></section><section id="signalDetail"></section>'+'<section class="reason">'+analystBadge(d)+'<small class="rating-source">'+esc([displayedSource(d.ratingSource),d.ratingDate].filter(v=>v&&v!=='—').join(' · '))+'</small><h3>'+(r.rank?modelNames[mode]+' rank #'+r.rank:'Outside '+modelNames[mode]+' rankings')+'</h3><small>'+esc(($('sector').value==='All sectors'?'All sectors':r.sector)+(' · '+selectedField.label+' '+detailSortValue))+'</small><p><b>Ranking driver</b> · '+esc(driver(r))+'</p>'+(r.drawdown!=null?'<p><b>Historical drawdown</b> · '+pct(r.drawdown)+'</p>':'')+'</section>'+cagrCard(d)+'<details><summary>More financials &amp; methodology</summary>'+financialTiles(d)+'<p>'+esc($('rankGuide').textContent)+'</p><p>Snapshot updated '+esc(data.updated)+'</p></details>';
+ $('detail').innerHTML=companyHeader+'<p class="muted">'+esc(q?q.status+' · '+q.trade+' '+fmtTime(q.time)+' ET · regular-session quote · May be delayed':'MarketScope snapshot · '+(d.date||data.updated))+'</p><div class="headline"><div>'+(q?'Current price':'Snapshot price')+'<div class="price">'+money(q?.price??d.price,currency)+'</div></div><div>'+(q?'Day change':'1D total return')+'<br>'+pill(q?(delta!==null?((delta>0?'+':'')+money(delta,currency)+' ('+pct(move)+')'):'—'):pct(d.change),q?delta:d.change)+'</div></div><div class="tiles">'+tile('Previous close',money(settled.prev,currency),settled.prevDate)+tile(settled.trade===today?'Today’s close':'Latest close',money(settled.close,currency),settled.trade)+tile('Closing change',pct(cc),'',performanceTone(cc))+'</div>'+rollingRanges(d,q)+'<section id="priceChart"></section><section id="signalDetail"></section>'+'<section class="reason">'+analystBadge(d)+'<small class="rating-source">'+esc([displayedSource(d.ratingSource),d.ratingDate].filter(v=>v&&v!=='—').join(' · '))+'</small><h3>'+(r.rank?modelNames[mode]+' rank #'+r.rank:'Outside '+modelNames[mode]+' rankings')+'</h3><small>'+esc(($('sector').value==='All sectors'?'All sectors':r.sector)+(' · '+selectedField.label+' '+detailSortValue))+'</small><p><b>Ranking driver</b> · '+esc(driver(r))+'</p>'+(r.drawdown!=null?'<p><b>Historical drawdown</b> · '+pct(r.drawdown)+'</p>':'')+'</section>'+cagrCard(d)+'<details><summary>More financials &amp; methodology</summary>'+financialTiles(d)+'<p>'+esc($('rankGuide').textContent)+'</p><p>Snapshot updated '+esc(data.updated)+'</p></details>';
  if(!matchMedia('(max-width:760px)').matches||document.body.classList.contains('detail-open')){renderPriceChart(s,q);drawSignalDetail()}
 }
 function closeDetail(){document.body.classList.remove('detail-open');if(location.hash)history.replaceState(null,'',location.pathname+location.search)}
