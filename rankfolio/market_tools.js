@@ -7,19 +7,58 @@ fxPanel.hidden=true;
 const frameNames=['5M','15M','30M','1H','4H','1D'];
 const durationMinutes=[5,15,30,60,240,1440];
 const indicatorNames={EMA:'Exponential moving average spread (%)',RSI:'Relative strength index',MACD:'Moving average convergence/divergence histogram'};
+const rateText=n=>n.toLocaleString(undefined,{maximumSignificantDigits:7});
+const chartTime=t=>new Date(t*1000).toLocaleString(undefined,{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
 function chartLine(points,column,marks,label){
  if(!points.length)return '<p class="small">History unavailable for this period.</p>';
  const values=points.map(p=>p[column]),min=Math.min(...values),max=Math.max(...values);
  const x=i=>8+384*i/Math.max(1,points.length-1);
- const y=v=>10+78*(max-v)/(max-min||1);
- const line=points.map((p,i)=>x(i).toFixed(1)+','+y(p[column]).toFixed(1)).join(' ');
- const dots=marks.map(m=>{
+ const y=v=>max===min?49:12+74*(max-v)/(max-min);
+ const line=points.map((p,i)=>x(i).toFixed(2)+','+y(p[column]).toFixed(2)).join(' ');
+ const arrows=marks.map(m=>{
    const i=points.findIndex(p=>p[0]===m.time);
    if(i<0)return '';
-   return '<circle cx="'+x(i)+'" cy="'+y(points[i][column])+'" r="4" fill="'+(m.side==='BUY'?'#008257':'#be3543')+'"><title>'+esc(m.side+' · '+new Date(m.time*1000).toLocaleString()+' · '+m.price)+'</title></circle>';
+   const buy=m.side==='BUY';
+   return '<path class="signalArrow" transform="translate('+x(i)+' '+y(points[i][column])+') scale(1 '+(buy?1:-1)+')" d="M0 0l-5 7h3v5h4V7h3z" fill="'+(buy?'#00764e':'#b52e41')+'"><title>'+esc(m.side+' · '+chartTime(m.time)+' · '+m.indicators.join(' + '))+'</title></path>';
  }).join('');
- const stamp=p=>new Date(p[0]*1000).toLocaleString(undefined,{month:'short',day:'numeric',year:'2-digit',hour:'2-digit',minute:'2-digit'});
- return '<figure class="marketFigure"><figcaption>'+esc(label)+'</figcaption><small>'+esc(max.toLocaleString(undefined,{maximumSignificantDigits:7}))+'</small><svg role="img" aria-label="'+esc(label)+'" viewBox="0 0 400 100"><path d="M8 10H392M8 88H392" stroke="#dce5e6"/><polyline fill="none" stroke="#087c79" stroke-width="2" points="'+line+'"/>'+dots+'</svg><small>'+esc(min.toLocaleString(undefined,{maximumSignificantDigits:7}))+'</small><div class="axis"><span>'+stamp(points[0])+'</span><span>'+stamp(points.at(-1))+'</span></div></figure>';
+ return '<figure class="marketFigure" data-column="'+column+'"><figcaption>'+esc(label)+'</figcaption><output></output><small>'+rateText(max)+'</small><svg role="slider" tabindex="0" aria-label="'+esc(label)+'" aria-valuemin="1" aria-valuemax="'+points.length+'" viewBox="0 0 400 100" preserveAspectRatio="none"><path d="M8 12H392M8 86H392" stroke="#dce5e6"/><polyline fill="none" stroke="#087c79" stroke-width="2" points="'+line+'"/><line class="cursorLine" y1="3" y2="96"/><circle class="cursorPoint" r="3"/>'+arrows+'</svg><small>'+rateText(min)+'</small><div class="axis"><span>'+chartTime(points[0][0])+'</span><span>'+chartTime(points.at(-1)[0])+'</span></div></figure>';
+}
+function enableChartScrub(host,points,marks=[]){
+ const charts=Array.from(host.querySelectorAll('.marketFigure'),figure=>{
+   const svg=figure.querySelector('svg'),column=Number(figure.dataset.column);
+   const coords=svg.querySelector('polyline').getAttribute('points').split(' ').map(pair=>pair.split(','));
+   return {figure,svg,column,coords};
+ });
+ if(!charts.length)return;
+ let index=points.length-1;
+ function select(i){
+   index=Math.max(0,Math.min(points.length-1,i));
+   const point=points[index],stamp=chartTime(point[0]);
+   const trigger=marks.find(m=>m.time===point[0]);
+   for(const {figure,svg,column,coords} of charts){
+     const [x,y]=coords[index],line=svg.querySelector('.cursorLine'),dot=svg.querySelector('.cursorPoint');
+     line.setAttribute('x1',x);line.setAttribute('x2',x);
+     dot.setAttribute('cx',x);dot.setAttribute('cy',y);
+     const value=rateText(point[column]);
+     const label=stamp+' · '+value+(trigger?' · '+trigger.side+' ('+trigger.indicators.join(' + ')+')':'');
+     figure.querySelector('output').textContent=label;
+     svg.setAttribute('aria-valuenow',index+1);svg.setAttribute('aria-valuetext',label);
+   }
+ }
+ for(const {svg} of charts){
+   function scrub(e){const box=svg.getBoundingClientRect();if(box.width)select(Math.round(((e.clientX-box.left)*400/box.width-8)/384*(points.length-1)))}
+   svg.onpointerdown=e=>{svg.setPointerCapture(e.pointerId);scrub(e)};
+   svg.onpointermove=e=>{if(e.pointerType==='mouse'||svg.hasPointerCapture(e.pointerId))scrub(e)};
+   svg.onkeydown=e=>{
+     const next={Home:0,End:points.length-1,ArrowLeft:index-1,ArrowRight:index+1};
+     if(e.key in next){e.preventDefault();select(next[e.key])}
+   };
+ }
+ select(index);
+}
+function fxRangeBoxes(low,high,basis){
+ const box=(kind,value)=>'<div class="fx'+kind+'"><small>'+esc(fxRange+' '+kind.toLowerCase())+'</small><strong>'+rateText(value)+' '+fxTarget+'</strong></div>';
+ return '<section class="fxExtremes" aria-label="Exchange rate range">'+box('Low',low)+box('High',high)+'</section><small>'+esc(basis)+' · per 1 '+fxBase+'</small>';
 }
 function converted(){
  const amount=Number(fxAmount);
@@ -44,7 +83,7 @@ async function showFx(refreshOnly=false){
  converted();
  const fallback=()=>{ $('fxStamp').innerHTML=fxBase===fxTarget?'Same currency · 1 to 1':fxRate>0?'Daily reference · '+esc(new Date(fxDaily.time_last_update_unix*1000).toLocaleString())+' · <a href="https://www.exchangerate-api.com">ExchangeRate-API</a>':'Exchange rate unavailable'; };
  fallback();
- if(fxBase===fxTarget){$('fxGraph').textContent='The exchange rate stays at 1.';return}
+ if(fxBase===fxTarget){$('fxGraph').innerHTML=fxRangeBoxes(1,1,'Fixed rate');return}
  $('fxGraph').textContent='Loading exchange rate history…';
  try{
    const res=await fetch(data.api+'/fx/'+fxBase+'/'+fxTarget+'/'+fxRange,{signal:AbortSignal.timeout(18000)});
@@ -53,7 +92,10 @@ async function showFx(refreshOnly=false){
    if(!(q.rate>0))throw Error();
    fxRate=q.rate;converted();
    $('fxStamp').textContent='1 '+fxBase+' = '+q.rate.toLocaleString(undefined,{maximumSignificantDigits:7})+' '+fxTarget+' · Yahoo Finance · '+new Date(q.time*1000).toLocaleString()+' · Quotes may be delayed';
-   $('fxGraph').innerHTML=chartLine(q.points,1,[],fxBase+' / '+fxTarget+' · '+fxRange);
+   const values=q.points.map(point=>point[1]);
+   const extrema=q.extremes||(values.length?{low:Math.min(...values),high:Math.max(...values),basis:'Observed chart closes'}:null);
+   $('fxGraph').innerHTML=(extrema?fxRangeBoxes(extrema.low,extrema.high,extrema.basis):'')+chartLine(q.points,1,[],fxBase+' / '+fxTarget+' · '+fxRange);
+   enableChartScrub($('fxGraph'),q.points);
  }catch{if(current())$('fxGraph').textContent='Price history unavailable for this pair and period.'}
 }
 async function enterFx(){
@@ -85,6 +127,14 @@ function activeSignals(record){
 function badges(record){
  return activeSignals(record).map(e=>'<span class="tradeBadge '+e.side+'">'+e.side+' · '+e.frame+' ('+e.indicators.join(' + ')+')</span>').join('');
 }
+function cardSignal(record){
+ const active=badges(record);
+ if(active)return active;
+ let status='Checking signals';
+ if(record===null)status='Signals unavailable';
+ else if(record)status=frameNames.every(frame=>record[frame]?.state==='Ready')?'No active signal':'Limited signal data';
+ return '<span class="signalStatus">'+status+'</span>';
+}
 function drawSignalDetail(){
  const host=$('signalDetail');if(!host)return;
  const record=signalCache.get(selected)?.value, frame=record?.[signalFrame];
@@ -93,6 +143,7 @@ function drawSignalDetail(){
  if(!frame?.points?.length){host.insertAdjacentHTML('beforeend','<p>'+esc(frame?.state||(record===undefined?'Checking signals…':'Signal data unavailable'))+'</p>');return}
  const latest=marks.at(-1);
  host.insertAdjacentHTML('beforeend','<p>'+ (latest?'Latest '+latest.side+' · '+new Date(latest.time*1000).toLocaleString()+' · '+money(latest.price)+' ('+latest.indicators.join(' + ')+') · '+latest.rate+'% across '+latest.samples+' held-out historical signals.':'No qualifying signal in this window.')+'</p>'+chartLine(frame.points,1,marks,'Closing price · '+signalFrame)+Object.entries(indicatorNames).map(([code,label],i)=>chartLine(frame.points,i+2,marks.filter(e=>e.indicators.includes(code)),label+' ('+code+')')).join('')+'<details><summary>Signal criteria</summary><p>Each timeframe tests three trend and momentum combinations separately for buys and sells. The strongest historical lower confidence bound in the training period selects the combination. A later sample needs at least 20 non-overlapping signals, 65% directional moves exceeding 0.1% after four bars, and a 95% Wilson lower bound above 50%. Markers follow that validation window. Historical results exclude trading costs and do not predict a guaranteed return.</p></details>');
+ enableChartScrub(host,frame.points,marks);
 }
 async function refreshSignals(s){
  signalPending.add(s);
@@ -110,7 +161,7 @@ async function refreshSignals(s){
      try{localStorage.setItem('rf-sent',JSON.stringify(sentSignals));if(window.Notification?.permission==='granted')new Notification(msg,{tag:key})}catch{}
    }
  }catch{signalCache.set(s,{time:Date.now(),value:null})}
- finally{signalPending.delete(s);document.querySelectorAll('[data-signal="'+s+'"]').forEach(el=>el.innerHTML=badges(signalCache.get(s)?.value));if(s===selected)drawSignalDetail();scheduleSignalScan()}
+ finally{signalPending.delete(s);document.querySelectorAll('[data-signal="'+s+'"]').forEach(el=>el.innerHTML=cardSignal(signalCache.get(s)?.value));if(s===selected)drawSignalDetail();scheduleSignalScan()}
 }
 let signalTimer;
 function scheduleSignalScan(){
