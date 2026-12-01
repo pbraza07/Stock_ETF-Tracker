@@ -30,20 +30,36 @@ const criteria = [
  'Recession Resilience weights defense during stress (30%), smaller drawdowns (20%), recovery (15%), bear-market projections (15%), consistency (10%), current strength (5%) and profitability (5%). High risk and gaps in stress or recovery evidence reduce the score.',
  'Profit Potential weights historical returns (25%), median projected return (20%), recent returns (15%), the 75th-percentile projected return (15%), fundamentals (10%), consistency (5%), relative strength (5%) and downside quality (5%). Excessive risk reduces the score.'
 ];
+function targetMetrics(stock){
+ const price=stock.price,targets=stock.targets||{};
+ const {low,average,high}=targets;
+ const upside=price>0&&average>0?(average/price-1)*100:null;
+ const difference=price>0&&low>0?price-low:null;
+ return {price,low:low>0?low:null,average,high,upside,difference};
+}
+const sortFields={
+ score:{label:'Model score',value:(stock,row)=>row.score,format:v=>Number.isFinite(v)?v.toFixed(2)+'/100':'—'},
+ daily:{label:'Daily return',value:stock=>stock.change,format:pct},
+ lowTarget:{label:'Low target',value:stock=>targetMetrics(stock).low,format:money},
+ spread:{label:'Price − low target',value:stock=>targetMetrics(stock).difference,format:v=>(v>0?'+':'')+money(v)},
+ upside:{label:'Avg. target upside',value:stock=>targetMetrics(stock).upside,format:pct}
+};
+function fieldFor(sort){return sortFields[sort.replace(/(High|Low)$/,'')]}
 function orderStocks(group, stocks, sector, sort) {
  const scoped = group.filter(row => sector === 'All sectors' || row.sector === sector);
- const value = row => sort === 'score' ? row.score : stocks[row.symbol]?.change;
+ const field=fieldFor(sort);
+ const value=row=>field.value(stocks[row.symbol],row);
  scoped.sort((a,b) => {
    const x=value(a), y=value(b);
    if(Number.isFinite(x)!==Number.isFinite(y)) return Number.isFinite(x)?-1:1;
-   if(Number.isFinite(x)&&x!==y) return sort==='dailyLow'?x-y:y-x;
+   if(Number.isFinite(x)&&x!==y) return sort.endsWith('Low')?x-y:y-x;
    return a.symbol.localeCompare(b.symbol,'en');
  });
  return scoped.map((row,index)=>({...row, rank:Number.isFinite(value(row))?index+1:null}));
 }
 const controls=document.createElement('div');
 controls.style.margin='0 0 12px';
-controls.innerHTML='<label>Sort by <select id="ordering" style="padding:8px;border:1px solid #cad1d5;border-radius:8px;background:white"><option value="score">Model score</option><option value="dailyHigh">Daily return · highest first</option><option value="dailyLow">Daily return · lowest first</option></select></label><details><summary style="padding:6px 0">How stocks are ranked</summary><p id="rankGuide"></p></details>';
+controls.innerHTML='<label>Sort by <select id="ordering" style="padding:8px;border:1px solid #cad1d5;border-radius:8px;background:white"><option value="score">Model score</option><option value="dailyHigh">Daily return · highest first</option><option value="dailyLow">Daily return · lowest first</option>'+Object.entries(sortFields).filter(([key])=>!['score','daily'].includes(key)).map(([key,field])=>['High','Low'].map(dir=>'<option value="'+key+dir+'">'+field.label+' · '+(dir==='High'?'highest':'lowest')+' first</option>').join('')).join('')+'</select></label><details><summary style="padding:6px 0">How stocks are ranked</summary><p id="rankGuide"></p></details>';
 $('cards').before(controls);
 $('ordering').addEventListener('change',()=>{limit=18;update()});
 let changesOpen=false, historyFilter='All changes';
@@ -107,7 +123,7 @@ function update(){
    if(sort!=='score')pool=orderStocks(pool,data.stocks,sector,sort);
  }
  visible=pool.filter(r=>!query||(r.symbol+' '+name(r.symbol)).toLowerCase().includes(query));
- $('rankGuide').textContent=criteria[mode]+' '+(mode?'MarketScope selects up to five stocks per sector for this list. ':'')+'Model score sorts highest first. Daily return sorts the dated MarketScope snapshot’s one-day total return, highest or lowest first. Equal values are ordered by ticker. Missing values appear last.';
+ $('rankGuide').textContent=criteria[mode]+' '+(mode?'MarketScope selects up to five stocks per sector for this list. ':'')+'Model score sorts highest first. Daily return sorts the dated MarketScope snapshot’s one-day total return, highest or lowest first. Target sorts use the displayed card price and analyst targets. Equal values are ordered by ticker. Missing values appear last.';
  if(!visible.some(r=>r.symbol===selected))selected=visible[0]?.symbol||'';
  $('heading').textContent=watch?'Watchlist':'Top Stocks Today';
  $('stamp').textContent='MarketScope · '+rankingDate(data.dates[mode]);
@@ -133,10 +149,7 @@ function analystBadge(stock){
 }
 const compactDollars=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',notation:'compact',maximumFractionDigits:2});
 function targetTiles(stock){
- const price=stock.price,targets=stock.targets||{};
- const {low,average,high}=targets;
- const upside=price>0&&average>0?(average/price-1)*100:null;
- const difference=price>0&&low>0?price-low:null;
+ const {price,low,average,high,upside,difference}=targetMetrics(stock);
  const box=(label,value,tone='flat')=>'<span class="card-stat '+tone+'"><small>'+label+'</small><strong>'+esc(value)+'</strong></span>';
  const targetBox=(label,value)=>box(label,value>0?money(value):'—',performanceTone(value>0&&price>0?value-price:null));
  const spread=difference===null?'—':(difference>0?'+':'')+money(difference);
@@ -237,10 +250,12 @@ function detail(){
  if(!r){$('detail').innerHTML='<p class="empty">Select a ranked stock to view its snapshot.</p>';return}
  const d=data.stocks[s], q=quotes.get(s)?.value, currency=q?.currency||'USD',delta=q?.prev>0?q.price-q.prev:null,move=delta!==null?delta/q.prev*100:null;
  const settled=q?.close>0&&q.prev>0&&q.trade>=d.settled.trade?q:d.settled;
+ const selectedField=fieldFor($('ordering').value);
+ const detailSortValue=selectedField.format(selectedField.value(d,r));
  const cc=(settled.close/settled.prev-1)*100;
  const today=new Intl.DateTimeFormat('en-CA',{timeZone:d.settled.tz,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
  const tile=(label,value,date='',tone='')=>'<div class="tile '+tone+'"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong><small>'+esc(date)+'</small></div>';
- $('detail').innerHTML='<div class="identity">'+logo(s)+'<div><h2>'+esc(name(s))+'</h2><span class="ticker">'+esc(s)+' · '+esc(q?.exchange||d.sector)+'</span></div>'+save(s)+'</div><p class="muted">'+esc(q?q.status+' · '+q.trade+' '+fmtTime(q.time)+' ET · regular-session quote':'MarketScope snapshot · '+(d.date||data.updated))+'</p><div class="headline"><div>'+(q?'Current price':'Snapshot price')+'<div class="price">'+money(q?.price??d.price,currency)+'</div></div><div>'+(q?'Day change':'1D total return')+'<br>'+pill(q?(delta!==null?((delta>0?'+':'')+money(delta,currency)+' ('+pct(move)+')'):'—'):pct(d.change),q?delta:d.change)+'</div></div><div class="tiles">'+tile('Previous close',money(settled.prev,currency),settled.prevDate)+tile(settled.trade===today?'Today’s close':'Latest close',money(settled.close,currency),settled.trade)+tile('Closing change',pct(cc),'',performanceTone(cc))+'</div><section id="priceChart"></section>'+'<section class="reason">'+analystBadge(d)+'<small class="rating-source">'+esc([d.ratingSource,d.ratingDate].filter(v=>v&&v!=='—').join(' · '))+'</small><h3>'+(r.rank?($('ordering').value==='score'?'Model rank #':'Daily return rank #')+r.rank:'Ranking context')+'</h3><small>'+esc(($('sector').value==='All sectors'?'All sectors':r.sector)+($('ordering').value==='score'?(Number.isFinite(r.score)?' · Score '+r.score.toFixed(2)+'/100':''):' · 1D total return '+pct(d.change)))+'</small><p><b>Ranking driver</b> · '+esc(driver(r))+'</p>'+(r.drawdown!=null?'<p><b>Historical drawdown</b> · '+pct(r.drawdown)+'</p>':'')+'</section><details><summary>More financials &amp; methodology</summary>'+financialTiles(d)+'<p>'+esc($('rankGuide').textContent)+'</p><p>Snapshot updated '+esc(data.updated)+'</p></details>';
+ $('detail').innerHTML='<div class="identity">'+logo(s)+'<div><h2>'+esc(name(s))+'</h2><span class="ticker">'+esc(s)+' · '+esc(q?.exchange||d.sector)+'</span></div>'+save(s)+'</div><p class="muted">'+esc(q?q.status+' · '+q.trade+' '+fmtTime(q.time)+' ET · regular-session quote':'MarketScope snapshot · '+(d.date||data.updated))+'</p><div class="headline"><div>'+(q?'Current price':'Snapshot price')+'<div class="price">'+money(q?.price??d.price,currency)+'</div></div><div>'+(q?'Day change':'1D total return')+'<br>'+pill(q?(delta!==null?((delta>0?'+':'')+money(delta,currency)+' ('+pct(move)+')'):'—'):pct(d.change),q?delta:d.change)+'</div></div><div class="tiles">'+tile('Previous close',money(settled.prev,currency),settled.prevDate)+tile(settled.trade===today?'Today’s close':'Latest close',money(settled.close,currency),settled.trade)+tile('Closing change',pct(cc),'',performanceTone(cc))+'</div><section id="priceChart"></section>'+'<section class="reason">'+analystBadge(d)+'<small class="rating-source">'+esc([d.ratingSource,d.ratingDate].filter(v=>v&&v!=='—').join(' · '))+'</small><h3>'+(r.rank?(selectedField.label+' rank #')+r.rank:'Ranking context')+'</h3><small>'+esc(($('sector').value==='All sectors'?'All sectors':r.sector)+(' · '+selectedField.label+' '+detailSortValue))+'</small><p><b>Ranking driver</b> · '+esc(driver(r))+'</p>'+(r.drawdown!=null?'<p><b>Historical drawdown</b> · '+pct(r.drawdown)+'</p>':'')+'</section><details><summary>More financials &amp; methodology</summary>'+financialTiles(d)+'<p>'+esc($('rankGuide').textContent)+'</p><p>Snapshot updated '+esc(data.updated)+'</p></details>';
  if(!matchMedia('(max-width:760px)').matches||document.body.classList.contains('detail-open'))renderPriceChart(s,q);
  if(data.api&&(!matchMedia('(max-width:760px)').matches||document.body.classList.contains('detail-open'))&&!pending.has(s)&&(!quotes.has(s)||Date.now()-quotes.get(s).at>120000)){
  pending.add(s);fetch(data.api+'/quote/'+encodeURIComponent(s),{signal:AbortSignal.timeout(20000)}).then(res=>{if(!res.ok)throw Error();return res.json()}).then(v=>quotes.set(s,{value:v,at:Date.now()})).catch(()=>quotes.set(s,{value:null,at:Date.now()})).finally(()=>{pending.delete(s);if(selected===s)detail()})
