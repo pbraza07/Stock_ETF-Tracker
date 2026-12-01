@@ -56,9 +56,25 @@ function enableChartScrub(host,points,marks=[]){
  }
  select(index);
 }
-function fxRangeBoxes(low,high,basis){
- const box=(kind,value)=>'<div class="fx'+kind+'"><small>'+esc(fxRange+' '+kind.toLowerCase())+'</small><strong>'+rateText(value)+' '+fxTarget+'</strong></div>';
- return '<section class="fxExtremes" aria-label="Exchange rate range">'+box('Low',low)+box('High',high)+'</section><small>'+esc(basis)+' · per 1 '+fxBase+'</small>';
+const fxIntervals={'1D':'5m','5D':'30m','1W':'1h','1M':'1d','YTD':'1d','1Y':'1d','5Y':'1wk','10Y':'1mo'};
+function fxExtremeDate(t,interval,zone){
+ if(!Number.isFinite(t))return 'Date unavailable';
+ const date=new Date(t*1000);
+ const minutes={'5m':5,'30m':30,'1h':60}[interval];
+ if(minutes){
+   const fmt=new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
+   return fmt.formatRange(date,new Date((t+minutes*60)*1000));
+ }
+ const options={timeZone:zone,month:'short',year:'numeric'};
+ if(interval!=='1mo')options.day='numeric';
+ return (interval==='1wk'?'Week of ':'')+date.toLocaleDateString(undefined,options);
+}
+function fxRangeBoxes({low,high,basis,lowTime,highTime,interval=fxIntervals[fxRange],zone='UTC'}){
+ const box=(kind,value,time)=>{
+   const stamp=fxBase===fxTarget?'Throughout period':fxExtremeDate(time,interval,zone);
+   return '<div class="fx'+kind+'"><small>'+esc(fxRange+' '+kind.toLowerCase())+'</small><strong>'+rateText(value)+' '+fxTarget+'</strong><small>'+esc(stamp)+'</small></div>';
+ };
+ return '<section class="fxExtremes" aria-label="Exchange rate range">'+box('Low',low,lowTime)+box('High',high,highTime)+'</section><small>'+esc(basis)+' · per 1 '+fxBase+'</small>';
 }
 function converted(){
  const amount=Number(fxAmount);
@@ -83,7 +99,7 @@ async function showFx(refreshOnly=false){
  converted();
  const fallback=()=>{ $('fxStamp').innerHTML=fxBase===fxTarget?'Same currency · 1 to 1':fxRate>0?'Daily reference · '+esc(new Date(fxDaily.time_last_update_unix*1000).toLocaleString())+' · <a href="https://www.exchangerate-api.com">ExchangeRate-API</a>':'Exchange rate unavailable'; };
  fallback();
- if(fxBase===fxTarget){$('fxGraph').innerHTML=fxRangeBoxes(1,1,'Fixed rate');return}
+ if(fxBase===fxTarget){$('fxGraph').innerHTML=fxRangeBoxes({low:1,high:1,basis:'Fixed rate'});return}
  $('fxGraph').textContent='Loading exchange rate history…';
  try{
    const res=await fetch(data.api+'/fx/'+fxBase+'/'+fxTarget+'/'+fxRange,{signal:AbortSignal.timeout(18000)});
@@ -93,8 +109,9 @@ async function showFx(refreshOnly=false){
    fxRate=q.rate;converted();
    $('fxStamp').textContent='1 '+fxBase+' = '+q.rate.toLocaleString(undefined,{maximumSignificantDigits:7})+' '+fxTarget+' · Yahoo Finance · '+new Date(q.time*1000).toLocaleString()+' · Quotes may be delayed';
    const values=q.points.map(point=>point[1]);
-   const extrema=q.extremes||(values.length?{low:Math.min(...values),high:Math.max(...values),basis:'Observed chart closes'}:null);
-   $('fxGraph').innerHTML=(extrema?fxRangeBoxes(extrema.low,extrema.high,extrema.basis):'')+chartLine(q.points,1,[],fxBase+' / '+fxTarget+' · '+fxRange);
+   const low=Math.min(...values),high=Math.max(...values);
+   const extrema=q.extremes||(values.length?{low,high,lowTime:q.points[values.indexOf(low)][0],highTime:q.points[values.indexOf(high)][0],basis:'Observed chart closes'}:null);
+   $('fxGraph').innerHTML=(extrema?fxRangeBoxes(extrema):'')+chartLine(q.points,1,[],fxBase+' / '+fxTarget+' · '+fxRange);
    enableChartScrub($('fxGraph'),q.points);
  }catch{if(current())$('fxGraph').textContent='Price history unavailable for this pair and period.'}
 }
