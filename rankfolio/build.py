@@ -10,6 +10,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from current_stock_ranks import rank_snapshot
+from company_calendar import calendar, ISSUER
 from history import publish_history
 from price_history import publish as publish_prices
 
@@ -76,6 +77,14 @@ for kind in ('Recession','Max Profit'):
         break
     groups.append(rows)
     dates.append(observed)
+summaries = {}
+for line in Path(__file__).with_name('business.txt').read_text().splitlines():
+    symbols, description = line.split('|', 1)
+    summaries.update(dict.fromkeys(symbols.split(), description))
+earnings = calendar(stocks)
+for symbol, stock in stocks.items():
+    stock['business'] = summaries.get(symbol, '')
+    stock['earnings'] = earnings.get(ISSUER.get(symbol, symbol), {})
 meta = json.loads((DATA / 'snapshot_metadata.json').read_text())
 publish_prices(stocks, OUT)
 publish_history(DATA, OUT)

@@ -16,3 +16,13 @@
 
 .card-facts{display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px;margin:5px 0}.card-facts .analyst{margin:0}.cap-chip{font-size:.76rem;color:#344f76;background:#eef3fa;border:1px solid #c4d3e8;border-radius:7px;padding:3px 7px}
 .target-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;margin:6px 0}.card-stat{grid-column:span 2;display:grid;align-content:start;padding:5px 7px;border-radius:8px;border:1px solid var(--edge);color:var(--ink);background:var(--wash);font-variant-numeric:tabular-nums}.card-stat:nth-last-child(-n+2){grid-column:span 3}.card-stat small{color:inherit;font-size:.7rem}.card-stat strong{font-size:.88rem}.tile.gain,.tile.loss,.tile.flat{background:var(--wash);color:var(--ink);border-color:var(--edge)}
+
+.companyTabs{display:flex;gap:4px;margin:16px 0 12px;padding:4px;border:1px solid #cfdfdd;border-radius:12px;background:#eff5f4}
+.companyTabs button{flex:1;min-height:44px;border:0;border-radius:8px;background:transparent;color:#324a4b;font:inherit;font-weight:650;cursor:pointer}
+.companyTabs button[aria-pressed=true]{background:#066962;color:white}
+.earningsCard,.businessPanel{border:1px solid #d1e3e0;border-radius:13px;background:#f4f9f8;padding:14px 16px;margin:12px 0}
+.earningsCard{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.earningsCard div{display:grid;gap:4px}.earningsCard div:last-child{text-align:right}
+.earningsCard small,.earningsCard b,.earningsCard a{font-size:.82rem}.earningsCard small{color:#425456}
+.earningsCard a{color:#075e56}.earningsCard strong{font-size:1.1rem}
+.businessPanel{background:white}.businessPanel h3{margin:0}.businessPanel p{line-height:1.55;margin:8px 0 0}

@@ -245,17 +245,34 @@ function renderPriceChart(symbol, quoteData){
  select(index);
 }
 const fmtTime=t=>new Date(t*1000).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/New_York'});
+let detailSymbol='', companyView='overview';
+function earningsCard(earnings={}){
+ const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ const current=earnings.date && earnings.date>=today;
+ const label=current?rankingDate(earnings.date):'Date unavailable';
+ const source=current?'<a href="'+esc(earnings.source)+'" target="_blank" rel="noopener">MarketBeat ↗</a>':'';
+ return '<section class="earningsCard"><div><small>Next earnings date</small><strong>'+esc(label)+'</strong></div><div>'+(current?'<b>'+esc(earnings.status)+'</b>':'')+source+'</div></section>';
+}
 function detail(){
  const s=selected,r=visible.find(x=>x.symbol===s);
  if(!r){$('detail').innerHTML='<p class="empty">Select a ranked stock to view its snapshot.</p>';return}
- const d=data.stocks[s], q=quotes.get(s)?.value, currency=q?.currency||'USD',delta=q?.prev>0?q.price-q.prev:null,move=delta!==null?delta/q.prev*100:null;
+ if(detailSymbol!==s){detailSymbol=s;companyView='overview'}
+ const d=data.stocks[s];
+ const tabs='<div class="companyTabs" aria-label="Company views" role="group">'+[['overview','Overview'],['business','Business Summary']].map(([id,label])=>'<button data-company-view="'+id+'" aria-pressed="'+(companyView===id)+'">'+label+'</button>').join('')+'</div>';
+ const identity='<div class="identity">'+logo(s)+'<div><h2>'+esc(name(s))+'</h2><span class="ticker">'+esc(s)+' · '+esc(d.sector)+'</span></div>'+save(s)+'</div>';
+ const companyHeader=identity+tabs+earningsCard(d.earnings);
+ if(companyView==='business'){
+   $('detail').innerHTML=companyHeader+'<section class="businessPanel"><h3>What the company does</h3><p>'+esc(d.business||'A business description is currently unavailable.')+'</p></section>';
+   return;
+ }
+ const q=quotes.get(s)?.value, currency=q?.currency||'USD',delta=q?.prev>0?q.price-q.prev:null,move=delta!==null?delta/q.prev*100:null;
  const settled=q?.close>0&&q.prev>0&&q.trade>=d.settled.trade?q:d.settled;
  const selectedField=fieldFor($('ordering').value);
  const detailSortValue=selectedField.format(selectedField.value(d,r));
  const cc=(settled.close/settled.prev-1)*100;
  const today=new Intl.DateTimeFormat('en-CA',{timeZone:d.settled.tz,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
  const tile=(label,value,date='',tone='')=>'<div class="tile '+tone+'"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong><small>'+esc(date)+'</small></div>';
- $('detail').innerHTML='<div class="identity">'+logo(s)+'<div><h2>'+esc(name(s))+'</h2><span class="ticker">'+esc(s)+' · '+esc(q?.exchange||d.sector)+'</span></div>'+save(s)+'</div><p class="muted">'+esc(q?q.status+' · '+q.trade+' '+fmtTime(q.time)+' ET · regular-session quote':'MarketScope snapshot · '+(d.date||data.updated))+'</p><div class="headline"><div>'+(q?'Current price':'Snapshot price')+'<div class="price">'+money(q?.price??d.price,currency)+'</div></div><div>'+(q?'Day change':'1D total return')+'<br>'+pill(q?(delta!==null?((delta>0?'+':'')+money(delta,currency)+' ('+pct(move)+')'):'—'):pct(d.change),q?delta:d.change)+'</div></div><div class="tiles">'+tile('Previous close',money(settled.prev,currency),settled.prevDate)+tile(settled.trade===today?'Today’s close':'Latest close',money(settled.close,currency),settled.trade)+tile('Closing change',pct(cc),'',performanceTone(cc))+'</div><section id="priceChart"></section>'+'<section class="reason">'+analystBadge(d)+'<small class="rating-source">'+esc([d.ratingSource,d.ratingDate].filter(v=>v&&v!=='—').join(' · '))+'</small><h3>'+(r.rank?(selectedField.label+' rank #')+r.rank:'Ranking context')+'</h3><small>'+esc(($('sector').value==='All sectors'?'All sectors':r.sector)+(' · '+selectedField.label+' '+detailSortValue))+'</small><p><b>Ranking driver</b> · '+esc(driver(r))+'</p>'+(r.drawdown!=null?'<p><b>Historical drawdown</b> · '+pct(r.drawdown)+'</p>':'')+'</section><details><summary>More financials &amp; methodology</summary>'+financialTiles(d)+'<p>'+esc($('rankGuide').textContent)+'</p><p>Snapshot updated '+esc(data.updated)+'</p></details>';
+ $('detail').innerHTML=companyHeader+'<p class="muted">'+esc(q?q.status+' · '+q.trade+' '+fmtTime(q.time)+' ET · regular-session quote':'MarketScope snapshot · '+(d.date||data.updated))+'</p><div class="headline"><div>'+(q?'Current price':'Snapshot price')+'<div class="price">'+money(q?.price??d.price,currency)+'</div></div><div>'+(q?'Day change':'1D total return')+'<br>'+pill(q?(delta!==null?((delta>0?'+':'')+money(delta,currency)+' ('+pct(move)+')'):'—'):pct(d.change),q?delta:d.change)+'</div></div><div class="tiles">'+tile('Previous close',money(settled.prev,currency),settled.prevDate)+tile(settled.trade===today?'Today’s close':'Latest close',money(settled.close,currency),settled.trade)+tile('Closing change',pct(cc),'',performanceTone(cc))+'</div><section id="priceChart"></section>'+'<section class="reason">'+analystBadge(d)+'<small class="rating-source">'+esc([d.ratingSource,d.ratingDate].filter(v=>v&&v!=='—').join(' · '))+'</small><h3>'+(r.rank?(selectedField.label+' rank #')+r.rank:'Ranking context')+'</h3><small>'+esc(($('sector').value==='All sectors'?'All sectors':r.sector)+(' · '+selectedField.label+' '+detailSortValue))+'</small><p><b>Ranking driver</b> · '+esc(driver(r))+'</p>'+(r.drawdown!=null?'<p><b>Historical drawdown</b> · '+pct(r.drawdown)+'</p>':'')+'</section><details><summary>More financials &amp; methodology</summary>'+financialTiles(d)+'<p>'+esc($('rankGuide').textContent)+'</p><p>Snapshot updated '+esc(data.updated)+'</p></details>';
  if(!matchMedia('(max-width:760px)').matches||document.body.classList.contains('detail-open'))renderPriceChart(s,q);
  if(data.api&&(!matchMedia('(max-width:760px)').matches||document.body.classList.contains('detail-open'))&&!pending.has(s)&&(!quotes.has(s)||Date.now()-quotes.get(s).at>120000)){
  pending.add(s);fetch(data.api+'/quote/'+encodeURIComponent(s),{signal:AbortSignal.timeout(20000)}).then(res=>{if(!res.ok)throw Error();return res.json()}).then(v=>quotes.set(s,{value:v,at:Date.now()})).catch(()=>quotes.set(s,{value:null,at:Date.now()})).finally(()=>{pending.delete(s);if(selected===s)detail()})
@@ -264,6 +281,7 @@ function detail(){
 function closeDetail(){document.body.classList.remove('detail-open');if(location.hash)history.replaceState(null,'',location.pathname+location.search)}
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b||!data)return;
+ if(b.dataset.companyView){companyView=b.dataset.companyView;detail();$('detail').querySelector('[data-company-view="'+companyView+'"]').focus({preventScroll:true});return}
  if(b.dataset.period){activeRange=b.dataset.period;renderPriceChart(selected,quotes.get(selected)?.value);return}
  if(b.hasAttribute('data-chart-retry')){chartCache.delete(selected);renderPriceChart(selected,quotes.get(selected)?.value);return}
  if(b.dataset.save){const s=b.dataset.save;saved.has(s)?saved.delete(s):saved.add(s);try{localStorage.setItem(storageKey,JSON.stringify([...saved]))}catch{}update();return}

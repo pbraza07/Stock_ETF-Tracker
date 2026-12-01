@@ -1,0 +1,58 @@
+"""Refresh issuer reporting dates for RankFolio's static company panels."""
+import concurrent.futures
+import html
+import json
+import re
+import subprocess
+from datetime import datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+ROOT = Path(__file__).resolve().parent
+NASDAQ = set("AAPL MSFT NVDA GOOGL GOOG AMZN SPCX META TSLA AVGO ANT WMT SKHY MU AMD ASML COST PLTR CSCO INTC PANW AZN TXN AMGN AMAT NFLX LIN LRCX CRWD GILD PEP QCOM KLAC ARM SHOP TMUS ADI ISRG APP PDD MRVL SBUX STX WDC SNDK MAR ABNB REGN FTNT".split())
+ISSUER = {"CCZ": "CMCSA", "BRK-A": "BRK.B", "BRK-B": "BRK.B", "GOOG": "GOOGL"}
+DATE = r"\b([A-Z][a-z]+ \d{1,2}, 20\d{2})\b"
+
+
+def lookup(ticker, today):
+    first = "NASDAQ" if ticker in NASDAQ or ticker == "CMCSA" else "NYSE"
+    for exchange in (first, "NYSE" if first == "NASDAQ" else "NASDAQ"):
+        url = f"https://www.marketbeat.com/stocks/{exchange}/{ticker}/earnings/"
+        result = subprocess.run(["curl", "-fsSL", "--max-time", "10", "-A", "Mozilla/5.0", url],
+                                capture_output=True)
+        if result.returncode:
+            continue
+        page = result.stdout.decode(errors="replace")
+        block = re.search(r">" + re.escape(ticker) + r" Upcoming Earnings</h3>\s*<p[^>]*>(.*?)</(?:p|div)>", page, re.S | re.I)
+        if not block:
+            continue
+        message = html.unescape(re.sub("<[^>]+>", "", block[1])).strip()
+        when = re.search(DATE, message)
+        if when:
+            day = datetime.strptime(when[1], "%B %d, %Y").date().isoformat()
+            if day >= today:
+                status = "Confirmed" if re.search(r"\b(?:has confirmed|officially announced|has announced)\b", message, re.I) else "Estimated"
+                return {"date": day, "status": status, "source": url, "checked": today}
+    return {}
+
+
+def calendar(symbols):
+    seed = ROOT / "earnings.json"
+    previous = json.loads(seed.read_text()) if seed.exists() else {}
+    today = datetime.now(ZoneInfo("America/New_York")).date().isoformat()
+    tickers = {ISSUER.get(s, s) for s in symbols}
+    pending = sorted(t for t in tickers if previous.get(t, {}).get("checked") != today)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+        for t, result in zip(pending, pool.map(lambda t: lookup(t, today), pending)):
+            if result:
+                previous[t] = result
+            elif previous.get(t, {}).get("date", "") < today:
+                previous[t] = {"checked": today}
+    return previous
+
+
+if __name__ == "__main__":
+    import csv
+    with (ROOT.parent / "data/market_snapshot.csv").open() as file:
+        records = calendar(row["Symbol"] for row in csv.DictReader(file) if row["Type"] == "Stock")
+    (ROOT / "earnings.json").write_text(json.dumps(records, sort_keys=True, indent=1) + "\n")
