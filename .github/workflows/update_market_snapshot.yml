@@ -162,6 +162,7 @@ jobs:
         run: |
           bash scripts/persist_generated_files.sh \
             "chore: refresh MarketScope ranking datasets" \
+            data/rankfolio_sector_scores.csv \
             data/top200_profit_generators_5y.csv \
             data/top200_best_worst_year_5y.csv \
             data/top200_profit_generators_10y.csv \

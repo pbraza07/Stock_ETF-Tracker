@@ -46,6 +46,9 @@ def main():
     )
     from top12_data import monthly_metadata
     result["metadata"].update(monthly_metadata(monthly))
+    result["all_scores"][["Symbol", "Sector", "Recession Score", "Max Profit Score", "Maximum Drawdown %"]].assign(
+        AsOf=result["metadata"]["Ranking Generated"]
+    ).to_csv(BASE / "data/rankfolio_sector_scores.csv", index=False)
     for kind in histories:
         ledger = record_run(histories[kind], kind, result[kind], result["metadata"])
         ok, msg = persist_ledger(kind, ledger)

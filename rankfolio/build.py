@@ -17,7 +17,7 @@ from price_history import publish as publish_prices
 DATA = ROOT / 'data'
 OUT = ROOT / 'rankfolio-dist'
 OUT.mkdir(exist_ok=True)
-for asset in ('index.html','style.css','app.js','manifest.webmanifest','rankfolio-touch.png','rankfolio-192.png','rankfolio-512.png'):
+for asset in ('index.html','style.css','app.js','market_tools.js','manifest.webmanifest','rankfolio-touch.png','rankfolio-192.png','rankfolio-512.png'):
     shutil.copy(Path(__file__).with_name(asset), OUT / asset)
 
 def number(value):
@@ -53,30 +53,20 @@ for row in ranked.sort_values(['Sector rank','Score','Symbol'],ascending=[True,F
                         sector=row['Sector'], driver=f"Momentum score {row['Score']:.1f}/100 across 1, 3 and 6 months."))
 groups = [leaders]
 dates = [str(date.date())]
-for kind in ('Recession','Max Profit'):
-    path = DATA / ('top12_' + kind.lower().replace(' ','_') + '_history.json')
-    runs = json.loads(path.read_text()).get('runs',[]) if path.exists() else []
+scores = pd.read_csv(DATA / 'rankfolio_sector_scores.csv').set_index('Symbol')
+for kind in ('Recession', 'Max Profit'):
     rows = []
-    observed = None
-    for run in reversed(runs):
-        holdings = run.get('Holdings') or []
-        meta = run.get('Metadata') or {}
-        if meta.get('Selection Policy') != 'Top 5 per sector' or not holdings:
-            continue
-        if not all({'Rank','Symbol','Sector',kind+' Score'} <= set(h) for h in holdings):
-            continue
-        counts = {}
-        for h in sorted(holdings,key=lambda h: float(h['Rank'])):
-            sector,sym = h['Sector'],h['Symbol']
-            counts[sector] = counts.get(sector,0)+1
-            stocks.setdefault(sym, dict(name=h.get('Name') or sym,sector=sector,returns=[]))
-            rows.append(dict(symbol=sym,rank=counts[sector],sector=sector,score=number(h[kind+' Score']),
-                             driver=h.get('Why Selected') or f"Selected by the {kind} model.",
-                             drawdown=number(h.get('Maximum Drawdown %')),modelRank=h['Rank']))
-        observed = meta.get('Ranking Generated') or run.get('Timestamp')
-        break
+    for symbol, stock in stocks.items():
+        record = scores.loc[symbol] if symbol in scores.index else {}
+        score = number(record.get(kind + ' Score'))
+        rows.append(dict(symbol=symbol, sector=stock['sector'], score=score,
+                         driver=f"{kind} model score {score:.1f}/100." if score is not None else "Insufficient data for a model score.",
+                         drawdown=number(record.get('Maximum Drawdown %'))))
     groups.append(rows)
-    dates.append(observed)
+    dates.append(str(scores['AsOf'].iloc[0]))
+leader_symbols = {row['symbol'] for row in leaders}
+leaders.extend(dict(symbol=s, sector=v['sector'], score=None, driver='Insufficient comparable momentum data.')
+               for s, v in stocks.items() if s not in leader_symbols)
 summaries = {}
 for line in Path(__file__).with_name('business.txt').read_text().splitlines():
     symbols, description = line.split('|', 1)
@@ -107,7 +97,8 @@ print('RankFolio stocks:',len(stocks),'ranking rows:',[len(g) for g in groups])
 # The initial rankings, styles and UI travel in the first CDN response.
 page = (OUT/'index.html').read_text().replace('<link rel="preload" href="market.json" as="fetch" crossorigin>', '')
 page = page.replace('<link rel="stylesheet" href="style.css">', '<style>' + (OUT/'style.css').read_text() + '</style>')
-page = page.replace('<script defer src="app.js"></script>', '')
+page = page.replace('<script defer src="app.js"></script><script defer src="market_tools.js"></script>', '')
 initial = json.dumps(payload, allow_nan=False, separators=(',', ':')).replace('<', r'\u003c')
 script = (OUT/'app.js').read_text().replace("fetch('market.json').then(r=>{if(!r.ok)throw Error();return r.json()})", 'Promise.resolve(' + initial + ')')
+script += '\n' + (OUT/'market_tools.js').read_text()
 (OUT/'index.html').write_text(page.replace('</body>', '<script>' + script + '</script></body>'))
