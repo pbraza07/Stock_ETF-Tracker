@@ -107,7 +107,7 @@ async function showFx(refreshOnly=false){
    const q=await res.json();if(!current())return;
    if(!(q.rate>0))throw Error();
    fxRate=q.rate;converted();
-   $('fxStamp').textContent='1 '+fxBase+' = '+q.rate.toLocaleString(undefined,{maximumSignificantDigits:7})+' '+fxTarget+' · Yahoo Finance · '+new Date(q.time*1000).toLocaleString()+' · Quotes may be delayed';
+   $('fxStamp').textContent='1 '+fxBase+' = '+q.rate.toLocaleString(undefined,{maximumSignificantDigits:7})+' '+fxTarget+' · '+new Date(q.time*1000).toLocaleString()+' · Quotes may be delayed';
    const values=q.points.map(point=>point[1]);
    const low=Math.min(...values),high=Math.max(...values);
    const extrema=q.extremes||(values.length?{low,high,lowTime:q.points[values.indexOf(low)][0],highTime:q.points[values.indexOf(high)][0],basis:'Observed chart closes'}:null);
