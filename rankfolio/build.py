@@ -89,6 +89,7 @@ meta = json.loads((DATA / 'snapshot_metadata.json').read_text())
 publish_prices(stocks, OUT)
 publish_history(DATA, OUT)
 from quotes import FUTURES, future_quote
+from futures_history import publish as publish_futures_history
 futures = json.loads(Path(__file__).with_name('futures_seed.json').read_text())
 for root in FUTURES:
     try:
@@ -97,6 +98,7 @@ for root in FUTURES:
             futures[root] = latest
     except (OSError, ValueError, KeyError, TypeError, IndexError):
         pass
+publish_futures_history(futures, OUT)
 payload = dict(futures=futures,cagrYear=end_year,stocks=stocks,groups=groups,dates=dates,updated=meta['updated_at_display_et'],
                api=os.environ.get('RANKFOLIO_QUOTE_URL','').rstrip('/'))
 (OUT/'market.json').write_text(json.dumps(payload,allow_nan=False,separators=(',',':')))
