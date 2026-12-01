@@ -25,6 +25,7 @@ function rankingDate(value){
 const save=s=>'<button class="save" data-save="'+esc(s)+'" aria-pressed="'+saved.has(s)+'" aria-label="'+(saved.has(s)?'Remove ':'Save ')+esc(s)+' '+(saved.has(s)?'from':'to')+' watchlist"><span class="book"></span></button>';
 document.querySelectorAll('header').forEach(el=>el.append($('brand').content.cloneNode(true)));
 document.querySelectorAll('footer').forEach(el=>el.append($('navigation').content.cloneNode(true)));
+const modelNames=['Market Leaders','Recession Resilience','Profit Potential'];
 const criteria = [
  'Market Leaders averages a stock’s percentile standing among sector peers over 1, 3 and 6 months. Each period counts equally. Outperforming more peers over several periods raises the score.',
  'Recession Resilience weights defense during stress (30%), smaller drawdowns (20%), recovery (15%), bear-market projections (15%), consistency (10%), current strength (5%) and profitability (5%). High risk and gaps in stress or recovery evidence reduce the score.',
@@ -45,17 +46,19 @@ const sortFields={
  upside:{label:'Avg. target upside',value:stock=>targetMetrics(stock).upside,format:pct}
 };
 function fieldFor(sort){return sortFields[sort.replace(/(High|Low)$/,'')]}
-function orderStocks(group, stocks, sector, sort) {
- const scoped = group.filter(row => sector === 'All sectors' || row.sector === sector);
+function sortRows(rows, stocks, sort) {
  const field=fieldFor(sort);
  const value=row=>field.value(stocks[row.symbol],row);
- scoped.sort((a,b) => {
+ return [...rows].sort((a,b) => {
    const x=value(a), y=value(b);
    if(Number.isFinite(x)!==Number.isFinite(y)) return Number.isFinite(x)?-1:1;
    if(Number.isFinite(x)&&x!==y) return sort.endsWith('Low')?x-y:y-x;
    return a.symbol.localeCompare(b.symbol,'en');
  });
- return scoped.map((row,index)=>({...row, rank:Number.isFinite(value(row))?index+1:null}));
+}
+function modelRows(group, stocks, sector){
+ const scoped=group.filter(row=>sector==='All sectors'||row.sector===sector);
+ return sortRows(scoped,stocks,'score').map((row,index)=>({...row,rank:Number.isFinite(row.score)?index+1:null}));
 }
 const controls=document.createElement('div');
 controls.style.margin='0 0 12px';
@@ -209,7 +212,7 @@ function update(){
  if(futuresOpen){showFutures();return}
  if(changesOpen){
    $('heading').textContent='Ranking changes';
-   $('stamp').textContent='MarketScope · '+['Market Leaders','Recession Resilience','Profit Potential'][mode];
+   $('stamp').textContent='MarketScope · '+modelNames[mode];
    document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.mode)===mode));
    document.querySelectorAll('[data-nav]').forEach(b=>b.setAttribute('aria-current',b.dataset.nav==='changes'?'page':'false'));
    renderHistory();return;
@@ -217,16 +220,17 @@ function update(){
  $('more').textContent='Show more stocks';
  const query=$('search').value.trim().toLowerCase(),sector=$('sector').value;
  const sort=$('ordering').value;
- const rows=orderStocks(data.groups[mode],data.stocks,sector,sort);
+ const rows=modelRows(data.groups[mode],data.stocks,sector);
  let pool=rows;
  if(watch){
    const included=new Set(rows.map(row=>row.symbol));
    const extra=[...saved].filter(s=>data.stocks[s]&&!included.has(s)&&(sector==='All sectors'||data.stocks[s].sector===sector)).map(s=>({symbol:s,sector:data.stocks[s].sector,driver:'Outside this model selection.'}));
    pool=rows.filter(row=>saved.has(row.symbol)).concat(extra);
-   if(sort!=='score')pool=orderStocks(pool,data.stocks,sector,sort);
+
  }
+ if(sort!=='score')pool=sortRows(pool,data.stocks,sort);
  visible=pool.filter(r=>!query||(r.symbol+' '+name(r.symbol)).toLowerCase().includes(query));
- $('rankGuide').textContent=criteria[mode]+' '+(mode?'MarketScope selects up to five stocks per sector for this list. ':'')+'Model score sorts highest first. Daily return sorts the dated MarketScope snapshot’s one-day total return, highest or lowest first. Target sorts use the dated snapshot price and analyst targets. Equal values are ordered by ticker. Missing values appear last.';
+ $('rankGuide').textContent=criteria[mode]+' '+(mode?'MarketScope selects up to five stocks per sector for this list. ':'')+'Each badge shows the selected model’s score rank within the selected sector scope. Sorting, searching and opening the watchlist preserve that rank. Daily return sorts the dated MarketScope snapshot’s one-day total return, highest or lowest first. Target sorts use the dated snapshot price and analyst targets. Equal values are ordered by ticker. Missing values appear last.';
  if(!visible.some(r=>r.symbol===selected))selected=visible[0]?.symbol||'';
  $('heading').textContent=watch?'Watchlist':'Top Stocks Today';
  $('stamp').textContent='MarketScope · '+rankingDate(data.dates[mode]);
@@ -234,7 +238,7 @@ function update(){
  document.querySelectorAll('[data-nav]').forEach(b=>b.setAttribute('aria-current',b.dataset.nav===(watch?'watch':'top')?'page':'false'));
  $('cards').innerHTML=visible.slice(0,limit).map(r=>{
  const s=r.symbol,d=data.stocks[s];
- return '<div class="card '+(s===selected?'active':'')+'"><button class="open" data-open="'+esc(s)+'"><span class="row"><span class="rank">'+(r.rank?'#'+r.rank:'—')+'</span>'+logo(s)+'<span><span class="company">'+esc(name(s))+'</span><br><span class="ticker">'+esc(s)+' · '+esc(r.sector)+'</span></span></span><span data-quote="'+esc(s)+'">'+stockQuoteLine(s)+'</span><span class="card-facts">'+analystBadge(d)+'<span class="cap-chip">Market cap <b>'+esc(d.cap>0?compactDollars.format(d.cap):'—')+'</b></span></span>'+targetTiles(d)+'<span class="small">Targets and ranking use '+money(d.price)+' snapshot · '+esc(d.date||'unavailable')+'</span><span class="driver"><b>Ranking driver</b> · '+esc(driver(r))+'</span>'+cagrCard(d)+'</button>'+save(s)+'</div>'
+ return '<div class="card '+(s===selected?'active':'')+'"><button class="open" data-open="'+esc(s)+'"><span class="row"><span class="rank" title="'+modelNames[mode]+' model rank">'+(r.rank?'#'+r.rank:'—')+'</span>'+logo(s)+'<span><span class="company">'+esc(name(s))+'</span><br><span class="ticker">'+esc(s)+' · '+esc(r.sector)+'</span></span></span><span data-quote="'+esc(s)+'">'+stockQuoteLine(s)+'</span><span class="card-facts">'+analystBadge(d)+'<span class="cap-chip">Market cap <b>'+esc(d.cap>0?compactDollars.format(d.cap):'—')+'</b></span></span>'+targetTiles(d)+'<span class="small">Targets and ranking use '+money(d.price)+' snapshot · '+esc(d.date||'unavailable')+'</span><span class="driver"><b>Ranking driver</b> · '+esc(driver(r))+'</span>'+cagrCard(d)+'</button>'+save(s)+'</div>'
  }).join('')||'<p class="empty">'+(watch&&!saved.size?'Save a stock using its bookmark to see it here.':!rows.length?'No completed MarketScope run is available for this ranking.':'No stocks match these filters.')+'</p>';
  if(watch){
    const roots=Object.keys(futureNames).filter(root=>saved.has('/'+root)&&sector==='All sectors'&&('/'+root+' '+futureNames[root]).toLowerCase().includes(query));
@@ -387,7 +391,7 @@ function detail(){
  const cc=(settled.close/settled.prev-1)*100;
  const today=new Intl.DateTimeFormat('en-CA',{timeZone:d.settled.tz,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
  const tile=(label,value,date='',tone='')=>'<div class="tile '+tone+'"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong><small>'+esc(date)+'</small></div>';
- $('detail').innerHTML=companyHeader+'<p class="muted">'+esc(q?q.status+' · '+q.trade+' '+fmtTime(q.time)+' ET · regular-session quote · May be delayed':'MarketScope snapshot · '+(d.date||data.updated))+'</p><div class="headline"><div>'+(q?'Current price':'Snapshot price')+'<div class="price">'+money(q?.price??d.price,currency)+'</div></div><div>'+(q?'Day change':'1D total return')+'<br>'+pill(q?(delta!==null?((delta>0?'+':'')+money(delta,currency)+' ('+pct(move)+')'):'—'):pct(d.change),q?delta:d.change)+'</div></div><div class="tiles">'+tile('Previous close',money(settled.prev,currency),settled.prevDate)+tile(settled.trade===today?'Today’s close':'Latest close',money(settled.close,currency),settled.trade)+tile('Closing change',pct(cc),'',performanceTone(cc))+'</div><section id="priceChart"></section>'+'<section class="reason">'+analystBadge(d)+'<small class="rating-source">'+esc([d.ratingSource,d.ratingDate].filter(v=>v&&v!=='—').join(' · '))+'</small><h3>'+(r.rank?(selectedField.label+' rank #')+r.rank:'Ranking context')+'</h3><small>'+esc(($('sector').value==='All sectors'?'All sectors':r.sector)+(' · '+selectedField.label+' '+detailSortValue))+'</small><p><b>Ranking driver</b> · '+esc(driver(r))+'</p>'+(r.drawdown!=null?'<p><b>Historical drawdown</b> · '+pct(r.drawdown)+'</p>':'')+'</section><details><summary>More financials &amp; methodology</summary>'+financialTiles(d)+'<p>'+esc($('rankGuide').textContent)+'</p><p>Snapshot updated '+esc(data.updated)+'</p></details>';
+ $('detail').innerHTML=companyHeader+'<p class="muted">'+esc(q?q.status+' · '+q.trade+' '+fmtTime(q.time)+' ET · regular-session quote · May be delayed':'MarketScope snapshot · '+(d.date||data.updated))+'</p><div class="headline"><div>'+(q?'Current price':'Snapshot price')+'<div class="price">'+money(q?.price??d.price,currency)+'</div></div><div>'+(q?'Day change':'1D total return')+'<br>'+pill(q?(delta!==null?((delta>0?'+':'')+money(delta,currency)+' ('+pct(move)+')'):'—'):pct(d.change),q?delta:d.change)+'</div></div><div class="tiles">'+tile('Previous close',money(settled.prev,currency),settled.prevDate)+tile(settled.trade===today?'Today’s close':'Latest close',money(settled.close,currency),settled.trade)+tile('Closing change',pct(cc),'',performanceTone(cc))+'</div><section id="priceChart"></section>'+'<section class="reason">'+analystBadge(d)+'<small class="rating-source">'+esc([d.ratingSource,d.ratingDate].filter(v=>v&&v!=='—').join(' · '))+'</small><h3>'+(r.rank?modelNames[mode]+' rank #'+r.rank:'Outside '+modelNames[mode]+' rankings')+'</h3><small>'+esc(($('sector').value==='All sectors'?'All sectors':r.sector)+(' · '+selectedField.label+' '+detailSortValue))+'</small><p><b>Ranking driver</b> · '+esc(driver(r))+'</p>'+(r.drawdown!=null?'<p><b>Historical drawdown</b> · '+pct(r.drawdown)+'</p>':'')+'</section><details><summary>More financials &amp; methodology</summary>'+financialTiles(d)+'<p>'+esc($('rankGuide').textContent)+'</p><p>Snapshot updated '+esc(data.updated)+'</p></details>';
  if(!matchMedia('(max-width:760px)').matches||document.body.classList.contains('detail-open'))renderPriceChart(s,q);
 }
 function closeDetail(){document.body.classList.remove('detail-open');if(location.hash)history.replaceState(null,'',location.pathname+location.search)}
