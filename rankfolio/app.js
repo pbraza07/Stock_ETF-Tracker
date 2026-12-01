@@ -101,7 +101,7 @@ const futureNames={ES:'E-mini S&P 500',YM:'E-mini Dow Jones Industrial Average',
 const futuresPanel=document.createElement('section');
 futuresPanel.hidden=true;
 $('cards').before(futuresPanel);
-let futuresOpen=false, lastFuturesRefresh=0;
+let futuresOpen=false;
 const indexPoints=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 function futureDetails(root){
  const q=data.futures?.[root]||{};
@@ -116,7 +116,7 @@ function currentChartSymbol(){return futuresDetailActive()?futureRoot+'=F':selec
 function futureCard(root){
  const q=data.futures[root],h=q.history,change=q.previous>0?100*(q.price/q.previous-1):null;
  const stats=[['Previous close',q.previous],['Session low',q.low],['Session high',q.high]];
- return '<article class="card '+(futuresDetailActive()&&futureRoot===root?'active':'')+'"><button class="open" data-future="'+root+'"><span class="row"><span class="futureSymbol">/'+root+'</span><span><span class="company">'+esc(futureNames[root])+'</span><br><span class="ticker">'+esc(q.contract)+'</span></span></span><span class="prices"><b class="price">'+pointPrice(q.price)+'</b>'+pill(pct(change),change)+'</span><span class="target-grid">'+stats.map(([label,n])=>'<span class="card-stat"><small>'+label+'</small><strong>'+pointPrice(n)+'</strong></span>').join('')+'</span><span class="small">Quote as of '+changeTime.format(new Date(q.time*1000))+'</span>'+cagrCard(h,true)+'</button>'+save('/'+root)+'</article>';
+ return '<article class="card '+(futuresDetailActive()&&futureRoot===root?'active':'')+'"><button class="open" data-future="'+root+'"><span class="row"><span class="futureSymbol">/'+root+'</span><span><span class="company">'+esc(futureNames[root])+'</span><br><span class="ticker">'+esc(q.contract)+'</span></span></span><span class="prices"><b class="price">'+pointPrice(q.price)+'</b>'+pill(pct(change),change)+'</span><span class="target-grid">'+stats.map(([label,n])=>'<span class="card-stat"><small>'+label+'</small><strong>'+pointPrice(n)+'</strong></span>').join('')+'</span><span class="small">Delayed quote · '+changeTime.format(new Date(q.time*1000))+'</span>'+cagrCard(h,true)+'</button>'+save('/'+root)+'</article>';
 }
 function futureDetail(){
  const root=futureRoot,q=data.futures[root],h=q.history;
@@ -133,25 +133,72 @@ function showFutures(){
  document.querySelectorAll('[data-nav]').forEach(b=>b.setAttribute('aria-current',b.dataset.nav==='futures'?'page':'false'));
  futuresPanel.innerHTML=Object.keys(futureNames).map(futureCard).join('');
  futureDetail();
- if(!data.api||Date.now()-lastFuturesRefresh<120000)return;
- lastFuturesRefresh=Date.now();
- for(const root of Object.keys(futureNames)){
-   fetch(data.api+'/futures/'+root,{signal:AbortSignal.timeout(20000)}).then(response=>{
-     if(!response.ok)throw Error();
-     return response.json();
-   }).then(q=>{
-     if(!Number.isFinite(q.price)||!Number.isFinite(q.time)||q.time<data.futures[root].time)return;
-     Object.assign(data.futures[root],q);
-     if(futuresOpen){
-       const card=futuresPanel.querySelector('[data-future="'+root+'"]').closest('.card');
-       card.outerHTML=futureCard(root);
-       if(futureRoot===root)futureDetail();
-     }
-   }).catch(()=>{});
- }
 }
+const refreshMs=120000, attempts=new Map();
+function stockQuoteLine(symbol){
+ const d=data.stocks[symbol],q=quotes.get(symbol)?.value;
+ const change=q?(q.prev>0?100*(q.price/q.prev-1):null):d.change;
+ const stamp=q?'Yahoo Finance · '+changeTime.format(new Date(q.time*1000))+' · Regular session · May be delayed':'MarketScope snapshot · '+(d.date||'Date unavailable');
+ return '<span class="prices"><b class="price">'+money(q?.price??d.price,q?.currency||'USD')+'</b>'+pill(pct(change),change)+'</span><span class="small">'+esc(stamp)+'</span>';
+}
+function detailVisible(){
+ return !changesOpen&&(!matchMedia('(max-width:760px)').matches||document.body.classList.contains('detail-open'));
+}
+function visibleSymbols(){
+ const symbols=new Set();
+ if(detailVisible()&&(futuresDetailActive()||selected))symbols.add(futuresDetailActive()?'/'+futureRoot:selected);
+ const pane=$('listPane').querySelector('.scroll').getBoundingClientRect();
+ for(const button of document.querySelectorAll('#listPane [data-open],#listPane [data-future]')){
+   const box=button.getBoundingClientRect();
+   if(box.width&&box.height&&box.bottom>pane.top&&box.top<pane.bottom)symbols.add(button.dataset.open||'/'+button.dataset.future);
+ }
+ return symbols;
+}
+async function refreshQuote(symbol){
+ const future=symbol.startsWith('/'),root=symbol.slice(1);
+ attempts.set(symbol,Date.now());pending.add(symbol);
+ try{
+   const response=await fetch(data.api+(future?'/futures/'+root:'/quote/'+encodeURIComponent(symbol)),{signal:AbortSignal.timeout(20000)});
+   if(!response.ok)return;
+   const q=await response.json();
+   if(!Number.isFinite(q.price)||!Number.isFinite(q.time))return;
+   if(future){
+     if(q.time<data.futures[root].time)return;
+     Object.assign(data.futures[root],q);
+     for(const b of document.querySelectorAll('[data-future="'+root+'"]')){
+       b.innerHTML=cardContents(futureCard(root));
+     }
+     if(detailVisible()&&futuresDetailActive()&&futureRoot===root)futureDetail();
+   }else{
+     if(q.time<(quotes.get(symbol)?.value.time||0)||q.trade<data.stocks[symbol].date)return;
+     quotes.set(symbol,{value:q});
+     for(const el of document.querySelectorAll('[data-quote="'+symbol+'"]'))el.innerHTML=stockQuoteLine(symbol);
+     if(detailVisible()&&!futuresDetailActive()&&selected===symbol&&companyView==='overview')detail();
+   }
+ }catch{}finally{pending.delete(symbol);scheduleQuotes()}
+}
+function cardContents(markup){
+ const template=document.createElement('template');template.innerHTML=markup;
+ return template.content.querySelector('.open').innerHTML;
+}
+let quoteTimer;
+function scheduleQuotes(){
+ clearTimeout(quoteTimer);
+ quoteTimer=setTimeout(()=>{
+   if(!data?.api||document.hidden)return;
+   for(const symbol of visibleSymbols()){
+     if(pending.size>=4)break;
+     if(!pending.has(symbol)&&Date.now()-(attempts.get(symbol)||0)>=refreshMs)refreshQuote(symbol);
+   }
+ },100);
+}
+$('listPane').querySelector('.scroll').addEventListener('scroll',scheduleQuotes,{passive:true});
+document.addEventListener('visibilitychange',scheduleQuotes);
+window.addEventListener('resize',scheduleQuotes);
+setInterval(scheduleQuotes,10000);
 function update(){
  if(!data)return;
+ scheduleQuotes();
  document.body.classList.toggle('changes-view',changesOpen);
  futuresPanel.hidden=!futuresOpen;
  $('modes').style.display=futuresOpen?'none':'';
@@ -179,7 +226,7 @@ function update(){
    if(sort!=='score')pool=orderStocks(pool,data.stocks,sector,sort);
  }
  visible=pool.filter(r=>!query||(r.symbol+' '+name(r.symbol)).toLowerCase().includes(query));
- $('rankGuide').textContent=criteria[mode]+' '+(mode?'MarketScope selects up to five stocks per sector for this list. ':'')+'Model score sorts highest first. Daily return sorts the dated MarketScope snapshot’s one-day total return, highest or lowest first. Target sorts use the displayed card price and analyst targets. Equal values are ordered by ticker. Missing values appear last.';
+ $('rankGuide').textContent=criteria[mode]+' '+(mode?'MarketScope selects up to five stocks per sector for this list. ':'')+'Model score sorts highest first. Daily return sorts the dated MarketScope snapshot’s one-day total return, highest or lowest first. Target sorts use the dated snapshot price and analyst targets. Equal values are ordered by ticker. Missing values appear last.';
  if(!visible.some(r=>r.symbol===selected))selected=visible[0]?.symbol||'';
  $('heading').textContent=watch?'Watchlist':'Top Stocks Today';
  $('stamp').textContent='MarketScope · '+rankingDate(data.dates[mode]);
@@ -187,7 +234,7 @@ function update(){
  document.querySelectorAll('[data-nav]').forEach(b=>b.setAttribute('aria-current',b.dataset.nav===(watch?'watch':'top')?'page':'false'));
  $('cards').innerHTML=visible.slice(0,limit).map(r=>{
  const s=r.symbol,d=data.stocks[s];
- return '<div class="card '+(s===selected?'active':'')+'"><button class="open" data-open="'+esc(s)+'"><span class="row"><span class="rank">'+(r.rank?'#'+r.rank:'—')+'</span>'+logo(s)+'<span><span class="company">'+esc(name(s))+'</span><br><span class="ticker">'+esc(s)+' · '+esc(r.sector)+'</span></span></span><span class="prices"><b class="price">'+money(d.price)+'</b>'+pill(pct(d.change),d.change)+'</span><span class="card-facts">'+analystBadge(d)+'<span class="cap-chip">Market cap <b>'+esc(d.cap>0?compactDollars.format(d.cap):'—')+'</b></span></span>'+targetTiles(d)+'<span class="small">Card price as of '+esc(d.date||'unavailable')+'</span><span class="driver"><b>Ranking driver</b> · '+esc(driver(r))+'</span>'+cagrCard(d)+'</button>'+save(s)+'</div>'
+ return '<div class="card '+(s===selected?'active':'')+'"><button class="open" data-open="'+esc(s)+'"><span class="row"><span class="rank">'+(r.rank?'#'+r.rank:'—')+'</span>'+logo(s)+'<span><span class="company">'+esc(name(s))+'</span><br><span class="ticker">'+esc(s)+' · '+esc(r.sector)+'</span></span></span><span data-quote="'+esc(s)+'">'+stockQuoteLine(s)+'</span><span class="card-facts">'+analystBadge(d)+'<span class="cap-chip">Market cap <b>'+esc(d.cap>0?compactDollars.format(d.cap):'—')+'</b></span></span>'+targetTiles(d)+'<span class="small">Targets and ranking use '+money(d.price)+' snapshot · '+esc(d.date||'unavailable')+'</span><span class="driver"><b>Ranking driver</b> · '+esc(driver(r))+'</span>'+cagrCard(d)+'</button>'+save(s)+'</div>'
  }).join('')||'<p class="empty">'+(watch&&!saved.size?'Save a stock using its bookmark to see it here.':!rows.length?'No completed MarketScope run is available for this ranking.':'No stocks match these filters.')+'</p>';
  if(watch){
    const roots=Object.keys(futureNames).filter(root=>saved.has('/'+root)&&sector==='All sectors'&&('/'+root+' '+futureNames[root]).toLowerCase().includes(query));
@@ -340,11 +387,8 @@ function detail(){
  const cc=(settled.close/settled.prev-1)*100;
  const today=new Intl.DateTimeFormat('en-CA',{timeZone:d.settled.tz,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
  const tile=(label,value,date='',tone='')=>'<div class="tile '+tone+'"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong><small>'+esc(date)+'</small></div>';
- $('detail').innerHTML=companyHeader+'<p class="muted">'+esc(q?q.status+' · '+q.trade+' '+fmtTime(q.time)+' ET · regular-session quote':'MarketScope snapshot · '+(d.date||data.updated))+'</p><div class="headline"><div>'+(q?'Current price':'Snapshot price')+'<div class="price">'+money(q?.price??d.price,currency)+'</div></div><div>'+(q?'Day change':'1D total return')+'<br>'+pill(q?(delta!==null?((delta>0?'+':'')+money(delta,currency)+' ('+pct(move)+')'):'—'):pct(d.change),q?delta:d.change)+'</div></div><div class="tiles">'+tile('Previous close',money(settled.prev,currency),settled.prevDate)+tile(settled.trade===today?'Today’s close':'Latest close',money(settled.close,currency),settled.trade)+tile('Closing change',pct(cc),'',performanceTone(cc))+'</div><section id="priceChart"></section>'+'<section class="reason">'+analystBadge(d)+'<small class="rating-source">'+esc([d.ratingSource,d.ratingDate].filter(v=>v&&v!=='—').join(' · '))+'</small><h3>'+(r.rank?(selectedField.label+' rank #')+r.rank:'Ranking context')+'</h3><small>'+esc(($('sector').value==='All sectors'?'All sectors':r.sector)+(' · '+selectedField.label+' '+detailSortValue))+'</small><p><b>Ranking driver</b> · '+esc(driver(r))+'</p>'+(r.drawdown!=null?'<p><b>Historical drawdown</b> · '+pct(r.drawdown)+'</p>':'')+'</section><details><summary>More financials &amp; methodology</summary>'+financialTiles(d)+'<p>'+esc($('rankGuide').textContent)+'</p><p>Snapshot updated '+esc(data.updated)+'</p></details>';
+ $('detail').innerHTML=companyHeader+'<p class="muted">'+esc(q?q.status+' · '+q.trade+' '+fmtTime(q.time)+' ET · regular-session quote · May be delayed':'MarketScope snapshot · '+(d.date||data.updated))+'</p><div class="headline"><div>'+(q?'Current price':'Snapshot price')+'<div class="price">'+money(q?.price??d.price,currency)+'</div></div><div>'+(q?'Day change':'1D total return')+'<br>'+pill(q?(delta!==null?((delta>0?'+':'')+money(delta,currency)+' ('+pct(move)+')'):'—'):pct(d.change),q?delta:d.change)+'</div></div><div class="tiles">'+tile('Previous close',money(settled.prev,currency),settled.prevDate)+tile(settled.trade===today?'Today’s close':'Latest close',money(settled.close,currency),settled.trade)+tile('Closing change',pct(cc),'',performanceTone(cc))+'</div><section id="priceChart"></section>'+'<section class="reason">'+analystBadge(d)+'<small class="rating-source">'+esc([d.ratingSource,d.ratingDate].filter(v=>v&&v!=='—').join(' · '))+'</small><h3>'+(r.rank?(selectedField.label+' rank #')+r.rank:'Ranking context')+'</h3><small>'+esc(($('sector').value==='All sectors'?'All sectors':r.sector)+(' · '+selectedField.label+' '+detailSortValue))+'</small><p><b>Ranking driver</b> · '+esc(driver(r))+'</p>'+(r.drawdown!=null?'<p><b>Historical drawdown</b> · '+pct(r.drawdown)+'</p>':'')+'</section><details><summary>More financials &amp; methodology</summary>'+financialTiles(d)+'<p>'+esc($('rankGuide').textContent)+'</p><p>Snapshot updated '+esc(data.updated)+'</p></details>';
  if(!matchMedia('(max-width:760px)').matches||document.body.classList.contains('detail-open'))renderPriceChart(s,q);
- if(data.api&&(!matchMedia('(max-width:760px)').matches||document.body.classList.contains('detail-open'))&&!pending.has(s)&&(!quotes.has(s)||Date.now()-quotes.get(s).at>120000)){
- pending.add(s);fetch(data.api+'/quote/'+encodeURIComponent(s),{signal:AbortSignal.timeout(20000)}).then(res=>{if(!res.ok)throw Error();return res.json()}).then(v=>quotes.set(s,{value:v,at:Date.now()})).catch(()=>quotes.set(s,{value:null,at:Date.now()})).finally(()=>{pending.delete(s);if(selected===s)detail()})
- }
 }
 function closeDetail(){document.body.classList.remove('detail-open');if(location.hash)history.replaceState(null,'',location.pathname+location.search)}
 document.addEventListener('click',e=>{
