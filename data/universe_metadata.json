@@ -1,39 +1,15 @@
 {
-  "refreshed_at_et": "2026-12-01T06:46:51.551705-05:00",
-  "refreshed_at_display_et": "Dec 01, 2026 06:46:51 AM EST",
+  "refreshed_at_et": "2026-12-01T06:55:55.669918-05:00",
+  "refreshed_at_display_et": "Dec 01, 2026 06:55:55 AM EST",
   "timezone": "America/New_York",
   "source": "Nasdaq Stock Screener",
   "stock_market_cap_rule": "> $100B",
   "stock_count": 162,
   "etf_count": 213,
-  "added_count": 2,
-  "removed_count": 1,
-  "added_symbols": [
-    "MPC",
-    "SNOW"
-  ],
-  "removed_symbols": [
-    "BNY"
-  ],
-  "analyst_rating_change_count": 3,
-  "analyst_rating_changes": [
-    {
-      "symbol": "JPM",
-      "name": "JP Morgan Chase & Co. Common Stock",
-      "from": "Buy",
-      "to": "Strong Buy"
-    },
-    {
-      "symbol": "PG",
-      "name": "Procter & Gamble Company (The) Common Stock",
-      "from": "Buy",
-      "to": "Strong Buy"
-    },
-    {
-      "symbol": "T",
-      "name": "AT&T Inc.",
-      "from": "Strong Buy",
-      "to": "Buy"
-    }
-  ]
+  "added_count": 0,
+  "removed_count": 0,
+  "added_symbols": [],
+  "removed_symbols": [],
+  "analyst_rating_change_count": 0,
+  "analyst_rating_changes": []
 }
