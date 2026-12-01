@@ -12,6 +12,7 @@ from urllib.request import Request,urlopen
 from zoneinfo import ZoneInfo
 
 from trade_signals import FRAMES, analyze, closed_bars
+import push_registry as push
 from fx_market import RANGES, rates
 
 @lru_cache(maxsize=160)
@@ -41,7 +42,9 @@ def quote(symbol):
         points=[[t,v] for t,v in zip(intra['timestamp'],intra['indicators']['quote'][0]['close']) if v is not None and day(t)==trade]
     except (KeyError,ValueError,TypeError,OSError):
         pass
-    return dict(price=meta['regularMarketPrice'],prev=previous[1] if previous else None,
+    prices = list(dict((d,p) for d,p in rows if d<trade).values())+[meta['regularMarketPrice']]
+    averages={str(n):sum(prices[-n:])/n if len(prices)>=n else None for n in (5,10)}
+    return dict(averages=averages,price=meta['regularMarketPrice'],prev=previous[1] if previous else None,
                 prevDate=previous[0] if previous else None,close=close,trade=trade,today=today,
                 status=session_label,time=meta['regularMarketTime'],exchange=meta.get('fullExchangeName'),
                 currency=meta.get('currency'),points=points,range=[meta.get('regularMarketDayLow'),meta.get('regularMarketDayHigh')],
@@ -60,7 +63,49 @@ def future_quote(root):
 
 
 class Handler(BaseHTTPRequestHandler):
+    def send_json(self,status,payload):
+        body=json.dumps(payload,allow_nan=False).encode()
+        self.send_response(status)
+        self.send_header('Content-Type','application/json')
+        self.send_header('Access-Control-Allow-Origin','*')
+        self.send_header('Cache-Control','no-store')
+        self.send_header('Content-Length',str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self.send_header('Access-Control-Allow-Origin','https://rankfolio.onrender.com')
+        self.send_header('Access-Control-Allow-Methods','GET,POST,OPTIONS')
+        self.send_header('Access-Control-Allow-Headers','Content-Type')
+        self.end_headers()
+
+    def do_POST(self):
+        try:
+            length=int(self.headers.get('Content-Length',0))
+            if length<1 or length>(2000000 if self.path=='/push/checkpoint' else 6000):
+                return self.send_json(413,{})
+            if self.path=='/push/checkpoint':
+                push.crypto('worker',{'token':self.headers.get('Authorization','').removeprefix('Bearer ')})
+                return self.send_json(200,push.checkpoint(json.loads(self.rfile.read(length))))
+            if self.path not in ('/push/register','/push/remove','/push/test') or self.headers.get('Origin')!='https://rankfolio.onrender.com':
+                return self.send_json(403,{})
+            sub=json.loads(self.rfile.read(length))
+            ident=push.subscribe(sub,self.path!='/push/remove')
+            if self.path=='/push/test':
+                status=push.deliver(ident,sub,{'id':'test/'+str(int(time.time()//30)),
+                    'title':'RankFolio test','body':'This device can receive stock signal notifications.'})
+                return self.send_json(200 if status<300 else 502,{'accepted':status<300})
+            self.send_json(200,{'ok':True})
+        except (ValueError,KeyError,TypeError):
+            self.send_json(400,{'error':'Invalid device registration'})
+        except Exception:
+            self.send_json(503,{'error':'Push service unavailable'})
+
     def do_GET(self):
+        if self.path=='/push/config':
+            try:return self.send_json(200,push.crypto('config',{}))
+            except Exception:return self.send_json(503,{'error':'Push configuration unavailable'})
         if self.path=='/health':
             status,payload=200,{'ok':True}
         elif match:=re.fullmatch(r'/fx/([A-Z]{3})/([A-Z]{3})/(1D|5D|1W|1M|YTD|1Y|5Y|10Y)',self.path):

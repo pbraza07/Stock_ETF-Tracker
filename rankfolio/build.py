@@ -17,7 +17,7 @@ from price_history import publish as publish_prices
 DATA = ROOT / 'data'
 OUT = ROOT / 'rankfolio-dist'
 OUT.mkdir(exist_ok=True)
-for asset in ('index.html','style.css','app.js','market_tools.js','manifest.webmanifest','rankfolio-touch.png','rankfolio-192.png','rankfolio-512.png'):
+for asset in ('index.html','style.css','app.js','market_tools.js','signal-sw.js','manifest.webmanifest','rankfolio-touch.png','rankfolio-192.png','rankfolio-512.png'):
     shutil.copy(Path(__file__).with_name(asset), OUT / asset)
 
 def number(value):
@@ -71,8 +71,11 @@ summaries = {}
 for line in Path(__file__).with_name('business.txt').read_text().splitlines():
     symbols, description = line.split('|', 1)
     summaries.update(dict.fromkeys(symbols.split(), description))
+from company_facts import supplement
+cnn_facts = supplement(stocks)
 earnings = calendar(stocks)
 for symbol, stock in stocks.items():
+    stock['cnn'] = cnn_facts.get(symbol, {})
     stock['business'] = summaries.get(symbol, '')
     stock['earnings'] = earnings.get(ISSUER.get(symbol, symbol), {})
 meta = json.loads((DATA / 'snapshot_metadata.json').read_text())

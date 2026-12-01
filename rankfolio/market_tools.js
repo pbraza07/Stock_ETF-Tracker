@@ -24,7 +24,7 @@ function chartLine(points,column,marks,label){
  return '<figure class="marketFigure" data-column="'+column+'"><figcaption>'+esc(label)+'</figcaption><output></output><small>'+rateText(max)+'</small><svg role="slider" tabindex="0" aria-label="'+esc(label)+'" aria-valuemin="1" aria-valuemax="'+points.length+'" viewBox="0 0 400 100" preserveAspectRatio="none"><path d="M8 12H392M8 86H392" stroke="#dce5e6"/><polyline fill="none" stroke="#087c79" stroke-width="2" points="'+line+'"/><line class="cursorLine" y1="3" y2="96"/><circle class="cursorPoint" r="3"/>'+arrows+'</svg><small>'+rateText(min)+'</small><div class="axis"><span>'+chartTime(points[0][0])+'</span><span>'+chartTime(points.at(-1)[0])+'</span></div></figure>';
 }
 function enableChartScrub(host,points,marks=[]){
- const charts=Array.from(host.querySelectorAll('.marketFigure'),figure=>{
+ const charts=Array.from(host.querySelectorAll(':scope > .marketFigure'),figure=>{
    const svg=figure.querySelector('svg'),column=Number(figure.dataset.column);
    const coords=svg.querySelector('polyline').getAttribute('points').split(' ').map(pair=>pair.split(','));
    return {figure,svg,column,coords};
@@ -152,11 +152,19 @@ function cardSignal(record){
  else if(record)status=frameNames.every(frame=>record[frame]?.state==='Ready')?'No active signal':'Limited signal data';
  return '<span class="signalStatus">'+status+'</span>';
 }
+const signalFeed='https://raw.githubusercontent.com/pbraza07/Stock_ETF-Tracker/rankfolio-signals/';
+const archiveCache=new Map();
+let monitorStatus=null,pushMessage='';
 function drawSignalDetail(){
  const host=$('signalDetail');if(!host)return;
  const record=signalCache.get(selected)?.value, frame=record?.[signalFrame];
- const marks=frame?.signals||[];
- host.innerHTML='<h3>Trade signals</h3>'+badges(record)+'<button id="alertToggle" aria-pressed="'+alertsEnabled+'">'+(alertsEnabled?'Disable':'Enable')+' signal notifications</button><p class="small">Alerts cover visible stocks and your watchlist while RankFolio is open.</p><div class="ranges">'+frameNames.map(f=>'<button data-frame="'+f+'" aria-pressed="'+(f===signalFrame)+'">'+f+'</button>').join('')+'</div>';
+ const archived=(archiveCache.get(selected)||[]).filter(e=>e.frame===signalFrame);
+ const marks=Array.from(new Map([...frame?.signals||[],...archived].map(e=>[e.time,e])).values()).sort((a,b)=>a.time-b.time);
+ const historicPoints=archived.map(e=>[e.time,e.price]);
+ const history=archived.length?'<details><summary>Signal history ('+archived.length+')</summary>'+archived.slice().reverse().map(e=>'<p>'+esc(chartTime(e.time)+' · '+e.side+' · '+money(e.price)+' · score '+e.score+'% · '+e.indicators.join(' + '))+'</p>').join('')+'</details>':'';
+ const status=monitorStatus?'Last scan '+chartTime(monitorStatus.finished)+' · '+monitorStatus.complete+'/'+monitorStatus.universe+' stocks with all six timeframes.':'Awaiting published scan status.';
+ host.innerHTML='<h3>Trade signals</h3>'+badges(record)+'<button id="alertToggle" aria-pressed="'+alertsEnabled+'">'+(alertsEnabled?'Disable':'Enable')+' device notifications</button><button id="testSignal">Test notification</button><p class="small">'+esc(pushMessage||status)+'</p>'+history+(archived.length?'<section class="historicSignals">'+chartLine(historicPoints,1,archived,'Archived trigger prices · '+signalFrame)+'</section>':'')+'<div class="ranges">'+frameNames.map(f=>'<button data-frame="'+f+'" aria-pressed="'+(f===signalFrame)+'">'+f+'</button>').join('')+'</div>';
+ const historical=host.querySelector('.historicSignals');if(historical)enableChartScrub(historical,historicPoints,archived);
  if(!frame?.points?.length){host.insertAdjacentHTML('beforeend','<p>'+esc(frame?.state||(record===undefined?'Checking signals…':'Signal data unavailable'))+'</p>');return}
  const latest=marks.at(-1);
  host.insertAdjacentHTML('beforeend','<p>'+ (latest?'Latest '+latest.side+' · '+new Date(latest.time*1000).toLocaleString()+' · '+money(latest.price)+' ('+latest.indicators.join(' + ')+') · '+latest.rate+'% across '+latest.samples+' held-out historical signals.':'No qualifying signal in this window.')+'</p>'+chartLine(frame.points,1,marks,'Closing price · '+signalFrame)+Object.entries(indicatorNames).map(([code,label],i)=>chartLine(frame.points,i+2,marks.filter(e=>e.indicators.includes(code)),label+' ('+code+')')).join('')+'<details><summary>Signal criteria</summary><p>Each timeframe tests three trend and momentum combinations separately for buys and sells. The strongest historical lower confidence bound in the training period selects the combination. A later sample needs at least 20 non-overlapping signals, 65% directional moves exceeding 0.1% after four bars, and a 95% Wilson lower bound above 50%. Markers follow that validation window. Historical results exclude trading costs and do not predict a guaranteed return.</p></details>');
@@ -169,16 +177,18 @@ async function refreshSignals(s){
    if(!res.ok)throw Error();
    const value=await res.json();
    signalCache.set(s,{time:Date.now(),value});
-   for(const e of activeSignals(value)){
-     const key=[s,e.frame,e.side].join('/');
-     if(!alertsEnabled||sentSignals[key]===e.time)continue;
-     const msg=s+' '+e.side+' · '+e.frame+' ('+e.indicators.join(' + ')+')';
-     $('signalToast').textContent=msg;
-     sentSignals[key]=e.time;
-     try{localStorage.setItem('rf-sent',JSON.stringify(sentSignals));if(window.Notification?.permission==='granted')new Notification(msg,{tag:key})}catch{}
-   }
+
+
  }catch{signalCache.set(s,{time:Date.now(),value:null})}
- finally{signalPending.delete(s);document.querySelectorAll('[data-signal="'+s+'"]').forEach(el=>el.innerHTML=cardSignal(signalCache.get(s)?.value));if(s===selected)drawSignalDetail();scheduleSignalScan()}
+   try{
+     const [archive,status]=await Promise.all([s+'.json','status.json'].map(async file=>{
+       const r=await fetch(signalFeed+file+'?v='+Math.floor(Date.now()/300000),{signal:AbortSignal.timeout(5000)});
+       return r.ok?r.json():null;
+     }));
+     if(archive)archiveCache.set(s,archive);
+     if(status)monitorStatus=status;
+   }catch{}
+ {signalPending.delete(s);document.querySelectorAll('[data-signal="'+s+'"]').forEach(el=>el.innerHTML=cardSignal(signalCache.get(s)?.value));if(s===selected)drawSignalDetail();scheduleSignalScan()}
 }
 let signalTimer;
 function scheduleSignalScan(){
@@ -197,10 +207,34 @@ $('listPane').querySelector('.scroll').addEventListener('scroll',scheduleSignalS
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
  if(b.dataset.frame){signalFrame=b.dataset.frame;drawSignalDetail()}
- if(b.id==='alertToggle'){
-   alertsEnabled=!alertsEnabled;
-   try{localStorage.setItem('rf-alerts',alertsEnabled?'on':'off');if(alertsEnabled&&window.Notification?.permission==='default')await Notification.requestPermission()}catch{}
-   if(!alertsEnabled)$('signalToast').textContent='';
-   scheduleSignalScan();drawSignalDetail();
+ if(b.id==='alertToggle'||b.id==='testSignal'){
+   const test=b.id==='testSignal';
+   try{
+     if(!('serviceWorker' in navigator)||!window.PushManager||!window.Notification)throw Error('For iPhone alerts, add RankFolio to your Home Screen and open it there.');
+     if((test||!alertsEnabled)&&await Notification.requestPermission()!=='granted')throw Error('Allow notifications in device settings to receive alerts.');
+     await navigator.serviceWorker.register('/signal-sw.js');
+     const reg=await navigator.serviceWorker.ready;
+     let sub=await reg.pushManager.getSubscription();
+     const post=async(action,subscription)=>{
+       const r=await fetch(data.api+'/push/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(subscription)});
+       if(!r.ok)throw Error('The notification service could not complete this request.');
+     };
+     if(alertsEnabled&&!test){
+       if(sub){await post('remove',sub);await sub.unsubscribe()}
+       alertsEnabled=false;pushMessage='Device alerts disabled.';
+     }else{
+       if(!sub){
+         const config=await fetch(data.api+'/push/config').then(r=>r.json());
+         if(!config.key)throw Error('Push service unavailable.');
+         const key=Uint8Array.from(atob(config.key.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+         sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
+       }
+       await post('register',sub);alertsEnabled=true;
+       if(test)await post('test',sub);
+       pushMessage=test?'Test submitted to your device.':'Device alerts enabled for all tracked stocks.';
+     }
+     localStorage.setItem('rf-alerts',alertsEnabled?'on':'off');
+   }catch(error){pushMessage=error.message}
+   drawSignalDetail();
  }
 });

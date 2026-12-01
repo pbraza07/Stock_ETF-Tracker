@@ -106,3 +106,6 @@ def publish(stocks, out):
     with ThreadPoolExecutor(max_workers=6) as pool:
         for symbol,closes in pool.map(publish_one,stocks):
             stocks[symbol]['settled']=closes
+            record=json.loads((target/(symbol+'.json')).read_text())
+            recent=[p for _,p in record['series']['1M']]
+            stocks[symbol]['averages']={str(n):sum(recent[-n:])/n if len(recent)>=n else None for n in (5,10)}
