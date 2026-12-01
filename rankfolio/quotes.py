@@ -24,7 +24,7 @@ def chart(symbol, interval, period, bucket):
 
 def quote(symbol):
     bucket=int(time.time()//120)
-    daily=chart(symbol,'1d','1mo',bucket)
+    daily=chart(symbol,'1d','3mo',bucket)
     meta=daily['meta']
     tz=ZoneInfo(meta['exchangeTimezoneName'])
     day=lambda t: datetime.fromtimestamp(t,tz).date().isoformat()
