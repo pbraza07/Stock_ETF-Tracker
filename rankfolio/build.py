@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from current_stock_ranks import rank_snapshot
 from history import publish_history
+from price_history import publish as publish_prices
 
 DATA = ROOT / 'data'
 OUT = ROOT / 'rankfolio-dist'
@@ -73,6 +74,7 @@ for kind in ('Recession','Max Profit'):
     groups.append(rows)
     dates.append(observed)
 meta = json.loads((DATA / 'snapshot_metadata.json').read_text())
+publish_prices(stocks, OUT)
 publish_history(DATA, OUT)
 payload = dict(cagrYear=end_year,stocks=stocks,groups=groups,dates=dates,updated=meta['updated_at_display_et'],
                api=os.environ.get('RANKFOLIO_QUOTE_URL','').rstrip('/'))
