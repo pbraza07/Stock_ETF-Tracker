@@ -17,7 +17,7 @@ from price_history import publish as publish_prices
 DATA = ROOT / 'data'
 OUT = ROOT / 'rankfolio-dist'
 OUT.mkdir(exist_ok=True)
-for asset in ('index.html','style.css','app.js'):
+for asset in ('index.html','style.css','app.js','manifest.webmanifest','rankfolio-touch.png','rankfolio-192.png','rankfolio-512.png'):
     shutil.copy(Path(__file__).with_name(asset), OUT / asset)
 
 def number(value):
@@ -88,7 +88,16 @@ for symbol, stock in stocks.items():
 meta = json.loads((DATA / 'snapshot_metadata.json').read_text())
 publish_prices(stocks, OUT)
 publish_history(DATA, OUT)
-payload = dict(cagrYear=end_year,stocks=stocks,groups=groups,dates=dates,updated=meta['updated_at_display_et'],
+from quotes import FUTURES, future_quote
+futures = json.loads(Path(__file__).with_name('futures_seed.json').read_text())
+for root in FUTURES:
+    try:
+        latest = future_quote(root)
+        if latest['time'] >= futures[root]['time']:
+            futures[root] = latest
+    except (OSError, ValueError, KeyError, TypeError, IndexError):
+        pass
+payload = dict(futures=futures,cagrYear=end_year,stocks=stocks,groups=groups,dates=dates,updated=meta['updated_at_display_et'],
                api=os.environ.get('RANKFOLIO_QUOTE_URL','').rstrip('/'))
 (OUT/'market.json').write_text(json.dumps(payload,allow_nan=False,separators=(',',':')))
 print('RankFolio stocks:',len(stocks),'ranking rows:',[len(g) for g in groups])

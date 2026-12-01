@@ -97,13 +97,57 @@ function renderHistory(){
  }).join('')||'<p class="empty">No matching changes between recorded observations.</p>';
  $('more').textContent='Show more changes';$('more').hidden=items.length<=limit;
 }
+const futureNames={ES:'E-mini S&P 500',YM:'E-mini Dow Jones Industrial Average',NQ:'E-mini Nasdaq-100'};
+const futuresPanel=document.createElement('section');
+futuresPanel.hidden=true;
+$('cards').before(futuresPanel);
+let futuresOpen=false, lastFuturesRefresh=0;
+const indexPoints=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+function futureValues(root){
+ const q=data.futures?.[root];
+ if(!q)return '<p>Quote unavailable</p>';
+ const delta=q.previous>0?q.price-q.previous:null;
+ const signedPoints=delta===null?'':(delta>0?'+':'')+indexPoints.format(delta);
+ const change=delta===null?'Change unavailable':signedPoints+' ('+pct(100*delta/q.previous)+')';
+ return '<div class="futurePrice"><b>'+indexPoints.format(q.price)+'</b> <small>points</small> <span class="futureMove '+performanceTone(delta)+'">'+change+'</span></div><p class="small">Quote as of '+esc(changeTime.format(new Date(q.time*1000)))+'</p>';
+}
+function futureDetails(root){
+ const q=data.futures?.[root]||{};
+ const format=n=>Number.isFinite(n)?indexPoints.format(n):'Unavailable';
+ return '<p>'+esc(q.contract||futureNames[root])+'</p><dl><dt>Previous close</dt><dd>'+format(q.previous)+'</dd><dt>Session low</dt><dd>'+format(q.low)+'</dd><dt>Session high</dt><dd>'+format(q.high)+'</dd></dl><a href="https://finance.yahoo.com/quote/'+root+'%3DF/" target="_blank" rel="noopener">View on Yahoo Finance ↗</a>';
+}
+function showFutures(){
+ $('heading').textContent='Index futures';
+ $('stamp').textContent='Yahoo Finance · Quotes may be delayed';
+ $('more').hidden=true;
+ document.querySelectorAll('[data-nav]').forEach(b=>b.setAttribute('aria-current',b.dataset.nav==='futures'?'page':'false'));
+ if(!futuresPanel.childElementCount){
+   futuresPanel.innerHTML=Object.entries(futureNames).map(([root,title])=>'<article class="futureCard"><span class="futureSymbol">/'+root+'</span><h2>'+esc(title)+'</h2><div id="quote-'+root+'">'+futureValues(root)+'</div><details><summary>Contract details</summary><div id="contract-'+root+'">'+futureDetails(root)+'</div></details></article>').join('');
+ }
+ if(!data.api||Date.now()-lastFuturesRefresh<120000)return;
+ lastFuturesRefresh=Date.now();
+ for(const root of Object.keys(futureNames)){
+   fetch(data.api+'/futures/'+root,{signal:AbortSignal.timeout(20000)}).then(response=>{
+     if(!response.ok)throw Error();
+     return response.json();
+   }).then(q=>{
+     if(!Number.isFinite(q.price)||!Number.isFinite(q.time)||q.time<(data.futures[root]?.time||0))return;
+     data.futures[root]=q;
+     $('quote-'+root).innerHTML=futureValues(root);
+     $('contract-'+root).innerHTML=futureDetails(root);
+   }).catch(()=>{});
+ }
+}
 function update(){
  if(!data)return;
- document.body.classList.toggle('changes-view',changesOpen);
+ document.body.classList.toggle('changes-view',changesOpen||futuresOpen);
+ futuresPanel.hidden=!futuresOpen;
+ $('modes').style.display=futuresOpen?'none':'';
  historyPanel.hidden=!changesOpen;
- controls.style.display=changesOpen?'none':'';
- $('search').closest('.filters').style.display=changesOpen?'none':'';
- $('cards').hidden=changesOpen;
+ controls.style.display=(changesOpen||futuresOpen)?'none':'';
+ $('search').closest('.filters').style.display=(changesOpen||futuresOpen)?'none':'';
+ $('cards').hidden=changesOpen||futuresOpen;
+ if(futuresOpen){showFutures();return}
  if(changesOpen){
    $('heading').textContent='Ranking changes';
    $('stamp').textContent='MarketScope · '+['Market Leaders','Recession Resilience','Profit Potential'][mode];
@@ -289,7 +333,7 @@ document.addEventListener('click',e=>{
  if(b.id==='back'){closeDetail();$('listPane').querySelector('.active .open')?.focus({preventScroll:true});return}
  if('mode' in b.dataset){mode=Number(b.dataset.mode);limit=18;update()}
  if(b.id==='retryHistory'){failedHistory.delete(mode);renderHistory();return}
- if(b.dataset.nav){changesOpen=b.dataset.nav==='changes';watch=b.dataset.nav==='watch';closeDetail();limit=18;$('search').value='';$('sector').selectedIndex=0;update()}
+ if(b.dataset.nav){futuresOpen=b.dataset.nav==='futures';changesOpen=b.dataset.nav==='changes';watch=b.dataset.nav==='watch';closeDetail();$('listPane').querySelector('.scroll').scrollTop=0;limit=18;$('search').value='';$('sector').selectedIndex=0;update()}
  if(b.id==='more'){limit+=24;update()}
 });
 window.addEventListener('popstate',()=>{document.body.classList.toggle('detail-open',!!location.hash);detail()});

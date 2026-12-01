@@ -26,3 +26,12 @@
 .earningsCard small,.earningsCard b,.earningsCard a{font-size:.82rem}.earningsCard small{color:#425456}
 .earningsCard a{color:#075e56}.earningsCard strong{font-size:1.1rem}
 .businessPanel{background:white}.businessPanel h3{margin:0}.businessPanel p{line-height:1.55;margin:8px 0 0}
+
+.futureCard{border:1px solid #cdddda;border-radius:14px;margin:12px 0;padding:16px;background:white}
+.futureCard h2{margin:8px 0;font-size:1.25rem}
+.futureSymbol,.futureMove{display:inline-block;padding:4px 9px;border-radius:7px;font-weight:700}
+.futureSymbol{background:#deefed;color:#075953}
+.futurePrice{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.futurePrice>b{font-size:1.5rem}.futureCard summary{min-height:44px;align-content:center;cursor:pointer}
+.futureCard dl{display:grid;grid-template-columns:1fr auto;gap:8px}.futureCard dd{margin:0;font-variant-numeric:tabular-nums}
+.futureCard a{color:#075e56}.futureMove.gain{background:#daf6e5;color:#105c35}.futureMove.loss{background:#fbe8e9;color:#902f39}
