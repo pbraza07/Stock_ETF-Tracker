@@ -139,14 +139,16 @@ function showFutures(){
 }
 const refreshMs=120000, attempts=new Map();
 function rollingRanges(stock,quote){
- const cells=[5,10].map(n=>{
+ const cells=[5,10,50].map(n=>{
    const live=quote?.tradingRanges?.[n],range=live||stock.tradingRanges?.[n];
-   const label=n===5?'1-week range':'2-week range';
-   const value=range?money(range.low,quote?.currency||stock.settled?.currency||'USD')+' – '+money(range.high,quote?.currency||stock.settled?.currency||'USD'):'Unavailable';
+   const label=(n/5)+'-week range';
+   const currency=quote?.currency||stock.settled?.currency||'USD';
+   const value=range?money(range.low,currency)+' – '+money(range.high,currency):'Unavailable';
+   const difference=range?'<small>High − low: <strong>'+money(range.high-range.low,currency)+'</strong></small>':'';
    const stamp=range&&!live?'<small>Through '+esc(range.through)+'</small>':'';
-   return '<span>'+label+'<b>'+value+'</b>'+stamp+'</span>';
+   return '<span>'+label+'<b>'+value+'</b>'+difference+stamp+'</span>';
  });
- return '<span class="rangeTiles" title="Lowest and highest traded prices over the last 5 or 10 trading sessions, including the latest session.">'+cells.join('')+'</span>';
+ return '<span class="rangeTiles" title="Lowest and highest traded prices over the last 5, 10, or 50 trading sessions, including the latest session.">'+cells.join('')+'</span>';
 }
 function stockQuoteLine(symbol){
  const d=data.stocks[symbol],q=quotes.get(symbol)?.value;

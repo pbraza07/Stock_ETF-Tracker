@@ -33,7 +33,7 @@ def trading_ranges(daily):
         merge(latest, last, last)
     dates = sorted(sessions)
     result = {}
-    for count in (5, 10):
+    for count in (5, 10, 50):
         window = [sessions[d] for d in dates[-count:]]
         if len(window) == count and all(lo and hi and lo <= hi for lo, hi in window):
             result[str(count)] = dict(low=min(lo for lo, _ in window), high=max(hi for _, hi in window),
