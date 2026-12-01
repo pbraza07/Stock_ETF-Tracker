@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 
 from trade_signals import FRAMES, analyze, closed_bars
 import push_registry as push
+from trading_ranges import trading_ranges
 from fx_market import RANGES, rates
 
 @lru_cache(maxsize=160)
@@ -42,9 +43,7 @@ def quote(symbol):
         points=[[t,v] for t,v in zip(intra['timestamp'],intra['indicators']['quote'][0]['close']) if v is not None and day(t)==trade]
     except (KeyError,ValueError,TypeError,OSError):
         pass
-    prices = list(dict((d,p) for d,p in rows if d<trade).values())+[meta['regularMarketPrice']]
-    averages={str(n):sum(prices[-n:])/n if len(prices)>=n else None for n in (5,10)}
-    return dict(averages=averages,price=meta['regularMarketPrice'],prev=previous[1] if previous else None,
+    return dict(tradingRanges=trading_ranges(daily),price=meta['regularMarketPrice'],prev=previous[1] if previous else None,
                 prevDate=previous[0] if previous else None,close=close,trade=trade,today=today,
                 status=session_label,time=meta['regularMarketTime'],exchange=meta.get('fullExchangeName'),
                 currency=meta.get('currency'),points=points,range=[meta.get('regularMarketDayLow'),meta.get('regularMarketDayHigh')],
