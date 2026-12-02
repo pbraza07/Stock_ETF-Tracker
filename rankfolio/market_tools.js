@@ -331,7 +331,11 @@ function scoreSettings(){
 function postDevice(action,subscription){
  return fetch(data.api+'/push/'+action,{method:'POST',headers:{'Content-Type':'application/json'},
    body:JSON.stringify({...subscription.toJSON(),scoreFrames,allowMultipleDaily,gradeAlertMode}),signal:AbortSignal.timeout(15000)}).then(r=>{
-   if(!r.ok)throw Error('The notification service could not complete this request.');
+   if(!r.ok){
+     const error=Error(r.status===410?'Device subscription expired.':'The notification service could not complete this request.');
+     error.status=r.status;
+     throw error;
+   }
  });
 }
 let preferenceSync=Promise.resolve();
@@ -483,14 +487,23 @@ document.addEventListener('click',async e=>{
        if(sub){await postDevice('remove',sub);await sub.unsubscribe()}
        alertsEnabled=false;pushMessage='Device alerts disabled.';
      }else{
-       if(!sub){
+       const subscribe=async()=>{
          const config=await fetch(data.api+'/push/config').then(r=>r.json());
          if(!config.key)throw Error('Push service unavailable.');
          const key=Uint8Array.from(atob(config.key.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
-         sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
+         return reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
        }
-       await postDevice('register',sub);alertsEnabled=true;
-       if(test)await postDevice('test',sub);
+       if(!sub)sub=await subscribe();
+       await postDevice('register',sub);
+       if(test){
+         try{await postDevice('test',sub)}catch(error){
+           if(error.status!==410)throw error;
+           await sub.unsubscribe();
+           sub=await subscribe();
+           await postDevice('test',sub);
+         }
+       }
+       alertsEnabled=true;
        pushMessage=test?'Test submitted to your device.':'Device alerts enabled for all tracked stocks.';
      }
      localStorage.setItem('rf-alerts',alertsEnabled?'on':'off');

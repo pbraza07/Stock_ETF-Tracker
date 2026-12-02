@@ -17,7 +17,10 @@ if __name__=='__main__':
         with ZipFile(BytesIO(gh(path+'/'+str(live['id'])+'/zip'))) as z:blob=json.loads(z.read('checkpoint.json'))
     auth=Request(os.environ['ACTIONS_ID_TOKEN_REQUEST_URL']+'&audience=rankfolio-checkpoint',headers={'Authorization':'Bearer '+os.environ['ACTIONS_ID_TOKEN_REQUEST_TOKEN']})
     with urlopen(auth,timeout=10) as r:token=json.load(r)['value']
-    req=Request('https://rankfolio-quotes.onrender.com/push/checkpoint',data=json.dumps(blob).encode(),headers={'Content-Type':'application/json','Authorization':'Bearer '+token})
+    feed=Path('signal-data/recent.json')
+    events=json.loads(feed.read_text()) if feed.exists() else []
+    payload=dict(checkpoint=blob,events=events[-1000:])
+    req=Request('https://rankfolio-quotes.onrender.com/push/checkpoint',data=json.dumps(payload).encode(),headers={'Content-Type':'application/json','Authorization':'Bearer '+token})
     with urlopen(req,timeout=180) as res:updated=json.load(res)
     if not updated.get('sealed'):raise ValueError('Device registry checkpoint failed')
     Path('checkpoint.json').write_text(json.dumps(updated))

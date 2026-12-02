@@ -132,7 +132,7 @@ def status():
         count=con.execute('select count(*) from push_failures where ts>=?',(time.time()-86400,)).fetchone()[0]
     return dict(configured=True, failed=count)
 
-def checkpoint(blob):
+def checkpoint(blob,events=None):
     with LOCK:
         if blob:
             restored=crypto('open',blob)
@@ -147,11 +147,13 @@ def checkpoint(blob):
             con.execute('delete from delivery where ts<?',(time.time()-172800,))
             con.execute('delete from technical_delivery where ts<?',(time.time()-259200,))
         if any(r[3] for r in rows):
-            try:
-                with urlopen(FEED+'recent.json?scan='+str(int(time.time()//60)),timeout=10) as r:events=json.load(r)
-            except HTTPError as exc:
-                if exc.code!=404:raise
-                events=[]
+            if events is None:
+                try:
+                    with urlopen(FEED+'recent.json?scan='+str(int(time.time()//60)),timeout=10) as r:
+                        events=json.load(r)
+                except HTTPError as exc:
+                    if exc.code!=404:raise
+                    events=[]
             for ident,sub,registered,enabled in rows:
                 if not enabled:continue
                 subscription=json.loads(sub)

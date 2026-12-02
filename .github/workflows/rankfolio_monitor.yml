@@ -4,8 +4,12 @@ on:
     branches: [main]
     paths: ['.github/workflows/rankfolio_monitor.yml','rankfolio/scan_market.py']
   workflow_dispatch:
+  workflow_run:
+    workflows: ['Archive market news', 'Refresh macro snapshots', 'Refresh MarketScope universe, snapshot and actual monthly rankings (v5.11.62)']
+    types: [completed]
+    branches: [main]
   schedule:
-    - cron: '*/5 13-21 * * 1-5'
+    - cron: '3,8,13,18,23,28,33,38,43,48,53,58 13-21 * * 1-5'
     - cron: '17 1,7 * * *'
 permissions:
   contents: write
@@ -16,6 +20,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   scan:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.event == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:

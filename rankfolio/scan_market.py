@@ -49,7 +49,7 @@ def grade_change(symbol, previous, current, now):
     if not fresh:
         return None
     before = {f:r['score'] for f,r in previous.items() if r}
-    after = {f:r['score'] for f,r in current.items()
+    after = before | {f:r['score'] for f,r in current.items()
              if r and r['time'] >= (previous.get(f) or {}).get('time',0)}
     if not before or not after or before==after:
         return None
