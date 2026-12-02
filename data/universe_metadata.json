@@ -1,40 +1,15 @@
 {
-  "refreshed_at_et": "2026-12-02T06:55:46.170440-05:00",
-  "refreshed_at_display_et": "Dec 02, 2026 06:55:46 AM EST",
+  "refreshed_at_et": "2026-12-02T13:05:55.997595-05:00",
+  "refreshed_at_display_et": "Dec 02, 2026 01:05:55 PM EST",
   "timezone": "America/New_York",
   "source": "Nasdaq Stock Screener",
   "stock_market_cap_rule": "> $100B",
   "stock_count": 164,
   "etf_count": 213,
-  "added_count": 3,
-  "removed_count": 1,
-  "added_symbols": [
-    "BNY",
-    "EQNR",
-    "GLW"
-  ],
-  "removed_symbols": [
-    "HCA"
-  ],
-  "analyst_rating_change_count": 3,
-  "analyst_rating_changes": [
-    {
-      "symbol": "PBR",
-      "name": "Petroleo Brasileiro S.A. Petrobras ADS",
-      "from": "Strong Buy",
-      "to": "Buy"
-    },
-    {
-      "symbol": "SMFG",
-      "name": "Sumitomo Mitsui Financial Group Inc Unsponsored American Depositary Shares (Japan)",
-      "from": "Buy",
-      "to": "Strong Buy"
-    },
-    {
-      "symbol": "SNY",
-      "name": "Sanofi ADS",
-      "from": "Buy",
-      "to": "Strong Buy"
-    }
-  ]
+  "added_count": 0,
+  "removed_count": 0,
+  "added_symbols": [],
+  "removed_symbols": [],
+  "analyst_rating_change_count": 0,
+  "analyst_rating_changes": []
 }
