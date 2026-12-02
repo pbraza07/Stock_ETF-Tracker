@@ -1,5 +1,6 @@
 """Read-only quote service. The static rankings load independently."""
 import json
+from uuid import uuid4
 import math
 import os
 import re
@@ -87,14 +88,19 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(413,{})
             if self.path=='/push/checkpoint':
                 push.crypto('worker',{'token':self.headers.get('Authorization','').removeprefix('Bearer ')})
-                return self.send_json(200,push.checkpoint(json.loads(self.rfile.read(length))))
+                request=json.loads(self.rfile.read(length))
+                if 'checkpoint' in request:
+                    return self.send_json(200,push.checkpoint(request['checkpoint'],request['events']))
+                return self.send_json(200,push.checkpoint(request))
             if self.path not in ('/push/register','/push/remove','/push/test') or self.headers.get('Origin')!='https://rankfolio.onrender.com':
                 return self.send_json(403,{})
             sub=json.loads(self.rfile.read(length))
             ident=push.subscribe(sub,self.path!='/push/remove')
             if self.path=='/push/test':
-                status=push.deliver(ident,sub,{'id':'test/'+str(int(time.time()//30)),
+                status=push.deliver(ident,sub,{'id':'test/'+uuid4().hex,
                     'title':'RankFolio test','body':'This device can receive stock signal notifications.'})
+                if status in (404,410):
+                    return self.send_json(410,{'error':'Device subscription expired'})
                 return self.send_json(200 if status<300 else 502,{'accepted':status<300})
             self.send_json(200,{'ok':True})
         except (ValueError,KeyError,TypeError):
