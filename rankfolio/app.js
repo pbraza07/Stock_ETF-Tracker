@@ -44,6 +44,7 @@ const sortFields={
  technical:{label:'Technical grade',value:(_stock,row)=>technicalScore(scoreReadings(row.symbol)),format:v=>Number.isFinite(v)?v+'/100':'—'},
  coveredCall:{label:'Covered Call score',value:(_stock,row)=>optionEvaluation(row.symbol,'call')?.score,format:formatScore},
  cashPut:{label:'Cash-Secured Put score',value:(_stock,row)=>optionEvaluation(row.symbol,'put')?.score,format:formatScore},
+ earnings:{label:'Earnings date',value:stock=>Date.parse(nextEarnings(stock)?.date),format:v=>Number.isFinite(v)?rankingDate(v):'—'},
  daily:{label:'Daily return',value:stock=>stock.change,format:pct},
  lowTarget:{label:'Low target',value:stock=>targetMetrics(stock).low,format:money},
  spread:{label:'Price − low target',value:stock=>targetMetrics(stock).difference,format:v=>(v>0?'+':'')+money(v)},
@@ -65,7 +66,7 @@ function modelRows(group, stocks, sector){
 }
 const controls=document.createElement('div');
 controls.style.margin='0 0 12px';
-controls.innerHTML='<label>Sort by <select id="ordering" style="padding:8px;border:1px solid #cad1d5;border-radius:8px;background:white"><option value="score">Model score</option><option value="dailyHigh">Daily return · highest first</option><option value="dailyLow">Daily return · lowest first</option>'+Object.entries(sortFields).filter(([key])=>!['score','daily'].includes(key)).map(([key,field])=>['High','Low'].map(dir=>'<option value="'+key+dir+'">'+field.label+' · '+(dir==='High'?'highest':'lowest')+' first</option>').join('')).join('')+'</select></label><details><summary style="padding:6px 0">How stocks are ranked</summary><p id="rankGuide"></p></details>';
+controls.innerHTML='<label>Sort by <select id="ordering" style="padding:8px;border:1px solid #cad1d5;border-radius:8px;background:white"><option value="score">Model score</option><option value="dailyHigh">Daily return · highest first</option><option value="dailyLow">Daily return · lowest first</option>'+Object.entries(sortFields).filter(([key])=>!['score','daily'].includes(key)).map(([key,field])=>['High','Low'].map(dir=>'<option value="'+key+dir+'">'+field.label+' · '+(key==='earnings'?(dir==='High'?'latest':'earliest'):(dir==='High'?'highest':'lowest'))+' first</option>').join('')).join('')+'</select></label><details><summary style="padding:6px 0">How stocks are ranked</summary><p id="rankGuide"></p></details>';
 $('cards').before(controls);
 $('ordering').addEventListener('change',()=>{limit=18;update()});
 let changesOpen=false, historyFilter='All changes';
@@ -160,7 +161,11 @@ function stockQuoteLine(symbol){
  const d=data.stocks[symbol],q=quotes.get(symbol)?.value;
  const change=q?(q.prev>0?100*(q.price/q.prev-1):null):d.change;
  const stamp=q?changeTime.format(new Date(q.time*1000))+' · Regular session · May be delayed':'MarketScope snapshot · '+(d.date||'Date unavailable');
- return '<span class="prices"><b class="price">'+money(q?.price??d.price,q?.currency||'USD')+'</b>'+pill(pct(change),change)+'</span><span class="small">'+esc(stamp)+'</span>'+rollingRanges(d,q);
+ const earnings=nextEarnings(d);
+ const date=earnings?rankingDate(earnings.date):'Unavailable';
+ const status=earnings?.status;
+ const earningsBadge='<span class="cardEarnings"><small>Next earnings</small><strong>'+esc(date)+'</strong>'+(status?'<small>'+esc(status)+'</small>':'')+'</span>';
+ return '<span class="stockQuoteSummary"><span class="prices"><b class="price">'+money(q?.price??d.price,q?.currency||'USD')+'</b>'+pill(pct(change),change)+'</span>'+earningsBadge+'</span><span class="small">'+esc(stamp)+'</span>'+rollingRanges(d,q);
 }
 function detailVisible(){
  return !settingsOpen&&!fxOpen&&!changesOpen&&(!matchMedia('(max-width:760px)').matches||document.body.classList.contains('detail-open'));
