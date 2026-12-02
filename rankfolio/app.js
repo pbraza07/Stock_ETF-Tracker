@@ -139,16 +139,15 @@ function showFutures(){
 }
 const refreshMs=120000, attempts=new Map();
 function rollingRanges(stock,quote){
- const cells=[5,10,50].map(n=>{
-   const live=quote?.tradingRanges?.[n],range=live||stock.tradingRanges?.[n];
-   const label=(n/5)+'-week range';
-   const currency=quote?.currency||stock.settled?.currency||'USD';
-   const value=range?money(range.low,currency)+' – '+money(range.high,currency):'Unavailable';
-   const difference=range?'<small>High − low: <strong>'+money(range.high-range.low,currency)+'</strong></small>':'';
-   const stamp=range&&!live?'<small>Through '+esc(range.through)+'</small>':'';
-   return '<span>'+label+'<b>'+value+'</b>'+difference+stamp+'</span>';
- });
- return '<span class="rangeTiles" title="Lowest and highest traded prices over the last 5, 10, or 50 trading sessions, including the latest session.">'+cells.join('')+'</span>';
+ const live=quote?.weeklyRanges, record=live||stock.weeklyRanges;
+ if(!record?.weeks?.length)return '<span class="small">Weekly ranges unavailable</span>';
+ const currency=quote?.currency||stock.settled?.currency||'USD';
+ const rows=record.weeks.map(w=>{
+   const available=Number.isFinite(w.low)&&Number.isFinite(w.high);
+   const value=n=>available?money(n,currency):'—';
+   return '<span class="weeklyRow" role="row"><span role="cell">'+esc(rankingDate(w.start))+'</span><span role="cell">'+value(w.low)+'</span><span role="cell">'+value(w.high)+'</span><strong role="cell">'+value(w.high-w.low)+'</strong></span>';
+ }).join('');
+ return '<span class="weeklyRanges" role="table" aria-label="Ten weekly trading ranges"><span class="weeklyRow weeklyHeader" role="row"><span role="columnheader">Week of</span><span role="columnheader">Low</span><span role="columnheader">High</span><span role="columnheader">High − low</span></span>'+rows+'</span><span class="small">Prices through '+esc(rankingDate(record.through))+'</span>';
 }
 function stockQuoteLine(symbol){
  const d=data.stocks[symbol],q=quotes.get(symbol)?.value;
@@ -157,7 +156,7 @@ function stockQuoteLine(symbol){
  return '<span class="prices"><b class="price">'+money(q?.price??d.price,q?.currency||'USD')+'</b>'+pill(pct(change),change)+'</span><span class="small">'+esc(stamp)+'</span>'+rollingRanges(d,q);
 }
 function detailVisible(){
- return !fxOpen&&!changesOpen&&(!matchMedia('(max-width:760px)').matches||document.body.classList.contains('detail-open'));
+ return !settingsOpen&&!fxOpen&&!changesOpen&&(!matchMedia('(max-width:760px)').matches||document.body.classList.contains('detail-open'));
 }
 function visibleSymbols(){
  const symbols=new Set();
@@ -213,14 +212,15 @@ window.addEventListener('resize',scheduleQuotes);
 setInterval(scheduleQuotes,10000);
 function update(){
  if(!data)return;
- scheduleQuotes();scheduleSignalScan();fxPanel.hidden=!fxOpen;
- document.body.classList.toggle('changes-view',changesOpen||fxOpen);
+ scheduleQuotes();scheduleSignalScan();fxPanel.hidden=!fxOpen;settingsPanel.hidden=!settingsOpen;
+ document.body.classList.toggle('changes-view',changesOpen||fxOpen||settingsOpen);
  futuresPanel.hidden=!futuresOpen;
- $('modes').style.display=(futuresOpen||fxOpen)?'none':'';
+ $('modes').style.display=(futuresOpen||fxOpen||settingsOpen)?'none':'';
  historyPanel.hidden=!changesOpen;
- controls.style.display=(changesOpen||futuresOpen||fxOpen)?'none':'';
- $('search').closest('.filters').style.display=(changesOpen||futuresOpen||fxOpen)?'none':'';
- $('cards').hidden=changesOpen||futuresOpen||fxOpen;
+ controls.style.display=(changesOpen||futuresOpen||fxOpen||settingsOpen)?'none':'';
+ $('search').closest('.filters').style.display=(changesOpen||futuresOpen||fxOpen||settingsOpen)?'none':'';
+ $('cards').hidden=changesOpen||futuresOpen||fxOpen||settingsOpen;
+ if(settingsOpen){openMonitor();return}
  if(fxOpen){document.querySelectorAll('[data-nav]').forEach(b=>b.setAttribute('aria-current',b.dataset.nav==='fx'?'page':'false'));enterFx();return}
  if(futuresOpen){showFutures();return}
  if(changesOpen){
@@ -425,7 +425,7 @@ document.addEventListener('click',e=>{
  if(b.id==='back'){closeDetail();$('listPane').querySelector('.active .open')?.focus({preventScroll:true});return}
  if('mode' in b.dataset){mode=Number(b.dataset.mode);limit=18;update()}
  if(b.id==='retryHistory'){failedHistory.delete(mode);renderHistory();return}
- if(b.dataset.nav){fxOpen=b.dataset.nav==='fx';watchFuture=false;futuresOpen=b.dataset.nav==='futures';changesOpen=b.dataset.nav==='changes';watch=b.dataset.nav==='watch';closeDetail();$('listPane').querySelector('.scroll').scrollTop=0;limit=18;$('search').value='';$('sector').selectedIndex=0;update()}
+ if(b.dataset.nav){settingsOpen=b.dataset.nav==='settings';fxOpen=b.dataset.nav==='fx';watchFuture=false;futuresOpen=b.dataset.nav==='futures';changesOpen=b.dataset.nav==='changes';watch=b.dataset.nav==='watch';closeDetail();$('listPane').querySelector('.scroll').scrollTop=0;limit=18;$('search').value='';$('sector').selectedIndex=0;update()}
  if(b.id==='more'){limit+=24;update()}
 });
 window.addEventListener('popstate',()=>{document.body.classList.toggle('detail-open',!!location.hash);detail()});

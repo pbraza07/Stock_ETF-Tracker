@@ -154,7 +154,45 @@ function cardSignal(record){
 }
 const signalFeed='https://raw.githubusercontent.com/pbraza07/Stock_ETF-Tracker/rankfolio-signals/';
 const archiveCache=new Map();
-let monitorStatus=null,pushMessage='';
+let monitorStatus=null,pushMessage='',settingsOpen=false,pushStatus=null;
+const settingsPanel=document.createElement('section');
+settingsPanel.hidden=true;
+$('cards').before(settingsPanel);
+const etDay=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',dateStyle:'short'});
+function renderMonitor(){
+ if(!settingsOpen)return;
+ const scan=monitorStatus, now=Date.now()/1000;
+ const sessions=scan?.sessions||[];
+ const marketOpen=sessions.some(([start,end])=>now>=start&&now<=end);
+ const nextSlot=Math.ceil(now/300)*300;
+ const next=sessions.map(([start,end])=>Math.max(start,nextSlot)).find((t,i)=>t<=sessions[i][1]+300);
+ const count=scan?scan.complete+scan.partial:null;
+ const state=!scan?'Awaiting scan data':!marketOpen&&sessions.length?'Outside market hours':now-scan.finished>900?'Scan delayed':count?'Recent scan completed':'Scan could not get data';
+ const today=scan?.signalDate&&etDay.format(new Date(scan.signalDate+'T12:00:00Z'))===etDay.format(new Date());
+ const stamp=t=>t?chartTime(t):'—';
+ const tile=(label,value,tone='')=>'<div class="tile '+tone+'"><span>'+label+'</span><strong>'+esc(value??'—')+'</strong></div>';
+ settingsPanel.innerHTML='<h2>Signal Engine Monitor</h2><div class="monitorTiles">'+tile('Engine status',state)+tile('Stocks monitored',scan?count+' / '+scan.universe:'—')+tile('BUY signals today',today?scan.signals?.BUY:null,'gain')+tile('SELL signals today',today?scan.signals?.SELL:null,'loss')+tile('Last successful scan',stamp(scan?.lastSuccess||(count?scan.finished:null)))+tile('Next scheduled scan',stamp(next))+'</div><p class="small">Five-minute schedule during market hours. The scheduler can run late.</p><dl class="monitorChecks"><dt>Market data, last scan</dt><dd>'+(!scan?'Awaiting scan':scan.rateLimited?'Rate limited':count===scan.universe&&scan.complete===scan.universe?'Connected':count?'Partial coverage':'Unavailable')+'</dd><dt>Notification service</dt><dd>'+(pushStatus?.configured?'Configured':pushStatus===false?'Unavailable':'Checking')+'</dd><dt>Failed notifications</dt><dd>'+esc(pushStatus?.failed??'—')+'</dd></dl><p class="small">Delivery failures in the last 24 hours recorded by the current service instance.</p><div class="monitorActions"><button id="alertToggle" aria-pressed="'+alertsEnabled+'">'+(alertsEnabled?'Disable':'Enable')+' device notifications</button><button id="testSignal">Send test notification</button><button id="refreshMonitor">Refresh</button></div><p role="status">'+esc(pushMessage)+'</p>';
+}
+let monitorRequest=0;
+async function refreshMonitor(){
+ const request=++monitorRequest;
+ const get=async(url)=>{const response=await fetch(url,{signal:AbortSignal.timeout(20000)});if(!response.ok)throw Error();return response.json()};
+ const [scan,push]=await Promise.allSettled([get(signalFeed+'status.json?v='+Math.floor(Date.now()/60000)),get(data.api+'/push/status')]);
+ if(request!==monitorRequest)return;
+ if(scan.status==='fulfilled')monitorStatus=scan.value;
+ pushStatus=push.status==='fulfilled'?push.value:false;
+ renderMonitor();
+}
+function openMonitor(){
+ $('heading').textContent='Settings';
+ $('stamp').textContent='Signal monitoring and device notifications';
+ $('more').hidden=true;
+ document.querySelectorAll('[data-nav]').forEach(b=>b.setAttribute('aria-current',b.dataset.nav==='settings'?'page':'false'));
+ renderMonitor();
+ refreshMonitor();
+}
+setInterval(()=>{if(settingsOpen&&!document.hidden)refreshMonitor()},60000);
+
 function drawSignalDetail(){
  const host=$('signalDetail');if(!host)return;
  const record=signalCache.get(selected)?.value, frame=record?.[signalFrame];
@@ -195,7 +233,7 @@ function scheduleSignalScan(){
  clearTimeout(signalTimer);
  signalTimer=setTimeout(()=>{
    if(document.hidden||!data?.api)return;
-   const scope=new Set([...(fxOpen||changesOpen?[]:visibleSymbols()),...(alertsEnabled?saved:[])]);
+   const scope=new Set([...(fxOpen||changesOpen||settingsOpen?[]:visibleSymbols()),...(alertsEnabled?saved:[])]);
    for(const s of scope){
      if(signalPending.size>=2)break;
      if(data.stocks[s]&&!signalPending.has(s)&&Date.now()-(signalCache.get(s)?.time||0)>120000)refreshSignals(s);
@@ -206,6 +244,7 @@ setInterval(scheduleSignalScan,15000);
 $('listPane').querySelector('.scroll').addEventListener('scroll',scheduleSignalScan,{passive:true});
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
+ if(b.id==='refreshMonitor')refreshMonitor();
  if(b.dataset.frame){signalFrame=b.dataset.frame;drawSignalDetail()}
  if(b.id==='alertToggle'||b.id==='testSignal'){
    const test=b.id==='testSignal';
@@ -235,6 +274,6 @@ document.addEventListener('click',async e=>{
      }
      localStorage.setItem('rf-alerts',alertsEnabled?'on':'off');
    }catch(error){pushMessage=error.message}
-   drawSignalDetail();
+   if(settingsOpen){renderMonitor();refreshMonitor()}else drawSignalDetail();
  }
 });

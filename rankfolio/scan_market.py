@@ -4,7 +4,8 @@ import json
 import os
 import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import datetime
+from zoneinfo import ZoneInfo
 from pathlib import Path
 from threading import Event
 from urllib.error import HTTPError
@@ -45,17 +46,21 @@ def main():
     now=pd.Timestamp.now(tz='UTC').floor('min')
     cal=xc.get_calendar('XNYS')
     # Include a final pass for the closing bar.
-    initial_scan=not (STATE/'status.json').exists() and os.getenv('GITHUB_EVENT_NAME') in ('push','workflow_dispatch')
+    initial_scan=os.getenv('GITHUB_EVENT_NAME') in ('push','workflow_dispatch')
     if not initial_scan and not any(cal.is_open_on_minute(now-pd.Timedelta(minutes=n)) for n in (0,1,5)):
         print('Exchange closed');return
     STATE.mkdir(parents=True,exist_ok=True)
     with (Path(__file__).resolve().parents[1]/'data/market_snapshot.csv').open() as f:
         symbols=sorted({r['Symbol'] for r in csv.DictReader(f) if r['Type']=='Stock'})
     last=STATE/'status.json'
-    after=json.loads(last.read_text()).get('cursor','') if last.exists() else ''
+    previous=json.loads(last.read_text()) if last.exists() else {}
+    after=previous.get('cursor','')
     offset=next((i for i,s in enumerate(symbols) if s>after),0)
     symbols=symbols[offset:]+symbols[:offset]
     status={'cursor':after,'deferred':0,'started':int(now.timestamp()),'universe':len(symbols),'complete':0,'partial':0,'failed':[]}
+    day=now.tz_convert('America/New_York').date().isoformat()
+    zone=ZoneInfo('America/New_York')
+    counts={'BUY':0,'SELL':0}
     recent=[]
     with ThreadPoolExecutor(max_workers=6) as pool:
         for symbol,frames,events in pool.map(scan,symbols):
@@ -79,7 +84,15 @@ def main():
     feed=STATE/'recent.json'
     prior=json.loads(feed.read_text()) if feed.exists() else []
     feed.write_text(json.dumps(sorted([e for e in prior if e['time']>time.time()-86400]+recent,key=lambda e:e['time']),separators=(',',':')))
-    status['finished']=int(time.time())
+    for file in STATE.glob('*.json'):
+        if file.stem in ('recent','status'):continue
+        for event in json.loads(file.read_text()):
+            if datetime.fromtimestamp(event['time'],zone).date().isoformat()==day:
+                counts[event['side']]+=1
+    status.update(finished=int(time.time()), signalDate=day, signals=counts, rateLimited=STOP.is_set())
+    status['lastSuccess']=status['finished'] if status['complete']+status['partial'] else previous.get('lastSuccess')
+    status['sessions']=[[int(cal.session_open(d).timestamp()),int(cal.session_close(d).timestamp())]
+                        for d in cal.sessions_in_range(now.date(),now.date()+pd.Timedelta(days=10))]
     (STATE/'status.json').write_text(json.dumps(status))
     print(json.dumps(status))
 

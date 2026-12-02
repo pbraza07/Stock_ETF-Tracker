@@ -64,7 +64,7 @@ def history(symbol):
     else:
         # Thinly traded issues may only have dated daily observations.
         series.update({'5D':bars[-5:],'1D':[bars[-1]]})
-    return {'tradingRanges':trading_ranges(daily),'prev':sessions[prev][1],'prevDate':prev.isoformat(),'close':sessions[last][1],
+    return {'weeklyRanges':trading_ranges(daily,weekly=True),'tradingRanges':trading_ranges(daily),'prev':sessions[prev][1],'prevDate':prev.isoformat(),'close':sessions[last][1],
             'trade':last.isoformat(),'currency':meta['currency'],'tz':meta['exchangeTimezoneName'],'series':series}
 
 
@@ -108,3 +108,4 @@ def publish(stocks, out):
         for symbol,closes in pool.map(publish_one,stocks):
             stocks[symbol]['settled']=closes
             stocks[symbol]['tradingRanges']=closes.get('tradingRanges',{})
+            stocks[symbol]['weeklyRanges']=closes.get('weeklyRanges')

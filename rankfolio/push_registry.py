@@ -25,6 +25,7 @@ def db():
     con=sqlite3.connect(DB,timeout=15)
     con.execute('create table if not exists devices(id text primary key, value text, updated real, enabled int)')
     con.execute('create table if not exists delivery(device text, event text, ts real, primary key(device,event))')
+    con.execute('create table if not exists push_failures(ts real)')
     return con
 
 def subscribe(sub,enabled):
@@ -54,9 +55,16 @@ def deliver(ident,sub,msg):
     except Exception:
         status=503
     with db() as con:
+        if status>=300:con.execute('insert into push_failures values (?)',(time.time(),))
         if status in (404,410):con.execute('update devices set enabled=0,updated=? where id=?',(time.time(),ident))
         elif status>=300:con.execute('delete from delivery where device=? and event=?',(ident,msg['id']))
     return status
+
+def status():
+    crypto('config',{})
+    with db() as con:
+        count=con.execute('select count(*) from push_failures where ts>=?',(time.time()-86400,)).fetchone()[0]
+    return dict(configured=True, failed=count)
 
 def checkpoint(blob):
     with LOCK:
@@ -66,6 +74,7 @@ def checkpoint(blob):
                 con.executemany('insert into devices values(?,?,?,?) on conflict(id) do update set value=excluded.value,updated=excluded.updated,enabled=excluded.enabled where excluded.updated>devices.updated',rows)
         with db() as con:
             rows=con.execute('select * from devices').fetchall()
+            con.execute('delete from push_failures where ts<?',(time.time()-86400,))
             con.execute('delete from delivery where ts<?',(time.time()-172800,))
         if any(r[3] for r in rows):
             try:
