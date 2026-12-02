@@ -435,7 +435,11 @@
   "status": "Estimated"
  },
  "LOW": {
-  "checked": "2026-12-01"
+  "checked": "2026-12-02",
+  "date": "2027-02-24",
+  "provider": "TipRanks",
+  "source": "https://www.tipranks.com/stocks/low/earnings",
+  "status": "Estimated"
  },
  "LRCX": {
   "checked": "2026-12-01",
@@ -468,7 +472,11 @@
   "status": "Estimated"
  },
  "MDT": {
-  "checked": "2026-12-01"
+  "checked": "2026-12-02",
+  "date": "2027-02-23",
+  "provider": "TipRanks",
+  "source": "https://www.tipranks.com/stocks/mdt/earnings",
+  "status": "Estimated"
  },
  "META": {
   "checked": "2026-12-01",
@@ -488,6 +496,13 @@
   "source": "https://www.marketbeat.com/stocks/NYSE/MO/earnings/",
   "status": "Estimated"
  },
+ "MPC": {
+  "checked": "2026-12-02",
+  "date": "2027-02-02",
+  "provider": "TipRanks",
+  "source": "https://www.tipranks.com/stocks/mpc/earnings",
+  "status": "Estimated"
+ },
  "MRK": {
   "checked": "2026-12-01",
   "date": "2027-02-02",
@@ -495,12 +510,17 @@
   "status": "Estimated"
  },
  "MRSH": {
-  "checked": "2026-12-01"
+  "checked": "2026-12-02",
+  "date": "2027-01-28",
+  "provider": "TipRanks",
+  "source": "https://www.tipranks.com/stocks/mrsh/earnings",
+  "status": "Estimated"
  },
  "MRVL": {
-  "checked": "2026-12-01",
-  "date": "2026-12-01",
-  "source": "https://www.marketbeat.com/stocks/NASDAQ/MRVL/earnings/",
+  "checked": "2026-12-02",
+  "date": "2027-03-11",
+  "provider": "TipRanks",
+  "source": "https://www.tipranks.com/stocks/mrvl/earnings",
   "status": "Estimated"
  },
  "MS": {
@@ -552,7 +572,11 @@
   "status": "Estimated"
  },
  "NVDA": {
-  "checked": "2026-12-01"
+  "checked": "2026-12-02",
+  "date": "2027-02-24",
+  "provider": "TipRanks",
+  "source": "https://www.tipranks.com/stocks/nvda/earnings",
+  "status": "Estimated"
  },
  "NVO": {
   "checked": "2026-12-01",
@@ -579,10 +603,18 @@
   "status": "Estimated"
  },
  "PBR": {
-  "checked": "2026-12-01"
+  "checked": "2026-12-02",
+  "date": "2027-02-24",
+  "provider": "TipRanks",
+  "source": "https://www.tipranks.com/stocks/pbr/earnings",
+  "status": "Estimated"
  },
  "PDD": {
-  "checked": "2026-12-01"
+  "checked": "2026-12-02",
+  "date": "2027-03-22",
+  "provider": "TipRanks",
+  "source": "https://www.tipranks.com/stocks/pdd/earnings",
+  "status": "Estimated"
  },
  "PEP": {
   "checked": "2026-12-01",
@@ -693,10 +725,18 @@
   "status": "Estimated"
  },
  "SHOP": {
-  "checked": "2026-12-01"
+  "checked": "2026-12-02",
+  "date": "2027-02-17",
+  "provider": "TipRanks",
+  "source": "https://www.tipranks.com/stocks/shop/earnings",
+  "status": "Estimated"
  },
  "SKHY": {
-  "checked": "2026-12-01"
+  "checked": "2026-12-02",
+  "date": "2027-01-28",
+  "provider": "TipRanks",
+  "source": "https://www.tipranks.com/stocks/skhy/earnings",
+  "status": "Estimated"
  },
  "SMFG": {
   "checked": "2026-12-01",
@@ -705,7 +745,11 @@
   "status": "Estimated"
  },
  "SNDK": {
-  "checked": "2026-12-01"
+  "checked": "2026-12-02",
+  "date": "2027-02-04",
+  "provider": "TipRanks",
+  "source": "https://www.tipranks.com/stocks/sndk/earnings",
+  "status": "Estimated"
  },
  "SNY": {
   "checked": "2026-12-01",
@@ -726,7 +770,11 @@
   "status": "Estimated"
  },
  "SPCX": {
-  "checked": "2026-12-01"
+  "checked": "2026-12-02",
+  "date": "2027-02-25",
+  "provider": "TipRanks",
+  "source": "https://www.tipranks.com/stocks/spcx/earnings",
+  "status": "Estimated"
  },
  "SPGI": {
   "checked": "2026-12-01",
@@ -765,7 +813,11 @@
   "status": "Estimated"
  },
  "TJX": {
-  "checked": "2026-12-01"
+  "checked": "2026-12-02",
+  "date": "2027-02-24",
+  "provider": "TipRanks",
+  "source": "https://www.tipranks.com/stocks/tjx/earnings",
+  "status": "Estimated"
  },
  "TM": {
   "checked": "2026-12-01",
