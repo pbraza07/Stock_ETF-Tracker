@@ -211,11 +211,31 @@ async function refreshScoreIndex(){
 refreshScoreIndex();
 setInterval(()=>{if(!document.hidden)refreshScoreIndex()},300000);
 function scoreSettings(){
- return '<fieldset class="scoreSettings"><legend>Technical grade timeframes</legend><button id="allScoreFrames">Select all</button> '+frameNames.map(f=>'<label><input type="checkbox" data-score-frame="'+f+'" '+(scoreFrames.includes(f)?'checked':'')+'> '+f+'</label>').join('')+'<p class="small">Select one or more. The grade averages the available scores for your selection.</p></fieldset>';
+ return '<fieldset class="scoreSettings"><legend>Technical grade timeframes</legend><button id="allScoreFrames">Select all</button> '+frameNames.map(f=>'<label><input type="checkbox" data-score-frame="'+f+'" '+(scoreFrames.includes(f)?'checked':'')+'> '+f+'</label>').join('')+'<p class="small">Select one or more. Grades use the average of the selected timeframes. Device alerts fire when Watch / Neutral rises to Buy or Strong Buy.</p></fieldset>';
+}
+function postDevice(action,subscription){
+ return fetch(data.api+'/push/'+action,{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({...subscription.toJSON(),scoreFrames}),signal:AbortSignal.timeout(15000)}).then(r=>{
+   if(!r.ok)throw Error('The notification service could not complete this request.');
+ });
+}
+let preferenceSync=Promise.resolve();
+function syncAlertFrames(report=false){
+ if(!alertsEnabled||!data?.api||!navigator.serviceWorker)return;
+ preferenceSync=preferenceSync.then(async()=>{
+   if(!alertsEnabled)return;
+   const registration=await navigator.serviceWorker.getRegistration();
+   const subscription=await registration?.pushManager.getSubscription();
+   if(!subscription)return;
+   await postDevice('register',subscription);
+ }).catch(()=>{
+   if(report){pushMessage='Could not sync alert timeframes. Reopen Settings to retry.';renderMonitor()}
+ });
 }
 function saveScoreFrames(){
  try{localStorage.setItem('rf-score-frames',JSON.stringify(scoreFrames))}catch{}
  renderScoreBoxes();
+ syncAlertFrames(true);
 }
 
 const archiveCache=new Map();
@@ -262,6 +282,7 @@ function openMonitor(){
  $('more').hidden=true;
  document.querySelectorAll('[data-nav]').forEach(b=>b.setAttribute('aria-current',b.dataset.nav==='settings'?'page':'false'));
  renderMonitor();
+ syncAlertFrames(true);
  refreshMonitor();
 }
 setInterval(()=>{if(settingsOpen&&!document.hidden)refreshMonitor()},60000);
@@ -330,12 +351,9 @@ document.addEventListener('click',async e=>{
      await navigator.serviceWorker.register('/signal-sw.js');
      const reg=await navigator.serviceWorker.ready;
      let sub=await reg.pushManager.getSubscription();
-     const post=async(action,subscription)=>{
-       const r=await fetch(data.api+'/push/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(subscription)});
-       if(!r.ok)throw Error('The notification service could not complete this request.');
-     };
      if(alertsEnabled&&!test){
-       if(sub){await post('remove',sub);await sub.unsubscribe()}
+       await preferenceSync;
+       if(sub){await postDevice('remove',sub);await sub.unsubscribe()}
        alertsEnabled=false;pushMessage='Device alerts disabled.';
      }else{
        if(!sub){
@@ -344,8 +362,8 @@ document.addEventListener('click',async e=>{
          const key=Uint8Array.from(atob(config.key.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
          sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
        }
-       await post('register',sub);alertsEnabled=true;
-       if(test)await post('test',sub);
+       await postDevice('register',sub);alertsEnabled=true;
+       if(test)await postDevice('test',sub);
        pushMessage=test?'Test submitted to your device.':'Device alerts enabled for all tracked stocks.';
      }
      localStorage.setItem('rf-alerts',alertsEnabled?'on':'off');

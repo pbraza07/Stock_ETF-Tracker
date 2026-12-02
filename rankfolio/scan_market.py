@@ -43,6 +43,20 @@ def scan(symbol):
         except (OSError,ValueError,KeyError,TypeError,IndexError):pass
     return symbol,frames,events,scores
 
+def grade_change(symbol, previous, current, now):
+    fresh = [frame for frame, reading in current.items()
+             if reading and (previous.get(frame) or {}).get('time',0)<reading['time']]
+    if not fresh:
+        return None
+    before = {f:r['score'] for f,r in previous.items() if r}
+    after = {f:r['score'] for f,r in current.items()
+             if r and r['time'] >= (previous.get(f) or {}).get('time',0)}
+    if not before or not after or before==after:
+        return None
+    stamp=max(current[f]['time'] for f in fresh)
+    return dict(kind='technical',symbol=symbol,time=now,before=before,after=after,
+                id=f'{symbol}/technical/{now}/{stamp}')
+
 def main():
     import exchange_calendars as xc
     import pandas as pd
@@ -70,7 +84,13 @@ def main():
     score_index={s:score_index[s] for s in symbols if s in score_index}
     with ThreadPoolExecutor(max_workers=6) as pool:
         for symbol,frames,events,scores in pool.map(scan,symbols):
-            if scores:score_index.setdefault(symbol,{}).update(scores)
+            if scores:
+                previous_scores=score_index.setdefault(symbol,{})
+                event=grade_change(symbol,previous_scores,scores,int(time.time()))
+                if event:recent.append(event)
+                for frame,reading in scores.items():
+                    if reading and (previous_scores.get(frame) or {}).get('time',0)<=reading['time']:
+                        previous_scores[frame]=reading
             if frames<0:
                 status['deferred']+=1
                 continue
@@ -85,12 +105,10 @@ def main():
                 if e['id'] in ids:continue
                 ids.add(e['id'])
                 history.append(e)
-                # A fresh transition only, including a short grace period for delayed scans.
-                if 0<=time.time()-e['time']<=900 and e['active']:recent.append(e)
             if history:file.write_text(json.dumps(sorted(history,key=lambda e:e['time']),separators=(',',':')))
     feed=STATE/'recent.json'
     prior=json.loads(feed.read_text()) if feed.exists() else []
-    feed.write_text(json.dumps(sorted([e for e in prior if e['time']>time.time()-86400]+recent,key=lambda e:e['time']),separators=(',',':')))
+    feed.write_text(json.dumps(sorted([e for e in prior if e.get('kind')=='technical' and e['time']>time.time()-86400]+recent,key=lambda e:e['time']),separators=(',',':')))
     for file in STATE.glob('*.json'):
         if file.stem in ('recent','status','scorecards'):continue
         for event in json.loads(file.read_text()):

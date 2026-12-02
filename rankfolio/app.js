@@ -431,4 +431,4 @@ document.addEventListener('click',e=>{
 });
 window.addEventListener('popstate',()=>{document.body.classList.toggle('detail-open',!!location.hash);detail()});
 for(const [id,event] of [['search','input'],['sector','change']])$(id).addEventListener(event,()=>{limit=18;update()});
-fetch('market.json').then(r=>{if(!r.ok)throw Error();return r.json()}).then(payload=>{data=payload;for(const s of [...new Set(Object.values(data.stocks).map(d=>d.sector))].sort())$('sector').add(new Option(s,s));update()}).catch(()=>{$('stamp').textContent='Rankings could not load. Reload to try again.'});
+fetch('market.json').then(r=>{if(!r.ok)throw Error();return r.json()}).then(payload=>{data=payload;for(const s of [...new Set(Object.values(data.stocks).map(d=>d.sector))].sort())$('sector').add(new Option(s,s));update();syncAlertFrames()}).catch(()=>{$('stamp').textContent='Rankings could not load. Reload to try again.'});
