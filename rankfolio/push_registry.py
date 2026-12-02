@@ -28,7 +28,30 @@ def db():
     con.execute('create table if not exists push_failures(ts real)')
     return con
 
+SCORE_FRAMES=('5M','15M','30M','1H','4H','1D')
+
+def technical_notification(event, subscription):
+    if event.get('kind')!='technical':
+        return None
+    selected=subscription.get('scoreFrames',SCORE_FRAMES)
+    before,after=event['before'],event['after']
+    prior_frames=[f for f in selected if f in before]
+    current_frames=[f for f in selected if f in after]
+    if not current_frames or prior_frames!=current_frames:
+        return None
+    prior=int(sum(before[f] for f in prior_frames)/len(prior_frames)+.5)
+    current=int(sum(after[f] for f in current_frames)/len(current_frames)+.5)
+    if not (31<=prior<=69 and current>=70):
+        return None
+    grade='Strong Buy' if current>=85 else 'Buy'
+    return dict(id=event['id'],symbol=event['symbol'],title=event['symbol']+' · '+grade,
+                body=f'Watch / Neutral {prior}/100 → {grade} {current}/100 · '+', '.join(current_frames))
+
 def subscribe(sub,enabled):
+    frames=sub.get('scoreFrames',SCORE_FRAMES)
+    if not isinstance(frames,(list,tuple)) or not frames or any(f not in SCORE_FRAMES for f in frames):
+        raise ValueError('Invalid score timeframes')
+    sub=dict(sub,scoreFrames=[f for f in SCORE_FRAMES if f in frames])
     endpoint=sub['endpoint']
     url=urlsplit(endpoint)
     if url.scheme!='https' or url.port not in (443,None) or url.username or url.password or len(endpoint)>3000:
@@ -41,8 +64,8 @@ def subscribe(sub,enabled):
         if len(base64.urlsafe_b64decode(sub['keys'][k]+'==='))!=n:raise ValueError()
     ident=hashlib.sha256((endpoint+sub['keys']['auth']).encode()).hexdigest()
     with db() as con:
-        row=con.execute('select enabled from devices where id=?',(ident,)).fetchone()
-        if not row or row[0]!=enabled:
+        row=con.execute('select enabled,value from devices where id=?',(ident,)).fetchone()
+        if not row or row[0]!=enabled or json.loads(row[1])!=sub:
             con.execute('insert or replace into devices values (?,?,?,?)',(ident,json.dumps(sub),time.time(),enabled))
     return ident
 
@@ -84,9 +107,9 @@ def checkpoint(blob):
                 events=[]
             for ident,sub,registered,enabled in rows:
                 if not enabled:continue
+                subscription=json.loads(sub)
                 for e in events:
                     if e['time']<max(registered,time.time()-900):continue
-                    msg=dict(id=e['id'],symbol=e['symbol'],title=e['symbol']+' '+e['side']+' · '+e['frame'],
-                             body=f"${e['price']:.2f} · {' + '.join(e['indicators'])} · historical score {e['score']}%")
-                    deliver(ident,json.loads(sub),msg)
+                    msg=technical_notification(e,subscription)
+                    if msg:deliver(ident,subscription,msg)
         with db() as con:return crypto('seal',con.execute('select * from devices').fetchall())
