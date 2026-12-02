@@ -150,7 +150,11 @@ function rollingRanges(stock,quote){
    const value=n=>available?money(n,currency):'—';
    return '<span class="weeklyRow" role="row"><span role="cell">'+esc(rankingDate(w.start))+'</span><span role="cell">'+value(w.low)+'</span><span role="cell">'+value(w.high)+'</span><strong role="cell">'+value(w.high-w.low)+'</strong></span>';
  }).join('');
- return '<span class="weeklyRanges" role="table" aria-label="Ten weekly trading ranges"><span class="weeklyRow weeklyHeader" role="row"><span role="columnheader">Week of</span><span role="columnheader">Low</span><span role="columnheader">High</span><span role="columnheader">High − low</span></span>'+rows+'</span><span class="small">Prices through '+esc(rankingDate(record.through))+'</span>';
+ const ranges=record.weeks.filter(w=>Number.isFinite(w.low)&&Number.isFinite(w.high)&&w.high>=w.low)
+   .map(w=>w.high-w.low);
+ const average=ranges.length?money(ranges.reduce((sum,range)=>sum+range,0)/ranges.length,currency):'—';
+ const averageRow='<span class="weeklyRow weeklyAverage" role="row"><span role="rowheader" aria-colspan="3">Average weekly range ('+ranges.length+'/'+record.weeks.length+')</span><strong role="cell">'+average+'</strong></span>';
+ return '<span class="weeklyRanges" role="table" aria-label="Ten weekly trading ranges"><span class="weeklyRow weeklyHeader" role="row"><span role="columnheader">Week of</span><span role="columnheader">Low</span><span role="columnheader">High</span><span role="columnheader">High − low</span></span>'+rows+averageRow+'</span><span class="small">Prices through '+esc(rankingDate(record.through))+'</span>';
 }
 function stockQuoteLine(symbol){
  const d=data.stocks[symbol],q=quotes.get(symbol)?.value;

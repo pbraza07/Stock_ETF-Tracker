@@ -314,12 +314,17 @@ async function refreshScoreIndex(){
 }
 refreshScoreIndex();
 setInterval(()=>{if(!document.hidden)refreshScoreIndex()},300000);
+let allowMultipleDaily=false;
+try{allowMultipleDaily=localStorage.getItem('rf-alert-multiple-daily')==='yes'}catch{}
+function alertFrequencySettings(){
+ return '<fieldset class="scoreSettings"><legend>Signal notifications</legend><label><input type="checkbox" id="multipleDailyAlerts" '+(allowMultipleDaily?'checked':'')+'> Allow multiple signals per stock per day</label><p class="small">When unchecked, this device receives up to one qualifying alert per stock per Eastern Time day.</p></fieldset>';
+}
 function scoreSettings(){
  return '<fieldset class="scoreSettings"><legend>Technical grade timeframes</legend><button id="allScoreFrames">Select all</button> '+frameNames.map(f=>'<label><input type="checkbox" data-score-frame="'+f+'" '+(scoreFrames.includes(f)?'checked':'')+'> '+f+'</label>').join('')+'<p class="small">Select one or more. Grades use the average of the selected timeframes. Device alerts fire when Watch / Neutral rises to Buy or Strong Buy.</p></fieldset>';
 }
 function postDevice(action,subscription){
  return fetch(data.api+'/push/'+action,{method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({...subscription.toJSON(),scoreFrames}),signal:AbortSignal.timeout(15000)}).then(r=>{
+   body:JSON.stringify({...subscription.toJSON(),scoreFrames,allowMultipleDaily}),signal:AbortSignal.timeout(15000)}).then(r=>{
    if(!r.ok)throw Error('The notification service could not complete this request.');
  });
 }
@@ -333,7 +338,7 @@ function syncAlertFrames(report=false){
    if(!subscription)return;
    await postDevice('register',subscription);
  }).catch(()=>{
-   if(report){pushMessage='Could not sync alert timeframes. Reopen Settings to retry.';renderMonitor()}
+   if(report){pushMessage='Could not sync notification settings. Reopen Settings to retry.';renderMonitor()}
  });
 }
 function saveScoreFrames(){
@@ -349,6 +354,12 @@ settingsPanel.hidden=true;
 $('cards').before(settingsPanel);
 settingsPanel.addEventListener('change',event=>{
  const input=event.target;
+ if(input.id==='multipleDailyAlerts'){
+   allowMultipleDaily=input.checked;
+   try{localStorage.setItem('rf-alert-multiple-daily',allowMultipleDaily?'yes':'no')}catch{}
+   syncAlertFrames(true);
+   return;
+ }
  if(!input.dataset.scoreFrame)return;
  const checked=[...settingsPanel.querySelectorAll('[data-score-frame]:checked')];
  if(!checked.length){input.checked=true;return}
@@ -368,7 +379,7 @@ function renderMonitor(){
  const today=scan?.signalDate&&etDay.format(new Date(scan.signalDate+'T12:00:00Z'))===etDay.format(new Date());
  const stamp=t=>t?chartTime(t):'—';
  const tile=(label,value,tone='')=>'<div class="tile '+tone+'"><span>'+label+'</span><strong>'+esc(value??'—')+'</strong></div>';
- settingsPanel.innerHTML=scoreSettings()+'<h2>Signal Engine Monitor</h2><div class="monitorTiles">'+tile('Engine status',state)+tile('Stocks monitored',scan?count+' / '+scan.universe:'—')+tile('BUY signals today',today?scan.signals?.BUY:null,'gain')+tile('SELL signals today',today?scan.signals?.SELL:null,'loss')+tile('Last successful scan',stamp(scan?.lastSuccess||(count?scan.finished:null)))+tile('Next scheduled scan',stamp(next))+'</div><p class="small">Five-minute schedule during market hours. The scheduler can run late.</p><dl class="monitorChecks"><dt>Market data, last scan</dt><dd>'+(!scan?'Awaiting scan':scan.rateLimited?'Rate limited':count===scan.universe&&scan.complete===scan.universe?'Connected':count?'Partial coverage':'Unavailable')+'</dd><dt>Notification service</dt><dd>'+(pushStatus?.configured?'Configured':pushStatus===false?'Unavailable':'Checking')+'</dd><dt>Failed notifications</dt><dd>'+esc(pushStatus?.failed??'—')+'</dd></dl><p class="small">Delivery failures in the last 24 hours recorded by the current service instance.</p><div class="monitorActions"><button id="alertToggle" aria-pressed="'+alertsEnabled+'">'+(alertsEnabled?'Disable':'Enable')+' device notifications</button><button id="testSignal">Send test notification</button><button id="refreshMonitor">Refresh</button></div><p role="status">'+esc(pushMessage)+'</p>';
+ settingsPanel.innerHTML=scoreSettings()+alertFrequencySettings()+'<h2>Signal Engine Monitor</h2><div class="monitorTiles">'+tile('Engine status',state)+tile('Stocks monitored',scan?count+' / '+scan.universe:'—')+tile('BUY signals today',today?scan.signals?.BUY:null,'gain')+tile('SELL signals today',today?scan.signals?.SELL:null,'loss')+tile('Last successful scan',stamp(scan?.lastSuccess||(count?scan.finished:null)))+tile('Next scheduled scan',stamp(next))+'</div><p class="small">Five-minute schedule during market hours. The scheduler can run late.</p><dl class="monitorChecks"><dt>Market data, last scan</dt><dd>'+(!scan?'Awaiting scan':scan.rateLimited?'Rate limited':count===scan.universe&&scan.complete===scan.universe?'Connected':count?'Partial coverage':'Unavailable')+'</dd><dt>Notification service</dt><dd>'+(pushStatus?.configured?'Configured':pushStatus===false?'Unavailable':'Checking')+'</dd><dt>Failed notifications</dt><dd>'+esc(pushStatus?.failed??'—')+'</dd></dl><p class="small">Delivery failures in the last 24 hours recorded by the current service instance.</p><div class="monitorActions"><button id="alertToggle" aria-pressed="'+alertsEnabled+'">'+(alertsEnabled?'Disable':'Enable')+' device notifications</button><button id="testSignal">Send test notification</button><button id="refreshMonitor">Refresh</button></div><p role="status">'+esc(pushMessage)+'</p>';
 }
 let monitorRequest=0;
 async function refreshMonitor(){
