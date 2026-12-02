@@ -187,6 +187,7 @@ async function refreshQuote(symbol){
    }else{
      if(q.time<(quotes.get(symbol)?.value.time||0)||q.trade<data.stocks[symbol].date)return;
      quotes.set(symbol,{value:q});
+     renderStrategyBoxes(symbol);
      for(const el of document.querySelectorAll('[data-quote="'+symbol+'"]'))el.innerHTML=stockQuoteLine(symbol);
      if(detailVisible()&&!futuresDetailActive()&&selected===symbol&&companyView==='overview')detail();
    }
@@ -252,7 +253,7 @@ function update(){
  document.querySelectorAll('[data-nav]').forEach(b=>b.setAttribute('aria-current',b.dataset.nav===(watch?'watch':'top')?'page':'false'));
  $('cards').innerHTML=visible.slice(0,limit).map(r=>{
  const s=r.symbol,d=data.stocks[s];
- return '<div class="card '+(s===selected?'active':'')+'"><button class="open" data-open="'+esc(s)+'"><span class="row"><span class="rank" title="'+modelNames[mode]+' model rank">'+(r.rank?'#'+r.rank:'—')+'</span>'+logo(s)+'<span><span class="company">'+esc(name(s))+'</span><br><span class="ticker">'+esc(s)+' · '+esc(r.sector)+'</span></span><span data-signal="'+esc(s)+'">'+cardSignal(signalCache.get(s)?.value)+'</span></span><span data-quote="'+esc(s)+'">'+stockQuoteLine(s)+'</span><span data-scorecard="'+esc(s)+'">'+scoreBox(s)+'</span><span class="card-facts">'+analystBadge(d)+'<span class="cap-chip">Market cap <b>'+esc(d.cap>0?compactDollars.format(d.cap):'—')+'</b></span></span>'+targetTiles(d)+'<span class="small">Targets and ranking use '+money(d.price)+' snapshot · '+esc(d.date||'unavailable')+'</span><span class="driver"><b>Ranking driver</b> · '+esc(driver(r))+'</span>'+cagrCard(d)+'</button>'+save(s)+'</div>'
+ return '<div class="card '+(s===selected?'active':'')+'"><button class="open" data-open="'+esc(s)+'"><span class="row"><span class="rank" title="'+modelNames[mode]+' model rank">'+(r.rank?'#'+r.rank:'—')+'</span>'+logo(s)+'<span><span class="company">'+esc(name(s))+'</span><br><span class="ticker">'+esc(s)+' · '+esc(r.sector)+'</span></span><span data-signal="'+esc(s)+'">'+cardSignal(signalCache.get(s)?.value)+'</span></span><span data-quote="'+esc(s)+'">'+stockQuoteLine(s)+'</span><span data-scorecard="'+esc(s)+'">'+scoreBox(s)+'</span><span class="card-facts">'+analystBadge(d)+'<span class="cap-chip">Market cap <b>'+esc(d.cap>0?compactDollars.format(d.cap):'—')+'</b></span></span>'+targetTiles(d)+'<span class="small">Targets and ranking use '+money(d.price)+' snapshot · '+esc(d.date||'unavailable')+'</span><span class="driver"><b>Ranking driver</b> · '+esc(driver(r))+'</span>'+cagrCard(d)+'</button>'+strategyBoxes(s)+save(s)+'</div>'
  }).join('')||'<p class="empty">'+(watch&&!saved.size?'Save a stock using its bookmark to see it here.':!rows.length?'No completed MarketScope run is available for this ranking.':'No stocks match these filters.')+'</p>';
  if(watch){
    const roots=Object.keys(futureNames).filter(root=>saved.has('/'+root)&&sector==='All sectors'&&('/'+root+' '+futureNames[root]).toLowerCase().includes(query));
@@ -396,11 +397,10 @@ function detail(){
  const d=data.stocks[s];
  const tabs='<div class="companyTabs" aria-label="Company views" role="group">'+[['overview','Overview'],['business','Business Summary']].map(([id,label])=>'<button data-company-view="'+id+'" aria-pressed="'+(companyView===id)+'">'+label+'</button>').join('')+'</div>';
  const identity='<div class="identity">'+logo(s)+'<div><h2>'+esc(name(s))+'</h2><span class="ticker">'+esc(s)+' · '+esc(d.sector)+'</span></div>'+save(s)+'</div>';
- const cnn=d.cnn||{},asOfDay=new Date().toISOString().slice(0,10);
- const next=(!d.earnings?.date||d.earnings.date<asOfDay)&&cnn.nextDate>=asOfDay?{date:cnn.nextDate,source:cnn.url,status:'Reported',provider:'CNN Markets'}:d.earnings;
+ const cnn=d.cnn||{},next=nextEarnings(d);
  const report=Object.entries(d.report||cnn.report||{}).map(([key,v])=>esc(({eps:'EPS','net income':'Net income','total revenue':'Revenue'})[key]||key)+' '+pct(v)).join(' · ');
  const extra=report?'<p class="small">Reported year-over-year change · '+report+' · <a href="'+esc(cnn.url)+'">CNN Markets</a></p>':'';
- const companyHeader=identity+tabs+earningsCard(next)+extra;
+ const companyHeader=identity+tabs+earningsCard(next||undefined)+extra+strategyBoxes(s);
  if(companyView==='business'){
    $('detail').innerHTML=companyHeader+'<section class="businessPanel"><h3>What the company does</h3><p>'+esc(d.business||cnn.summary||'A business description is currently unavailable.')+'</p>'+(cnn.summary?'<p>'+esc(d.business?cnn.summary:'')+' <a href="'+esc(cnn.url)+'">CNN Markets ↗</a></p>':'')+'</section>';
    return;

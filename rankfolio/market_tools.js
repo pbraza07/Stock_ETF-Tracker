@@ -192,14 +192,112 @@ function scoreBox(symbol,expanded=false){
    return '<details class="scoreBreakdown"><summary class="'+color+'">'+frame+' · '+grade+' · '+n+'/100</summary><p class="small">Bar closed '+esc(chartTime(r.time))+'</p><dl>'+weights.map(([name,weight])=>'<dt>'+name+' ('+weight+'%)</dt><dd>'+esc(r.components[name]??'Unavailable')+'</dd>').join('')+'</dl></details>';
  }).join('');
 }
+const strategyNames={call:'Covered Call',put:'Cash-Secured Put'};
+let strategyHorizon=14;
+try{
+ const saved=Number(localStorage.getItem('rf-option-horizon'));
+ if([7,14,30].includes(saved))strategyHorizon=saved;
+}catch{}
+const strategyDate=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'});
+function nextEarnings(stock,today=strategyDate.format(new Date())){
+ if(stock.earnings?.date>=today)return stock.earnings;
+ const cnn=stock.cnn;
+ if(cnn?.nextDate>=today)return {date:cnn.nextDate,source:cnn.url,status:'Reported',provider:'CNN Markets'};
+ return null;
+}
+const unitScore=x=>Math.max(0,Math.min(1,x));
+function strategyEvaluation(kind, stock, quote, technical, horizon, today=strategyDate.format(new Date())){
+ const price=quote?.price??stock.price;
+ const weeks=(quote?.weeklyRanges||stock.weeklyRanges)?.weeks||[];
+ const valid=weeks.filter(w=>Number.isFinite(w.low)&&w.low>0&&Number.isFinite(w.high)&&w.high>=w.low);
+ const recent=valid.slice(0,2);
+ if(!Number.isFinite(technical)||!(price>0)||recent.length<2)return null;
+ const call=kind==='call';
+ const low=Math.min(...recent.map(w=>w.low)),high=Math.max(...recent.map(w=>w.high));
+ const position=high>low?unitScore((price-low)/(high-low)):.5;
+ const widths=weeks.slice(1).filter(w=>valid.includes(w)).map(w=>100*(w.high-w.low)/((w.low+w.high)/2)).sort((a,b)=>a-b);
+ const middle=Math.floor(widths.length/2);
+ const median=widths.length?(widths[middle]+widths[Math.floor((widths.length-1)/2)])/2:null;
+ const earnings=nextEarnings(stock,today);
+ const days=earnings?Math.round((Date.parse(earnings.date)-Date.parse(today))/86400000):null;
+ const timing=days===null?.25:days<=horizon?0:days<=horizon+7?.65:1;
+ const currency=quote?.currency||stock.settled?.currency||'USD';
+ const part=(label,value,max,note)=>({label,points:Math.round(value*max*10)/10,max,note});
+ const factors=[
+   part('Technical setup',call?unitScore(1-Math.abs(technical-60)/55):technical/100,35,
+        'Technical grade '+technical+'/100. '+(call?'Neutral to moderately bullish scores receive the most points.':'Higher bullish scores receive more points.')),
+   part('Position in recent range',call?position:unitScore(1-Math.abs(position-.30)/.65),20,
+        money(low,currency)+' to '+money(high,currency)+' across two reported weeks. '+(call?'Prices near the upper end receive more points.':'A pullback near the lower third receives the most points.')),
+   part('Weekly price swings',median===null?.25:unitScore(1-(median-3)/12),15,
+        median===null?'Completed weekly range history is unavailable.':'Median range '+median.toFixed(1)+'% across '+widths.length+' prior reported weeks. Wider swings reduce this score.'),
+   part('Upcoming earnings',timing,30,earnings?
+        rankingDate(earnings.date)+' · '+(earnings.status||'Scheduled')+' · '+days+' calendar '+(days===1?'day':'days')+' away. '+(days<=horizon?'Inside the screening window.':days<=horizon+7?'Within one week after the screening window.':'Outside the screening window.'):
+        'No upcoming date available. This earns limited points.')
+ ];
+ return {score:Math.round(factors.reduce((sum,f)=>sum+f.points,0)),factors};
+}
+function optionEvaluation(symbol,kind){
+ return strategyEvaluation(kind,data.stocks[symbol],quotes.get(symbol)?.value,
+                           technicalScore(scoreReadings(symbol)),strategyHorizon);
+}
+function strategyButtons(symbol){
+ return Object.entries(strategyNames).map(([key,label])=>{
+   const score=optionEvaluation(symbol,key)?.score;
+   return '<button class="strategyBox '+key+'" data-strategy="'+key+'" data-stock="'+esc(symbol)+'"><span>'+label+'</span><strong>'+esc(score==null?'—':score+'/100')+'</strong></button>';
+ }).join('');
+}
+function strategyBoxes(symbol){
+ return '<div class="strategyBoxes" data-strategy-boxes="'+esc(symbol)+'">'+strategyButtons(symbol)+'</div>';
+}
+function renderStrategyBoxes(symbol){
+ if(!data)return;
+ document.querySelectorAll('[data-strategy-boxes]').forEach(el=>{
+   if(!symbol||el.dataset.strategyBoxes===symbol){
+     el.querySelectorAll('[data-strategy]').forEach(button=>{
+       const score=optionEvaluation(el.dataset.strategyBoxes,button.dataset.strategy)?.score;
+       button.querySelector('strong').textContent=score==null?'—':score+'/100';
+     });
+   }
+ });
+ if(strategyDialog.open && (!symbol||symbol===strategyDialog.dataset.stock))renderStrategyDetail();
+}
+const strategyDialog=document.createElement('dialog');
+strategyDialog.className='strategyDialog';
+strategyDialog.setAttribute('aria-labelledby','strategyTitle');
+strategyDialog.innerHTML='<form method="dialog"><button class="strategyClose" aria-label="Close">×</button></form><h2 id="strategyTitle"></h2><label>Screening window <select id="strategyHorizon"><option value="7">7 days</option><option value="14">14 days</option><option value="30">30 days</option></select></label><div id="strategyBreakdown"></div>';
+document.body.append(strategyDialog);
+function renderStrategyDetail(){
+ const {stock,kind}=strategyDialog.dataset;
+ const result=optionEvaluation(stock,kind);
+ $('strategyTitle').textContent=stock+' · '+strategyNames[kind];
+ $('strategyHorizon').value=String(strategyHorizon);
+ const body=$('strategyBreakdown');
+ body.innerHTML=result?'<p class="strategyTotal '+kind+'">'+result.score+'/100</p><ul class="strategyFactors">'+result.factors.map(f=>'<li><strong>'+esc(f.label)+'</strong><b>'+f.points+' / '+f.max+'</b><p>'+esc(f.note)+'</p></li>').join('')+'</ul>':
+   '<p>Awaiting a technical grade, a stock price, and two weekly ranges.</p>';
+ body.insertAdjacentHTML('beforeend','<p class="small">Stock-level screen. Contract pricing, implied volatility, liquidity, strike and expiration require an options-chain check.</p>');
+}
+$('strategyHorizon').onchange=event=>{
+ strategyHorizon=Number(event.target.value);
+ try{localStorage.setItem('rf-option-horizon',String(strategyHorizon))}catch{}
+ renderStrategyBoxes();
+};
+document.addEventListener('click',event=>{
+ const button=event.target.closest('[data-strategy]');
+ if(!button)return;
+ strategyDialog.dataset.stock=button.dataset.stock;
+ strategyDialog.dataset.kind=button.dataset.strategy;
+ renderStrategyDetail();
+ if(!strategyDialog.open)strategyDialog.showModal();
+});
 function renderScoreBoxes(symbol){
+ renderStrategyBoxes(symbol);
  document.querySelectorAll('[data-scorecard]').forEach(el=>{
    if(!symbol||el.dataset.scorecard===symbol)el.innerHTML=scoreBox(el.dataset.scorecard,el.hasAttribute('data-expanded'));
  });
 }
 function refreshGradeOrder(symbol){
  const sorting=$('ordering').value.startsWith('technical');
- if(data&&sorting&&!settingsOpen&&!fxOpen&&!changesOpen&&!futuresOpen)update();
+ if(data&&sorting&&!settingsOpen&&!fxOpen&&!changesOpen&&!futuresOpen){update();renderStrategyBoxes(symbol)}
  else renderScoreBoxes(symbol);
 }
 async function refreshScoreIndex(){
