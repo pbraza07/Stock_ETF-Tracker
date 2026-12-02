@@ -1,10 +1,10 @@
 """Trailing trading-session extremes from daily highs and lows."""
-from datetime import datetime
+from datetime import datetime, timedelta
 from math import isfinite
 from zoneinfo import ZoneInfo
 
 
-def trading_ranges(daily):
+def trading_ranges(daily, weekly=False, now=None):
     meta = daily['meta']
     zone = ZoneInfo(meta['exchangeTimezoneName'])
     day = lambda stamp: datetime.fromtimestamp(stamp, zone).date()
@@ -32,6 +32,19 @@ def trading_ranges(daily):
     if low and high and price(last):
         merge(latest, last, last)
     dates = sorted(sessions)
+    if weekly:
+        current = day(now) if now is not None else latest
+        monday = current - timedelta(days=current.weekday())
+        weeks = []
+        for offset in range(10):
+            start = monday - timedelta(weeks=offset)
+            end = start + timedelta(days=6)
+            window = [sessions[d] for d in dates if start <= d <= end]
+            complete = window and all(lo and hi and lo <= hi for lo, hi in window)
+            weeks.append(dict(start=start.isoformat(), end=end.isoformat(),
+                              low=min(lo for lo, _ in window) if complete else None,
+                              high=max(hi for _, hi in window) if complete else None))
+        return dict(through=latest.isoformat(), weeks=weeks)
     result = {}
     for count in (5, 10, 50):
         window = [sessions[d] for d in dates[-count:]]

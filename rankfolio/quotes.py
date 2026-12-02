@@ -43,7 +43,7 @@ def quote(symbol):
         points=[[t,v] for t,v in zip(intra['timestamp'],intra['indicators']['quote'][0]['close']) if v is not None and day(t)==trade]
     except (KeyError,ValueError,TypeError,OSError):
         pass
-    return dict(tradingRanges=trading_ranges(daily),price=meta['regularMarketPrice'],prev=previous[1] if previous else None,
+    return dict(tradingRanges=trading_ranges(daily),weeklyRanges=trading_ranges(daily,weekly=True,now=now),price=meta['regularMarketPrice'],prev=previous[1] if previous else None,
                 prevDate=previous[0] if previous else None,close=close,trade=trade,today=today,
                 status=session_label,time=meta['regularMarketTime'],exchange=meta.get('fullExchangeName'),
                 currency=meta.get('currency'),points=points,range=[meta.get('regularMarketDayLow'),meta.get('regularMarketDayHigh')],
@@ -102,6 +102,9 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(503,{'error':'Push service unavailable'})
 
     def do_GET(self):
+        if self.path=='/push/status':
+            try:return self.send_json(200,push.status())
+            except Exception:return self.send_json(503,{'error':'Push status unavailable'})
         if self.path=='/push/config':
             try:return self.send_json(200,push.crypto('config',{}))
             except Exception:return self.send_json(503,{'error':'Push configuration unavailable'})
