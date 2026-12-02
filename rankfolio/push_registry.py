@@ -1,5 +1,7 @@
 """Device delivery and encrypted checkpoints. Signal prices and device tokens are stored separately."""
 import base64
+from datetime import datetime
+from zoneinfo import ZoneInfo
 import hashlib
 import json
 import os
@@ -15,6 +17,7 @@ from threading import Lock
 FEED='https://raw.githubusercontent.com/pbraza07/Stock_ETF-Tracker/rankfolio-signals/'
 DB=os.getenv('RF_DEVICE_DB','/tmp/rankfolio-devices.sqlite3')
 LOCK=Lock()
+MARKET_ZONE=ZoneInfo('America/New_York')
 
 def crypto(op,value):
     result=subprocess.run(['node',str(Path(__file__).with_name('push_crypto.cjs')),op],
@@ -26,6 +29,8 @@ def db():
     con.execute('create table if not exists devices(id text primary key, value text, updated real, enabled int)')
     con.execute('create table if not exists delivery(device text, event text, ts real, primary key(device,event))')
     con.execute('create table if not exists push_failures(ts real)')
+    con.execute('create table if not exists technical_delivery(device text, event text, symbol text, day text, ts real, primary key(device,event))')
+    con.execute('create index if not exists technical_delivery_day on technical_delivery(device,symbol,day)')
     return con
 
 SCORE_FRAMES=('5M','15M','30M','1H','4H','1D')
@@ -44,14 +49,18 @@ def technical_notification(event, subscription):
     if not (31<=prior<=69 and current>=70):
         return None
     grade='Strong Buy' if current>=85 else 'Buy'
-    return dict(id=event['id'],symbol=event['symbol'],title=event['symbol']+' · '+grade,
-                body=f'Watch / Neutral {prior}/100 → {grade} {current}/100 · '+', '.join(current_frames))
+    return dict(id=event['id'],symbol=event['symbol'],title=event['symbol']+' · Neutral → '+grade,
+                body=f"{event['symbol']} technical grade: Watch / Neutral {prior}/100 → {grade} {current}/100 · "+', '.join(current_frames),
+                marketDay=datetime.fromtimestamp(event['time'],MARKET_ZONE).date().isoformat())
 
 def subscribe(sub,enabled):
     frames=sub.get('scoreFrames',SCORE_FRAMES)
     if not isinstance(frames,(list,tuple)) or not frames or any(f not in SCORE_FRAMES for f in frames):
         raise ValueError('Invalid score timeframes')
-    sub=dict(sub,scoreFrames=[f for f in SCORE_FRAMES if f in frames])
+    allow_multiple=sub.get('allowMultipleDaily',False)
+    if not isinstance(allow_multiple,bool):
+        raise ValueError('Invalid daily alert preference')
+    sub=dict(sub,scoreFrames=[f for f in SCORE_FRAMES if f in frames],allowMultipleDaily=allow_multiple)
     endpoint=sub['endpoint']
     url=urlsplit(endpoint)
     if url.scheme!='https' or url.port not in (443,None) or url.username or url.password or len(endpoint)>3000:
@@ -71,7 +80,18 @@ def subscribe(sub,enabled):
 
 def deliver(ident,sub,msg):
     with db() as con:
-        inserted=con.execute('insert or ignore into delivery values(?,?,?)',(ident,msg['id'],time.time())).rowcount
+        con.execute('begin immediate')
+        stamp=time.time()
+        if 'marketDay' in msg:
+            if not sub.get('allowMultipleDaily',False) and con.execute(
+                'select 1 from technical_delivery where device=? and symbol=? and day=? limit 1',
+                (ident,msg['symbol'],msg['marketDay'])
+            ).fetchone():
+                return 204
+            inserted=con.execute('insert or ignore into technical_delivery values(?,?,?,?,?)',
+                                 (ident,msg['id'],msg['symbol'],msg['marketDay'],stamp)).rowcount
+        else:
+            inserted=con.execute('insert or ignore into delivery values(?,?,?)',(ident,msg['id'],stamp)).rowcount
     if not inserted:return 204
     try:
         status=crypto('send',{'subscription':sub,'notification':msg})['status']
@@ -80,7 +100,9 @@ def deliver(ident,sub,msg):
     with db() as con:
         if status>=300:con.execute('insert into push_failures values (?)',(time.time(),))
         if status in (404,410):con.execute('update devices set enabled=0,updated=? where id=?',(time.time(),ident))
-        elif status>=300:con.execute('delete from delivery where device=? and event=?',(ident,msg['id']))
+        if status>=300:
+            table='technical_delivery' if 'marketDay' in msg else 'delivery'
+            con.execute(f'delete from {table} where device=? and event=?',(ident,msg['id']))
     return status
 
 def status():
@@ -92,13 +114,17 @@ def status():
 def checkpoint(blob):
     with LOCK:
         if blob:
-            rows=crypto('open',blob)
+            restored=crypto('open',blob)
+            rows=restored if isinstance(restored,list) else restored['devices']
             with db() as con:
+                if isinstance(restored,dict):
+                    con.executemany('insert or ignore into technical_delivery values(?,?,?,?,?)',restored['technicalDelivery'])
                 con.executemany('insert into devices values(?,?,?,?) on conflict(id) do update set value=excluded.value,updated=excluded.updated,enabled=excluded.enabled where excluded.updated>devices.updated',rows)
         with db() as con:
             rows=con.execute('select * from devices').fetchall()
             con.execute('delete from push_failures where ts<?',(time.time()-86400,))
             con.execute('delete from delivery where ts<?',(time.time()-172800,))
+            con.execute('delete from technical_delivery where ts<?',(time.time()-259200,))
         if any(r[3] for r in rows):
             try:
                 with urlopen(FEED+'recent.json?scan='+str(int(time.time()//60)),timeout=10) as r:events=json.load(r)
@@ -112,4 +138,6 @@ def checkpoint(blob):
                     if e['time']<max(registered,time.time()-900):continue
                     msg=technical_notification(e,subscription)
                     if msg:deliver(ident,subscription,msg)
-        with db() as con:return crypto('seal',con.execute('select * from devices').fetchall())
+        with db() as con:
+            return crypto('seal',dict(devices=con.execute('select * from devices').fetchall(),
+                                      technicalDelivery=con.execute('select * from technical_delivery').fetchall()))
