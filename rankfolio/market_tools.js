@@ -314,17 +314,23 @@ async function refreshScoreIndex(){
 }
 refreshScoreIndex();
 setInterval(()=>{if(!document.hidden)refreshScoreIndex()},300000);
-let allowMultipleDaily=false;
+const gradeAlertModes={neutralBuy:'Neutral to Buy or Strong Buy',any:'Any technical grade change',buy:'Buy or Strong Buy only',sell:'Sell or Strong Sell only'};
+let gradeAlertMode='neutralBuy',allowMultipleDaily=false;
+try{
+ const savedMode=localStorage.getItem('rf-grade-alert-mode');
+ if(Object.hasOwn(gradeAlertModes,savedMode))gradeAlertMode=savedMode;
+}catch{}
 try{allowMultipleDaily=localStorage.getItem('rf-alert-multiple-daily')==='yes'}catch{}
 function alertFrequencySettings(){
- return '<fieldset class="scoreSettings"><legend>Signal notifications</legend><label><input type="checkbox" id="multipleDailyAlerts" '+(allowMultipleDaily?'checked':'')+'> Allow multiple signals per stock per day</label><p class="small">When unchecked, this device receives up to one qualifying alert per stock per Eastern Time day.</p></fieldset>';
+ const options=Object.entries(gradeAlertModes).map(([mode,label])=>'<option value="'+mode+'" '+(mode===gradeAlertMode?'selected':'')+'>'+label+'</option>').join('');
+ return '<fieldset class="scoreSettings"><legend>Signal notifications</legend><label>Alert me for <select id="gradeAlertMode">'+options+'</select></label><label><input type="checkbox" id="multipleDailyAlerts" '+(allowMultipleDaily?'checked':'')+'> Allow multiple signals per stock per day</label><p class="small">When unchecked, this device receives up to one qualifying alert per stock per Eastern Time day.</p></fieldset>';
 }
 function scoreSettings(){
- return '<fieldset class="scoreSettings"><legend>Technical grade timeframes</legend><button id="allScoreFrames">Select all</button> '+frameNames.map(f=>'<label><input type="checkbox" data-score-frame="'+f+'" '+(scoreFrames.includes(f)?'checked':'')+'> '+f+'</label>').join('')+'<p class="small">Select one or more. Grades use the average of the selected timeframes. Device alerts fire when Watch / Neutral rises to Buy or Strong Buy.</p></fieldset>';
+ return '<fieldset class="scoreSettings"><legend>Technical grade timeframes</legend><button id="allScoreFrames">Select all</button> '+frameNames.map(f=>'<label><input type="checkbox" data-score-frame="'+f+'" '+(scoreFrames.includes(f)?'checked':'')+'> '+f+'</label>').join('')+'<p class="small">Select one or more. Grades use the average of the selected timeframes.</p></fieldset>';
 }
 function postDevice(action,subscription){
  return fetch(data.api+'/push/'+action,{method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({...subscription.toJSON(),scoreFrames,allowMultipleDaily}),signal:AbortSignal.timeout(15000)}).then(r=>{
+   body:JSON.stringify({...subscription.toJSON(),scoreFrames,allowMultipleDaily,gradeAlertMode}),signal:AbortSignal.timeout(15000)}).then(r=>{
    if(!r.ok)throw Error('The notification service could not complete this request.');
  });
 }
@@ -354,6 +360,12 @@ settingsPanel.hidden=true;
 $('cards').before(settingsPanel);
 settingsPanel.addEventListener('change',event=>{
  const input=event.target;
+ if(input.id==='gradeAlertMode'){
+   gradeAlertMode=input.value;
+   try{localStorage.setItem('rf-grade-alert-mode',gradeAlertMode)}catch{}
+   syncAlertFrames(true);
+   return;
+ }
  if(input.id==='multipleDailyAlerts'){
    allowMultipleDaily=input.checked;
    try{localStorage.setItem('rf-alert-multiple-daily',allowMultipleDaily?'yes':'no')}catch{}
