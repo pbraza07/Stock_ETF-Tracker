@@ -35,6 +35,15 @@ def db():
 
 SCORE_FRAMES=('5M','15M','30M','1H','4H','1D')
 
+GRADE_ALERT_MODES=('neutralBuy','any','buy','sell')
+
+
+def grade_label(score):
+    for threshold,label in ((85,'Strong Buy'),(70,'Buy'),(31,'Watch / Neutral'),(16,'Sell'),(0,'Strong Sell')):
+        if score>=threshold:
+            return label
+
+
 def technical_notification(event, subscription):
     if event.get('kind')!='technical':
         return None
@@ -46,11 +55,20 @@ def technical_notification(event, subscription):
         return None
     prior=int(sum(before[f] for f in prior_frames)/len(prior_frames)+.5)
     current=int(sum(after[f] for f in current_frames)/len(current_frames)+.5)
-    if not (31<=prior<=69 and current>=70):
+    previous_grade,grade=grade_label(prior),grade_label(current)
+    mode=subscription.get('gradeAlertMode','neutralBuy')
+    if previous_grade==grade:
         return None
-    grade='Strong Buy' if current>=85 else 'Buy'
-    return dict(id=event['id'],symbol=event['symbol'],title=event['symbol']+' · Neutral → '+grade,
-                body=f"{event['symbol']} technical grade: Watch / Neutral {prior}/100 → {grade} {current}/100 · "+', '.join(current_frames),
+    matches={
+        'neutralBuy':31<=prior<=69 and current>=70,
+        'any':True,
+        'buy':current>=70,
+        'sell':current<=30,
+    }
+    if not matches.get(mode,False):
+        return None
+    return dict(id=event['id'],symbol=event['symbol'],title=f"{event['symbol']} · {previous_grade} → {grade}",
+                body=f"{event['symbol']} technical grade: {previous_grade} {prior}/100 → {grade} {current}/100 · "+', '.join(current_frames),
                 marketDay=datetime.fromtimestamp(event['time'],MARKET_ZONE).date().isoformat())
 
 def subscribe(sub,enabled):
@@ -60,7 +78,10 @@ def subscribe(sub,enabled):
     allow_multiple=sub.get('allowMultipleDaily',False)
     if not isinstance(allow_multiple,bool):
         raise ValueError('Invalid daily alert preference')
-    sub=dict(sub,scoreFrames=[f for f in SCORE_FRAMES if f in frames],allowMultipleDaily=allow_multiple)
+    mode=sub.get('gradeAlertMode','neutralBuy')
+    if mode not in GRADE_ALERT_MODES:
+        raise ValueError('Invalid technical grade alert mode')
+    sub=dict(sub,gradeAlertMode=mode,scoreFrames=[f for f in SCORE_FRAMES if f in frames],allowMultipleDaily=allow_multiple)
     endpoint=sub['endpoint']
     url=urlsplit(endpoint)
     if url.scheme!='https' or url.port not in (443,None) or url.username or url.password or len(endpoint)>3000:
