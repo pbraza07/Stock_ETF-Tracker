@@ -9,14 +9,15 @@ FRAMES = {'5M': (5, 5), '15M': (5, 15), '30M': (5, 30), '1H': (60, 60),
 RULES = [('EMA', 'RSI'), ('EMA', 'MACD'), ('EMA', 'RSI', 'MACD')]
 
 
-def closed_bars(raw, source, minutes, now):
+def closed_bars(raw, source, minutes, now, ohlcv=False):
     meta = raw['meta']
     zone = ZoneInfo(meta['exchangeTimezoneName'])
     session = meta['currentTradingPeriod']['regular']
     opening = datetime.fromtimestamp(session['start'], zone)
     def local(t):
         return datetime.fromtimestamp(t, zone)
-    bars = [(t, p) for t, p in zip(raw.get('timestamp', []), raw['indicators']['quote'][0]['close'])
+    quote = raw['indicators']['quote'][0]
+    bars = [(t, p, i) for i,(t,p) in enumerate(zip(raw.get('timestamp', []),quote['close']))
             if p is not None and p > 0]
     result = []
     for day, ticks in groupby(bars, lambda row: local(row[0]).date()):
@@ -26,7 +27,16 @@ def closed_bars(raw, source, minutes, now):
             items = list(items)
             close = min(start + (bucket+1)*minutes*60, end)
             if close <= now and (source == 1440 or items[-1][0] < close <= items[-1][0]+source*60):
-                result.append((close, items[-1][1]))
+                if not ohlcv:
+                    result.append((close, items[-1][1]))
+                    continue
+                indexes=[item[2] for item in items]
+                highs=[quote.get('high',[])[i] for i in indexes]
+                lows=[quote.get('low',[])[i] for i in indexes]
+                volumes=[quote.get('volume',[None]*len(quote['close']))[i] for i in indexes]
+                if all(h and l and 0<l<=h for h,l in zip(highs,lows)):
+                    volume=sum(volumes) if all(v is not None for v in volumes) else None
+                    result.append((close,max(highs),min(lows),items[-1][1],volume))
     return result
 
 

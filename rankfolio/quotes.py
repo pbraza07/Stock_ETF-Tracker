@@ -11,6 +11,7 @@ from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from urllib.request import Request,urlopen
 from zoneinfo import ZoneInfo
 
+from technical_score import scorecard
 from trade_signals import FRAMES, analyze, closed_bars
 import push_registry as push
 from trading_ranges import trading_ranges
@@ -124,6 +125,7 @@ class Handler(BaseHTTPRequestHandler):
                     for frame,(width,minutes) in FRAMES.items():
                         if width==source:
                             payload[frame]=analyze(closed_bars(raw,source,minutes,now),minutes,now)
+                            payload[frame]['scorecard']=scorecard(raw,source,minutes,now)
                 except (OSError,ValueError,KeyError,TypeError,IndexError):
                     continue
             status=200 if payload else 503

@@ -10,6 +10,7 @@ from pathlib import Path
 from threading import Event
 from urllib.error import HTTPError
 from quotes import chart
+from technical_score import scorecard
 from trade_signals import FRAMES, closed_bars, analyze
 
 STATE=Path(os.getenv('RF_STATE','signal-data'))
@@ -18,10 +19,11 @@ SOURCES=[(5,'5m','60d'),(60,'60m','2y'),(1440,'1d','10y')]
 STOP=Event()
 
 def scan(symbol):
-    if STOP.is_set():return symbol,-1,[]
+    if STOP.is_set():return symbol,-1,[],{}
     now=time.time()
     events=[]
     frames=0
+    scores={}
     for source,interval,period in SOURCES:
         if STOP.is_set():break
         try:
@@ -29,6 +31,7 @@ def scan(symbol):
             for frame,(width,mins) in FRAMES.items():
                 if width!=source:continue
                 result=analyze(closed_bars(raw,width,mins,now),mins,now)
+                scores[frame]=scorecard(raw,width,mins,now)
                 if result['state']=='Ready':frames+=1
                 for e in result['signals']:
                     events.append(dict(e,symbol=symbol,frame=frame,score=e['rate'],
@@ -38,7 +41,7 @@ def scan(symbol):
                 STOP.set()
                 break
         except (OSError,ValueError,KeyError,TypeError,IndexError):pass
-    return symbol,frames,events
+    return symbol,frames,events,scores
 
 def main():
     import exchange_calendars as xc
@@ -62,8 +65,12 @@ def main():
     zone=ZoneInfo('America/New_York')
     counts={'BUY':0,'SELL':0}
     recent=[]
+    score_file=STATE/'scorecards.json'
+    score_index=json.loads(score_file.read_text()) if score_file.exists() else {}
+    score_index={s:score_index[s] for s in symbols if s in score_index}
     with ThreadPoolExecutor(max_workers=6) as pool:
-        for symbol,frames,events in pool.map(scan,symbols):
+        for symbol,frames,events,scores in pool.map(scan,symbols):
+            if scores:score_index.setdefault(symbol,{}).update(scores)
             if frames<0:
                 status['deferred']+=1
                 continue
@@ -85,10 +92,11 @@ def main():
     prior=json.loads(feed.read_text()) if feed.exists() else []
     feed.write_text(json.dumps(sorted([e for e in prior if e['time']>time.time()-86400]+recent,key=lambda e:e['time']),separators=(',',':')))
     for file in STATE.glob('*.json'):
-        if file.stem in ('recent','status'):continue
+        if file.stem in ('recent','status','scorecards'):continue
         for event in json.loads(file.read_text()):
             if datetime.fromtimestamp(event['time'],zone).date().isoformat()==day:
                 counts[event['side']]+=1
+    score_file.write_text(json.dumps(score_index,separators=(',',':')))
     status.update(finished=int(time.time()), signalDate=day, signals=counts, rateLimited=STOP.is_set())
     status['lastSuccess']=status['finished'] if status['complete']+status['partial'] else previous.get('lastSuccess')
     status['sessions']=[[int(cal.session_open(d).timestamp()),int(cal.session_close(d).timestamp())]

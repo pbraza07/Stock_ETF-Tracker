@@ -153,11 +153,73 @@ function cardSignal(record){
  return '<span class="signalStatus">'+status+'</span>';
 }
 const signalFeed='https://raw.githubusercontent.com/pbraza07/Stock_ETF-Tracker/rankfolio-signals/';
+const scoreWeights={'RSI':15,'MACD':20,'EMA 20/50/200':15,'Relative volume':15,'Bollinger Bands':10,'Support and resistance':10,'ADX':10,'Stochastic RSI':5};
+let scoreFrames=frameNames.slice(), publishedScores={};
+try{
+ const stored=JSON.parse(localStorage.getItem('rf-score-frames')||'[]');
+ const valid=frameNames.filter(f=>stored.includes(f));
+ if(valid.length)scoreFrames=valid;
+}catch{}
+function scoreGrade(score){
+ if(score>=85)return ['Strong Buy','strongBuy'];
+ if(score>=70)return ['Buy','buy'];
+ if(score>=31)return ['Watch / Neutral','neutral'];
+ if(score>=16)return ['Sell','sell'];
+ return ['Strong Sell','strongSell'];
+}
+function scoreBox(symbol,expanded=false){
+ const live=signalCache.get(symbol)?.value;
+ const readings=scoreFrames.map(frame=>{
+   const cached=publishedScores[symbol]?.[frame],current=live?.[frame]?.scorecard;
+   return [frame,current&&(!cached||current.time>=cached.time)?current:cached];
+ });
+ const available=readings.filter(([,r])=>Number.isFinite(r?.score));
+ if(!available.length)return '<span class="technicalGrade unavailable">Technical grade · Awaiting data</span>';
+ const score=Math.round(available.reduce((sum,[,r])=>sum+r.score,0)/available.length);
+ const [label,tone]=scoreGrade(score);
+ const summary='<span class="technicalGrade '+tone+'"><small>Technical grade</small><strong>'+label+' · '+score+'/100</strong><small>'+available.length+'/'+readings.length+' selected timeframes scored</small></span>';
+ if(!expanded)return summary;
+ const weights=Object.entries(scoreWeights);
+ return summary+'<p class="small">Selected timeframes count equally. Scores measure technical conditions on closed bars. Missing volume is scored as neutral.</p>'+readings.map(([frame,r])=>{
+   if(!r)return '<p>'+frame+' · Insufficient data</p>';
+   const n=Math.round(r.score),[grade,color]=scoreGrade(n);
+   return '<details class="scoreBreakdown"><summary class="'+color+'">'+frame+' · '+grade+' · '+n+'/100</summary><p class="small">Bar closed '+esc(chartTime(r.time))+'</p><dl>'+weights.map(([name,weight])=>'<dt>'+name+' ('+weight+'%)</dt><dd>'+esc(r.components[name]??'Unavailable')+'</dd>').join('')+'</dl></details>';
+ }).join('');
+}
+function renderScoreBoxes(symbol){
+ document.querySelectorAll('[data-scorecard]').forEach(el=>{
+   if(!symbol||el.dataset.scorecard===symbol)el.innerHTML=scoreBox(el.dataset.scorecard,el.hasAttribute('data-expanded'));
+ });
+}
+async function refreshScoreIndex(){
+ try{
+   const r=await fetch(signalFeed+'scorecards.json?v='+Math.floor(Date.now()/300000),{signal:AbortSignal.timeout(10000)});
+   if(r.ok){publishedScores=await r.json();renderScoreBoxes()}
+ }catch{}
+}
+refreshScoreIndex();
+setInterval(()=>{if(!document.hidden)refreshScoreIndex()},300000);
+function scoreSettings(){
+ return '<fieldset class="scoreSettings"><legend>Technical grade timeframes</legend><button id="allScoreFrames">Select all</button> '+frameNames.map(f=>'<label><input type="checkbox" data-score-frame="'+f+'" '+(scoreFrames.includes(f)?'checked':'')+'> '+f+'</label>').join('')+'<p class="small">Select one or more. The grade averages the available scores for your selection.</p></fieldset>';
+}
+function saveScoreFrames(){
+ try{localStorage.setItem('rf-score-frames',JSON.stringify(scoreFrames))}catch{}
+ renderScoreBoxes();
+}
+
 const archiveCache=new Map();
 let monitorStatus=null,pushMessage='',settingsOpen=false,pushStatus=null;
 const settingsPanel=document.createElement('section');
 settingsPanel.hidden=true;
 $('cards').before(settingsPanel);
+settingsPanel.addEventListener('change',event=>{
+ const input=event.target;
+ if(!input.dataset.scoreFrame)return;
+ const checked=[...settingsPanel.querySelectorAll('[data-score-frame]:checked')];
+ if(!checked.length){input.checked=true;return}
+ scoreFrames=checked.map(el=>el.dataset.scoreFrame);
+ saveScoreFrames();
+});
 const etDay=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',dateStyle:'short'});
 function renderMonitor(){
  if(!settingsOpen)return;
@@ -171,7 +233,7 @@ function renderMonitor(){
  const today=scan?.signalDate&&etDay.format(new Date(scan.signalDate+'T12:00:00Z'))===etDay.format(new Date());
  const stamp=t=>t?chartTime(t):'—';
  const tile=(label,value,tone='')=>'<div class="tile '+tone+'"><span>'+label+'</span><strong>'+esc(value??'—')+'</strong></div>';
- settingsPanel.innerHTML='<h2>Signal Engine Monitor</h2><div class="monitorTiles">'+tile('Engine status',state)+tile('Stocks monitored',scan?count+' / '+scan.universe:'—')+tile('BUY signals today',today?scan.signals?.BUY:null,'gain')+tile('SELL signals today',today?scan.signals?.SELL:null,'loss')+tile('Last successful scan',stamp(scan?.lastSuccess||(count?scan.finished:null)))+tile('Next scheduled scan',stamp(next))+'</div><p class="small">Five-minute schedule during market hours. The scheduler can run late.</p><dl class="monitorChecks"><dt>Market data, last scan</dt><dd>'+(!scan?'Awaiting scan':scan.rateLimited?'Rate limited':count===scan.universe&&scan.complete===scan.universe?'Connected':count?'Partial coverage':'Unavailable')+'</dd><dt>Notification service</dt><dd>'+(pushStatus?.configured?'Configured':pushStatus===false?'Unavailable':'Checking')+'</dd><dt>Failed notifications</dt><dd>'+esc(pushStatus?.failed??'—')+'</dd></dl><p class="small">Delivery failures in the last 24 hours recorded by the current service instance.</p><div class="monitorActions"><button id="alertToggle" aria-pressed="'+alertsEnabled+'">'+(alertsEnabled?'Disable':'Enable')+' device notifications</button><button id="testSignal">Send test notification</button><button id="refreshMonitor">Refresh</button></div><p role="status">'+esc(pushMessage)+'</p>';
+ settingsPanel.innerHTML=scoreSettings()+'<h2>Signal Engine Monitor</h2><div class="monitorTiles">'+tile('Engine status',state)+tile('Stocks monitored',scan?count+' / '+scan.universe:'—')+tile('BUY signals today',today?scan.signals?.BUY:null,'gain')+tile('SELL signals today',today?scan.signals?.SELL:null,'loss')+tile('Last successful scan',stamp(scan?.lastSuccess||(count?scan.finished:null)))+tile('Next scheduled scan',stamp(next))+'</div><p class="small">Five-minute schedule during market hours. The scheduler can run late.</p><dl class="monitorChecks"><dt>Market data, last scan</dt><dd>'+(!scan?'Awaiting scan':scan.rateLimited?'Rate limited':count===scan.universe&&scan.complete===scan.universe?'Connected':count?'Partial coverage':'Unavailable')+'</dd><dt>Notification service</dt><dd>'+(pushStatus?.configured?'Configured':pushStatus===false?'Unavailable':'Checking')+'</dd><dt>Failed notifications</dt><dd>'+esc(pushStatus?.failed??'—')+'</dd></dl><p class="small">Delivery failures in the last 24 hours recorded by the current service instance.</p><div class="monitorActions"><button id="alertToggle" aria-pressed="'+alertsEnabled+'">'+(alertsEnabled?'Disable':'Enable')+' device notifications</button><button id="testSignal">Send test notification</button><button id="refreshMonitor">Refresh</button></div><p role="status">'+esc(pushMessage)+'</p>';
 }
 let monitorRequest=0;
 async function refreshMonitor(){
@@ -226,7 +288,7 @@ async function refreshSignals(s){
      if(archive)archiveCache.set(s,archive);
      if(status)monitorStatus=status;
    }catch{}
- {signalPending.delete(s);document.querySelectorAll('[data-signal="'+s+'"]').forEach(el=>el.innerHTML=cardSignal(signalCache.get(s)?.value));if(s===selected)drawSignalDetail();scheduleSignalScan()}
+ {renderScoreBoxes(s);signalPending.delete(s);document.querySelectorAll('[data-signal="'+s+'"]').forEach(el=>el.innerHTML=cardSignal(signalCache.get(s)?.value));if(s===selected)drawSignalDetail();scheduleSignalScan()}
 }
 let signalTimer;
 function scheduleSignalScan(){
@@ -244,6 +306,7 @@ setInterval(scheduleSignalScan,15000);
 $('listPane').querySelector('.scroll').addEventListener('scroll',scheduleSignalScan,{passive:true});
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
+ if(b.id==='allScoreFrames'){scoreFrames=frameNames.slice();saveScoreFrames();renderMonitor()}
  if(b.id==='refreshMonitor')refreshMonitor();
  if(b.dataset.frame){signalFrame=b.dataset.frame;drawSignalDetail()}
  if(b.id==='alertToggle'||b.id==='testSignal'){
