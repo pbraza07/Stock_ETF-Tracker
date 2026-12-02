@@ -73,7 +73,7 @@ for line in Path(__file__).with_name('business.txt').read_text().splitlines():
     summaries.update(dict.fromkeys(symbols.split(), description))
 from company_facts import supplement
 cnn_facts = supplement(stocks)
-earnings = calendar(stocks)
+earnings = calendar(stocks, cnn_facts)
 for symbol, stock in stocks.items():
     stock['cnn'] = cnn_facts.get(symbol, {})
     stock['business'] = summaries.get(symbol, '')
