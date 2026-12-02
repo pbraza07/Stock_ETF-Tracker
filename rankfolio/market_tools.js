@@ -167,15 +167,21 @@ function scoreGrade(score){
  if(score>=16)return ['Sell','sell'];
  return ['Strong Sell','strongSell'];
 }
-function scoreBox(symbol,expanded=false){
+function scoreReadings(symbol){
  const live=signalCache.get(symbol)?.value;
- const readings=scoreFrames.map(frame=>{
+ return scoreFrames.map(frame=>{
    const cached=publishedScores[symbol]?.[frame],current=live?.[frame]?.scorecard;
    return [frame,current&&(!cached||current.time>=cached.time)?current:cached];
  });
+}
+function technicalScore(readings){
+ const scores=readings.map(([,r])=>r?.score).filter(Number.isFinite);
+ return scores.length?Math.round(scores.reduce((sum,n)=>sum+n,0)/scores.length):null;
+}
+function scoreBox(symbol,expanded=false){
+ const readings=scoreReadings(symbol),score=technicalScore(readings);
+ if(score===null)return '<span class="technicalGrade unavailable">Technical grade · Awaiting data</span>';
  const available=readings.filter(([,r])=>Number.isFinite(r?.score));
- if(!available.length)return '<span class="technicalGrade unavailable">Technical grade · Awaiting data</span>';
- const score=Math.round(available.reduce((sum,[,r])=>sum+r.score,0)/available.length);
  const [label,tone]=scoreGrade(score);
  const summary='<span class="technicalGrade '+tone+'"><small>Technical grade</small><strong>'+label+' · '+score+'/100</strong><small>'+available.length+'/'+readings.length+' selected timeframes scored</small></span>';
  if(!expanded)return summary;
@@ -191,10 +197,15 @@ function renderScoreBoxes(symbol){
    if(!symbol||el.dataset.scorecard===symbol)el.innerHTML=scoreBox(el.dataset.scorecard,el.hasAttribute('data-expanded'));
  });
 }
+function refreshGradeOrder(symbol){
+ const sorting=$('ordering').value.startsWith('technical');
+ if(data&&sorting&&!settingsOpen&&!fxOpen&&!changesOpen&&!futuresOpen)update();
+ else renderScoreBoxes(symbol);
+}
 async function refreshScoreIndex(){
  try{
    const r=await fetch(signalFeed+'scorecards.json?v='+Math.floor(Date.now()/300000),{signal:AbortSignal.timeout(10000)});
-   if(r.ok){publishedScores=await r.json();renderScoreBoxes()}
+   if(r.ok){publishedScores=await r.json();refreshGradeOrder()}
  }catch{}
 }
 refreshScoreIndex();
@@ -271,6 +282,7 @@ function drawSignalDetail(){
  enableChartScrub(host,frame.points,marks);
 }
 async function refreshSignals(s){
+ const priorGrade=technicalScore(scoreReadings(s));
  signalPending.add(s);
  try{
    const res=await fetch(data.api+'/signals/'+encodeURIComponent(s),{signal:AbortSignal.timeout(30000)});
@@ -288,7 +300,8 @@ async function refreshSignals(s){
      if(archive)archiveCache.set(s,archive);
      if(status)monitorStatus=status;
    }catch{}
- {renderScoreBoxes(s);signalPending.delete(s);document.querySelectorAll('[data-signal="'+s+'"]').forEach(el=>el.innerHTML=cardSignal(signalCache.get(s)?.value));if(s===selected)drawSignalDetail();scheduleSignalScan()}
+ {signalPending.delete(s);
+ if(priorGrade!==technicalScore(scoreReadings(s)))refreshGradeOrder(s);else renderScoreBoxes(s);document.querySelectorAll('[data-signal="'+s+'"]').forEach(el=>el.innerHTML=cardSignal(signalCache.get(s)?.value));if(s===selected)drawSignalDetail();scheduleSignalScan()}
 }
 let signalTimer;
 function scheduleSignalScan(){

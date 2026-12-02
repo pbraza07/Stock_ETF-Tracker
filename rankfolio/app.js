@@ -40,6 +40,7 @@ function targetMetrics(stock){
 }
 const sortFields={
  score:{label:'Model score',value:(stock,row)=>row.score,format:v=>Number.isFinite(v)?v.toFixed(2)+'/100':'—'},
+ technical:{label:'Technical grade',value:(_stock,row)=>technicalScore(scoreReadings(row.symbol)),format:v=>Number.isFinite(v)?v+'/100':'—'},
  daily:{label:'Daily return',value:stock=>stock.change,format:pct},
  lowTarget:{label:'Low target',value:stock=>targetMetrics(stock).low,format:money},
  spread:{label:'Price − low target',value:stock=>targetMetrics(stock).difference,format:v=>(v>0?'+':'')+money(v)},
