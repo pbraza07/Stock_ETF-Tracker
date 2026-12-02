@@ -279,7 +279,7 @@ function renderStrategyDetail(){
 $('strategyHorizon').onchange=event=>{
  strategyHorizon=Number(event.target.value);
  try{localStorage.setItem('rf-option-horizon',String(strategyHorizon))}catch{}
- renderStrategyBoxes();
+ if(strategySortKind())refreshGradeOrder();else renderStrategyBoxes();
 };
 document.addEventListener('click',event=>{
  const button=event.target.closest('[data-strategy]');
@@ -295,8 +295,14 @@ function renderScoreBoxes(symbol){
    if(!symbol||el.dataset.scorecard===symbol)el.innerHTML=scoreBox(el.dataset.scorecard,el.hasAttribute('data-expanded'));
  });
 }
+function strategySortKind(){
+ const ordering=$('ordering').value;
+ if(ordering.startsWith('coveredCall'))return 'call';
+ if(ordering.startsWith('cashPut'))return 'put';
+ return null;
+}
 function refreshGradeOrder(symbol){
- const sorting=$('ordering').value.startsWith('technical');
+ const sorting=$('ordering').value.startsWith('technical')||strategySortKind();
  if(data&&sorting&&!settingsOpen&&!fxOpen&&!changesOpen&&!futuresOpen){update();renderStrategyBoxes(symbol)}
  else renderScoreBoxes(symbol);
 }

@@ -38,9 +38,12 @@ function targetMetrics(stock){
  const difference=price>0&&low>0?price-low:null;
  return {price,low:low>0?low:null,average,high,upside,difference};
 }
+function formatScore(value){return Number.isFinite(value)?value+'/100':'—'}
 const sortFields={
  score:{label:'Model score',value:(stock,row)=>row.score,format:v=>Number.isFinite(v)?v.toFixed(2)+'/100':'—'},
  technical:{label:'Technical grade',value:(_stock,row)=>technicalScore(scoreReadings(row.symbol)),format:v=>Number.isFinite(v)?v+'/100':'—'},
+ coveredCall:{label:'Covered Call score',value:(_stock,row)=>optionEvaluation(row.symbol,'call')?.score,format:formatScore},
+ cashPut:{label:'Cash-Secured Put score',value:(_stock,row)=>optionEvaluation(row.symbol,'put')?.score,format:formatScore},
  daily:{label:'Daily return',value:stock=>stock.change,format:pct},
  lowTarget:{label:'Low target',value:stock=>targetMetrics(stock).low,format:money},
  spread:{label:'Price − low target',value:stock=>targetMetrics(stock).difference,format:v=>(v>0?'+':'')+money(v)},
@@ -49,13 +52,12 @@ const sortFields={
 function fieldFor(sort){return sortFields[sort.replace(/(High|Low)$/,'')]}
 function sortRows(rows, stocks, sort) {
  const field=fieldFor(sort);
- const value=row=>field.value(stocks[row.symbol],row);
- return [...rows].sort((a,b) => {
-   const x=value(a), y=value(b);
+ return rows.map(row=>({row,value:field.value(stocks[row.symbol],row)})).sort((a,b) => {
+   const x=a.value,y=b.value;
    if(Number.isFinite(x)!==Number.isFinite(y)) return Number.isFinite(x)?-1:1;
    if(Number.isFinite(x)&&x!==y) return sort.endsWith('Low')?x-y:y-x;
-   return a.symbol.localeCompare(b.symbol,'en');
- });
+   return a.row.symbol.localeCompare(b.row.symbol,'en');
+ }).map(entry=>entry.row);
 }
 function modelRows(group, stocks, sector){
  const scoped=group.filter(row=>sector==='All sectors'||row.sector===sector);
@@ -186,8 +188,11 @@ async function refreshQuote(symbol){
      if(detailVisible()&&futuresDetailActive()&&futureRoot===root)futureDetail();
    }else{
      if(q.time<(quotes.get(symbol)?.value.time||0)||q.trade<data.stocks[symbol].date)return;
+     const kind=strategySortKind();
+     const previousScore=kind?optionEvaluation(symbol,kind)?.score:undefined;
      quotes.set(symbol,{value:q});
-     renderStrategyBoxes(symbol);
+     if(kind&&previousScore!==optionEvaluation(symbol,kind)?.score)refreshGradeOrder(symbol);
+     else renderStrategyBoxes(symbol);
      for(const el of document.querySelectorAll('[data-quote="'+symbol+'"]'))el.innerHTML=stockQuoteLine(symbol);
      if(detailVisible()&&!futuresDetailActive()&&selected===symbol&&companyView==='overview')detail();
    }
