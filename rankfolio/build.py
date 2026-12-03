@@ -12,6 +12,7 @@ sys.path.insert(0, str(ROOT))
 from current_stock_ranks import rank_snapshot
 from company_calendar import calendar, ISSUER
 from dividends import dividend_data
+from funds import fund_data
 from history import publish_history
 from historical_drawdown import dated_drawdown
 from top12_data import load_monthly
@@ -40,10 +41,11 @@ def annualized(row, years):
         return None
     return round((math.prod(1+r/100 for r in returns)**(1/years)-1)*100, 2)
 
-stocks = {}
-for row in snapshot[snapshot.Type.eq('Stock')].fillna('').to_dict('records'):
+stocks, funds = {}, {}
+for row in snapshot[snapshot.Type.isin(['Stock', 'ETF'])].fillna('').to_dict('records'):
     symbol = row['Symbol']
-    stocks[symbol] = dict(cagr=[annualized(row,n) for n in (1,5,10,20)],name=row['Name'], sector=row['Sector'], price=number(row['Price']),
+    instruments = funds if row['Type'] == 'ETF' else stocks
+    instruments[symbol] = dict(kind=row['Type'], cagr=[annualized(row,n) for n in (1,5,10,20)],name=row['Name'], sector=row['Sector'], price=number(row['Price']),
                           targets={key.lower():number(row.get('Price Target '+key)) for key in ('Low','Average','High')},
                           targetDate=row.get('Price Target Updated ET') or '', targetSource=row.get('Price Target Source') or '',
                           rating=row.get('Analyst Rating') or 'Not Rated', ratingSource=row.get('Rating Source') or '',
@@ -97,14 +99,37 @@ for line in Path(__file__).with_name('business.txt').read_text().splitlines():
 from company_facts import supplement
 cnn_facts = supplement(stocks)
 earnings = calendar(stocks, cnn_facts)
-dividends = dividend_data(stocks)
+dividends = dividend_data(stocks, funds=funds)
+for symbol, instrument in {**stocks, **funds}.items():
+    dividend = dividends[symbol]
+    instrument['dividend'] = dividend
+    trailing = 0 if dividend.get('status') == 'none' else dividend.get('trailingCash')
+    price = instrument['price']
+    instrument['dividendYield'] = number(100 * trailing / price) if trailing is not None and price and price > 0 else None
+
+holdings_dir = OUT / 'funds'
+holdings_dir.mkdir(exist_ok=True)
+for symbol, info in fund_data(funds).items():
+    instrument = funds[symbol]
+    instrument['name'] = instrument['sector']  # The ETF dataset stores its full fund name in Sector.
+    instrument['sector'] = info.get('category') or 'Unclassified'
+    instrument['assets'] = info.get('assets')
+    instrument['assetClass'] = info.get('assetClass')
+    if info.get('sectors'):
+        instrument['topSector'] = max(info['sectors'], key=lambda sector: sector[1])
+    (holdings_dir / (symbol + '.json')).write_text(json.dumps(info, ensure_ascii=False, allow_nan=False, separators=(',', ':')))
+fund_returns = load_monthly(funds, years, remote=False)['returns']
+for symbol, fund in funds.items():
+    observations = pd.Series(fund_returns[symbol], dtype=float).sort_index()
+    if len(observations) >= 12:
+        value, trough = dated_drawdown(observations)
+        fund['drawdown'] = dict(value=number(value), trough=trough)
 for symbol, stock in stocks.items():
     stock['cnn'] = cnn_facts.get(symbol, {})
     stock['business'] = summaries.get(symbol, '')
-    stock['dividend'] = dividends[symbol]
     stock['earnings'] = earnings.get(ISSUER.get(symbol, symbol), {})
 meta = json.loads((DATA / 'snapshot_metadata.json').read_text())
-publish_prices(stocks, OUT)
+publish_prices({**stocks, **funds}, OUT)
 publish_history(DATA, OUT)
 from quotes import FUTURES, future_quote
 from futures_history import publish as publish_futures_history
@@ -117,10 +142,10 @@ for root in FUTURES:
     except (OSError, ValueError, KeyError, TypeError, IndexError):
         pass
 publish_futures_history(futures, OUT)
-payload = dict(futures=futures,cagrYear=end_year,stocks=stocks,groups=groups,dates=dates,updated=meta['updated_at_display_et'],
+payload = dict(futures=futures,cagrYear=end_year,stocks=stocks,funds=funds,groups=groups,dates=dates,updated=meta['updated_at_display_et'],
                api=os.environ.get('RANKFOLIO_QUOTE_URL','').rstrip('/'))
 (OUT/'market.json').write_text(json.dumps(payload,allow_nan=False,separators=(',',':')))
-print('RankFolio stocks:',len(stocks),'ranking rows:',[len(g) for g in groups])
+print('RankFolio stocks:',len(stocks),'ETFs:',len(funds),'ranking rows:',[len(g) for g in groups])
 
 # The initial rankings, styles and UI travel in the first CDN response.
 page = (OUT/'index.html').read_text().replace('<link rel="preload" href="market.json" as="fetch" crossorigin>', '')

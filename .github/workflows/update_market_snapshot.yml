@@ -127,7 +127,8 @@ jobs:
         continue-on-error: true
         run: |
           python rankfolio/dividends.py
-          bash scripts/persist_generated_files.sh "data: refresh RankFolio dividends" rankfolio/dividends.json
+          python rankfolio/funds.py
+          bash scripts/persist_generated_files.sh "data: refresh RankFolio dividends and holdings" rankfolio/dividends.json rankfolio/funds.json
 
       - name: Update daily Favorite Picks change ledger
         id: favorite-picks-history

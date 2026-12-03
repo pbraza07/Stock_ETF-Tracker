@@ -66,3 +66,14 @@
 .drawdownSummary{display:flex;align-items:center;justify-content:space-between;gap:4px 12px;flex-wrap:wrap}
 .drawdownSummary small{margin-left:auto;color:#38595b;font-size:.8rem;font-weight:650}
 .drawdownSummary small{text-align:right}.drawdownSummary small strong{display:block;color:#15162d}
+
+#modes{grid-template-columns:.72fr repeat(3,minmax(0,1fr))}
+#modes button{font-size:clamp(.78rem,2.7vw,1rem)}
+.dividendYield{display:grid;gap:1px;border-top:1px solid #bcdacb;margin-top:3px;padding-top:3px}
+.dividendYield strong{font-variant-numeric:tabular-nums}
+.holdingsPanel{margin:14px 0;padding:12px;background:#f3f9f8;border:1px solid #d8e6e3;border-radius:12px}
+.holdingsPanel table{width:100%;border-collapse:collapse;table-layout:fixed;margin:6px 0;font-size:.85rem}
+.holdingsPanel th,.holdingsPanel td{padding:5px 4px;border-bottom:1px solid #d8e6e3;text-align:left;overflow-wrap:anywhere}
+.holdingsPanel th:first-child{width:22%}
+.holdingsPanel th:last-child,.holdingsPanel td:last-child{width:19%;text-align:right;font-variant-numeric:tabular-nums}
+.holdingsPanel a{display:inline-block;margin-top:4px;color:#065f57}

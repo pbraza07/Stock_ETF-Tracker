@@ -36,8 +36,8 @@ def observations(result):
     return sorted({int(t):round(v,4) for t,v in rows if v is not None and v>0 and math.isfinite(v)}.items())
 
 
-def history(symbol):
-    daily=download(symbol,'10y','1d')
+def history(symbol, daily=None, *, include_long=False, fetch_intraday=True):
+    daily = daily if daily is not None else download(symbol, '10y', '1d')
     meta=daily['meta']
     tz=ZoneInfo(meta['exchangeTimezoneName'])
     day=lambda t:datetime.fromtimestamp(t,tz).date()
@@ -61,7 +61,12 @@ def history(symbol):
     series={'1W':window(6),'1M':window(30),'1Y':window(365),
             '5Y':window(1826,lambda d:d.isocalendar()[:2]),
             '10Y':window(3653,lambda d:(d.year,d.month))}
-    intraday=observations(download(symbol,'5d','5m'))
+    if include_long:
+        series['20Y'] = window(7306, lambda d: (d.year, d.month))
+    try:
+        intraday = observations(download(symbol, '5d', '5m')) if fetch_intraday else []
+    except (OSError, ValueError, KeyError, IndexError, TypeError):
+        intraday = []
     if intraday and day(intraday[-1][0]) >= trade:
         latest=day(intraday[-1][0])
         series.update({'5D':intraday,'1D':[p for p in intraday if day(p[0])==latest]})
@@ -72,9 +77,12 @@ def history(symbol):
             'trade':last.isoformat(),'currency':meta['currency'],'tz':meta['exchangeTimezoneName'],'series':series}
 
 
-def seed(symbol):
+def seed(symbol, folder='chart_baseline'):
     shard=hashlib.sha256(symbol.encode()).hexdigest()[0]
-    with zipfile.ZipFile(ROOT/'chart_baseline'/(shard+'.zip')) as archive:
+    path = ROOT / folder / (shard + '.zip')
+    if not path.exists():
+        return None
+    with zipfile.ZipFile(path) as archive:
         try:
             return json.loads(archive.read(symbol+'.json'))
         except KeyError:
@@ -86,12 +94,13 @@ def publish(stocks, out):
     target.mkdir(exist_ok=True)
     monthly_closes = load_seed()
     def publish_one(symbol):
-        baseline=seed(symbol)
+        fund = stocks[symbol].get('kind') == 'ETF'
+        baseline = seed(symbol, 'fund_chart_baseline') if fund else seed(symbol)
         try:
             if baseline and baseline['trade']==datetime.now(ZoneInfo(baseline['tz'])).date().isoformat():
                 record=baseline
             else:
-                record=history(symbol)
+                record=history(symbol, fetch_intraday=False) if fund else history(symbol)
             if baseline and record['trade']<baseline['trade']:
                 record=baseline
         except (OSError,ValueError,KeyError,IndexError,TypeError):
@@ -105,9 +114,11 @@ def publish(stocks, out):
             except (OSError,ValueError,KeyError,TypeError):
                 pass
             if not baseline:
-                raise
+                if not fund:
+                    raise
+                return symbol, {'currency': 'USD', 'tz': 'America/New_York', 'trade': '', 'series': {}}
             record=baseline
-        historical = monthly_closes.get(symbol)
+        historical = monthly_closes.get(symbol) or (baseline or {}).get('series', {}).get('20Y')
         if historical is None:
             try:
                 end = datetime.now(ZoneInfo(record['tz']))
@@ -133,7 +144,7 @@ def publish(stocks, out):
                 stocks[symbol]['drawdown'] = dict(value=round(value, 4), trough=trough)
         (target/(symbol+'.json')).write_text(json.dumps(record,separators=(',',':'),allow_nan=False))
         return symbol,{k:v for k,v in record.items() if k!='series'}
-    with ThreadPoolExecutor(max_workers=6) as pool:
+    with ThreadPoolExecutor(max_workers=10) as pool:
         for symbol,closes in pool.map(publish_one,stocks):
             stocks[symbol]['settled']=closes
             stocks[symbol]['tradingRanges']=closes.get('tradingRanges',{})

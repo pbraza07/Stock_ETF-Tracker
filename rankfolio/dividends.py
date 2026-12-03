@@ -4,10 +4,11 @@ import json
 import re
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from html import unescape
 from pathlib import Path
 from statistics import median
+from functools import partial
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
@@ -21,8 +22,9 @@ FREQUENCIES = {'Monthly': 12, 'Quarterly': 4, 'Semiannual': 2, 'Annual': 1}
 
 
 def fetch(url):
+    headers = [] if url.startswith('https://stockanalysis.com/') else ['-A', 'Mozilla/5.0']
     response = subprocess.run(['curl', '-fsSL', '--max-time', '8', '--max-filesize', '2000000',
-                               '-A', 'Mozilla/5.0', url], capture_output=True)
+                               *headers, url], capture_output=True)
     if response.returncode:
         raise OSError(f'Dividend provider request failed ({response.returncode})')
     return response.stdout.decode(errors='replace')
@@ -57,15 +59,17 @@ def record(rows, checked, provider, frequency=None):
             (145, 215, 'Semiannual'), (325, 400, 'Annual')
         ) if start <= gap <= end), None)
     recent = (checked - day).days <= 400
-    return dict(status='reported', amount=cash, exDate=day.isoformat(), payDate=pay.isoformat() if pay else None,
+    trailing_cash = sum(value for day, value, _ in past if day > checked - timedelta(days=365))
+    return dict(status='reported', trailingCash=round(trailing_cash, 8), trailingAsOf=checked.isoformat(), amount=cash, exDate=day.isoformat(), payDate=pay.isoformat() if pay else None,
                 frequency=frequency, payments=FREQUENCIES.get(frequency) if recent else None,
                 historical=not recent, provider=provider)
 
 
-def stockanalysis(symbol, checked):
-    url = 'https://stockanalysis.com/stocks/' + quote(symbol.lower().replace('-', '.'), safe='.') + '/dividend/'
+def stockanalysis(symbol, checked, fund=False):
+    section = 'etf' if fund else 'stocks'
+    url = f'https://stockanalysis.com/{section}/' + quote(symbol.lower().replace('-', '.'), safe='.') + '/dividend/'
     page = fetch(url)
-    if not re.search(r'\(' + re.escape(symbol.replace('-', '.')) + r'\)\s*Dividend', page, re.I):
+    if not re.search(r'<title>[^<]*\b' + re.escape(symbol.replace('-', '.')) + r'\b[^<]*Dividend', page, re.I):
         return {}
     if 'There is no dividend history available for' in page and 'history:[]' in page:
         return {'status': 'none', 'provider': 'Stock Analysis'}
@@ -81,9 +85,10 @@ def stockanalysis(symbol, checked):
     return record(rows, checked, 'Stock Analysis', frequency or FREQUENCY_FALLBACK.get(symbol))
 
 
-def nasdaq(symbol, checked):
+def nasdaq(symbol, checked, fund=False):
     ticker = quote(symbol.replace('-', '.'), safe='.')
-    url = f'https://api.nasdaq.com/api/quote/{ticker}/dividends?assetclass=stocks'
+    asset = 'etf' if fund else 'stocks'
+    url = f'https://api.nasdaq.com/api/quote/{ticker}/dividends?assetclass={asset}'
     data = json.loads(fetch(url)).get('data') or {}
     rows = []
     for row in ((data.get('dividends') or {}).get('rows') or []):
@@ -120,6 +125,15 @@ def chart_distributions(symbol, checked):
 
 
 def merge_records(current, candidate, checked):
+    merged = merge_payout(current, candidate, checked)
+    if merged.get('status') == 'reported':
+        history = max((current, candidate), key=lambda r: r.get('trailingAsOf', ''))
+        if 'trailingCash' in history:
+            merged = {**merged, 'trailingCash': history['trailingCash'], 'trailingAsOf': history['trailingAsOf']}
+    return merged
+
+
+def merge_payout(current, candidate, checked):
     if candidate.get('status') != 'reported':
         if candidate.get('status') == 'none' and current.get('status') != 'reported':
             return candidate
@@ -142,12 +156,12 @@ def merge_records(current, candidate, checked):
     return candidate if priority(new_date) > priority(old_date) else current
 
 
-def lookup(symbol, checked):
+def lookup(symbol, checked, fund=False):
     if symbol in NO_EQUITY:
         return {'status': 'none', 'provider': 'Security type'}
     result = {}
-    for provider in (stockanalysis, nasdaq, chart_distributions):
-        if provider is chart_distributions and result:
+    for provider in (partial(stockanalysis, fund=fund), partial(nasdaq, fund=fund), chart_distributions):
+        if provider is chart_distributions and result.get('status') == 'none':
             break
         try:
             result = merge_records(result, provider(symbol, checked), checked)
@@ -158,13 +172,15 @@ def lookup(symbol, checked):
     return result
 
 
-def dividend_data(symbols, refresh=False):
+def dividend_data(symbols, refresh=False, funds=()):
     previous = json.loads(SEED.read_text()) if SEED.exists() else {}
-    symbols = sorted(set(symbols))
+    funds = set(funds)
+    symbols = sorted(set(symbols) | funds)
     today = datetime.now(ZoneInfo('America/New_York')).date()
-    pending = [s for s in symbols if refresh or previous.get(s, {}).get('status') in (None, 'unavailable')]
+    pending = [s for s in symbols if refresh or previous.get(s, {}).get('status') in (None, 'unavailable') or
+               (previous[s].get('status') == 'reported' and 'trailingCash' not in previous[s])]
     with ThreadPoolExecutor(max_workers=8) as pool:
-        for symbol, result in zip(pending, pool.map(lambda s: lookup(s, today), pending)):
+        for symbol, result in zip(pending, pool.map(lambda s: lookup(s, today, s in funds), pending)):
             merged = merge_records(previous.get(symbol, {}), result, today)
             if merged:
                 previous[symbol] = merged
@@ -173,7 +189,9 @@ def dividend_data(symbols, refresh=False):
 
 if __name__ == '__main__':
     with (ROOT.parent / 'data/market_snapshot.csv').open() as file:
-        records = dividend_data((row['Symbol'] for row in csv.DictReader(file) if row['Type'] == 'Stock'), refresh=True)
+        universe = list(csv.DictReader(file))
+    records = dividend_data((row['Symbol'] for row in universe if row['Type'] == 'Stock'), refresh=True,
+                            funds=(row['Symbol'] for row in universe if row['Type'] == 'ETF'))
     SEED.write_text(json.dumps(records, sort_keys=True, indent=1) + '\n')
     for status in ('reported', 'none', 'unavailable'):
         matched = [s for s, record in records.items() if record['status'] == status]
