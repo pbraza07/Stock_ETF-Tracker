@@ -77,3 +77,5 @@
 .holdingsPanel th:first-child{width:22%}
 .holdingsPanel th:last-child,.holdingsPanel td:last-child{width:19%;text-align:right;font-variant-numeric:tabular-nums}
 .holdingsPanel a{display:inline-block;margin-top:4px;color:#065f57}
+
+.companyFacts{margin:12px 0 0}.companyFacts>div{display:grid;gap:3px;padding:7px 0;border-top:1px solid #e2ece8}.companyFacts dt{font-size:.78rem;font-weight:700;color:#425e5b}.companyFacts dd{margin:0;line-height:1.4;overflow-wrap:anywhere} .businessPanel a{color:#075e56}

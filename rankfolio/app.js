@@ -516,6 +516,16 @@ function renderFundHoldings(symbol){
      '<p class="small">Holdings data is unavailable.</p>')+'<a class="small" href="'+source+'" target="_blank" rel="noopener noreferrer">Fund holdings ↗</a>';
  });
 }
+function businessSummary(stock){
+ const cnn=stock.cnn||{}, profile=cnn.profile||{};
+ const fields=[['Business segments',profile.segments],['Headquarters',profile.headquarters],
+   ['Founded',profile.founded],['Founders',profile.founders],['Industry',profile.industry],
+   ['Sector',profile.sector],['Employees',profile.employees]];
+ const facts=fields.filter(([,value])=>value).map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+esc(value)+'</dd></div>').join('');
+ const source=cnn.url&&(cnn.hasDescription||facts)?'<p class="small"><a href="'+esc(cnn.url)+'" target="_blank" rel="noopener noreferrer">CNN Business · About &amp; Facts ↗</a></p>':'';
+ return '<section class="businessPanel"><h3>What the company does</h3><p>'+esc(stock.business||'A business description is currently unavailable.')+'</p>'+
+   (facts?'<dl class="companyFacts">'+facts+'</dl>':'')+source+'</section>';
+}
 function detail(){
  const s=selected,r=visible.find(x=>x.symbol===s);
  if(futuresDetailActive()){futureDetail();return}
@@ -530,7 +540,7 @@ function detail(){
  const companyHeader=fund?identity+fundFacts(d)+dividendCard(d,true):identity+tabs+'<div class="detailCalendar">'+dividendCard(d,true)+
    earningsCard(next||undefined)+'</div>'+extra+strategyBoxes(s);
  if(!fund&&companyView==='business'){
-   $('detail').innerHTML=companyHeader+cagrCard(d)+'<section class="businessPanel"><h3>What the company does</h3><p>'+esc(d.business||cnn.summary||'A business description is currently unavailable.')+'</p>'+(cnn.summary?'<p>'+esc(d.business?cnn.summary:'')+' <a href="'+esc(cnn.url)+'">CNN Markets ↗</a></p>':'')+'</section>';
+   $('detail').innerHTML=companyHeader+cagrCard(d)+businessSummary(d);
    return;
  }
  const q=quotes.get(s)?.value, currency=q?.currency||'USD',delta=q?.prev>0?q.price-q.prev:null,move=delta!==null?delta/q.prev*100:null;
