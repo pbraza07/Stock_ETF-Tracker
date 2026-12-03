@@ -19,6 +19,7 @@ import push_registry as push
 from trading_ranges import trading_ranges
 from fx_market import RANGES, rates
 from etf_details import fund_history
+from dividends import stockanalysis as supplementary_dividends
 from funds import yahoo_lookup, lookup as fallback_holdings
 from etf_catalog import SYMBOL
 
@@ -39,7 +40,19 @@ def etf_history(symbol, bucket):
         monthly = chart(symbol, '1mo', 'max', bucket)
     except (OSError, KeyError, IndexError, ValueError, TypeError):
         monthly = None
-    return fund_history(symbol, raw, monthly)
+    result = fund_history(symbol, raw, monthly)
+    distribution = result['fund']['dividend']
+    meta = raw['meta']
+    us_listed = meta.get('exchangeName') in {'PCX', 'BTS', 'ASE', 'NYQ', 'NGM', 'NMS', 'NCM', 'NAS'}
+    if us_listed and distribution.get('exDate') and not distribution.get('payDate'):
+        checked = datetime.now(ZoneInfo(meta['exchangeTimezoneName'])).date()
+        try:
+            supplemental = supplementary_dividends(symbol, checked, fund=True)
+            if supplemental.get('exDate') == distribution['exDate'] and supplemental.get('payDate'):
+                distribution['payDate'] = supplemental['payDate']
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+    return result
 
 
 @lru_cache(maxsize=192)
