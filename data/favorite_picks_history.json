@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "last_run_at_et": "2026-12-02T23:01:32.533899-05:00",
+  "last_run_at_et": "2026-12-02T23:12:13.050029-05:00",
   "current_picks": {
     "Basic Materials": [
       {
@@ -159,7 +159,7 @@
         "symbol": "ABBV",
         "name": "AbbVie Inc. Common Stock",
         "risk_rating": "Low",
-        "risk_score": 5.8234,
+        "risk_score": 5.8235,
         "favorite_score": 78.5209,
         "model_confidence": "High",
         "first_selected_at_et": "2026-09-15T07:15:00.179578-04:00",
@@ -219,7 +219,7 @@
         "symbol": "WELL",
         "name": "Welltower Inc. Common Stock",
         "risk_rating": "Low",
-        "risk_score": 13.5935,
+        "risk_score": 13.5936,
         "favorite_score": 87.9966,
         "model_confidence": "High",
         "first_selected_at_et": "2026-09-15T07:15:00.179578-04:00",
@@ -249,7 +249,7 @@
         "symbol": "AVGO",
         "name": "Broadcom Inc. Common Stock",
         "risk_rating": "Moderate",
-        "risk_score": 41.733,
+        "risk_score": 41.7331,
         "favorite_score": 83.3536,
         "model_confidence": "High",
         "first_selected_at_et": "2026-09-15T07:15:00.179578-04:00",
@@ -120739,6 +120739,347 @@
             "name": "Broadcom Inc. Common Stock",
             "risk_rating": "Moderate",
             "risk_score": 41.733,
+            "favorite_score": 83.3536,
+            "model_confidence": "High",
+            "first_selected_at_et": "2026-09-15T07:15:00.179578-04:00",
+            "first_selected_display_et": "Sep 15, 2026 07:15:00 AM EDT",
+            "risk_rating_first_detected_at_et": "2026-11-19T14:03:36.838399-05:00",
+            "risk_rating_first_detected_display_et": "Nov 19, 2026 02:03:36 PM EST"
+          },
+          {
+            "sector": "Technology",
+            "rank": 2,
+            "symbol": "DELL",
+            "name": "Dell Technologies Inc. Class C Common Stock",
+            "risk_rating": "Moderate",
+            "risk_score": 45.4345,
+            "favorite_score": 67.3433,
+            "model_confidence": "Medium",
+            "first_selected_at_et": "2026-12-02T13:09:27.215291-05:00",
+            "first_selected_display_et": "Dec 02, 2026 01:09:27 PM EST",
+            "risk_rating_first_detected_at_et": "2026-12-02T13:09:27.215291-05:00",
+            "risk_rating_first_detected_display_et": "Dec 02, 2026 01:09:27 PM EST"
+          }
+        ],
+        "Telecommunications": [
+          {
+            "sector": "Telecommunications",
+            "rank": 1,
+            "symbol": "ANET",
+            "name": "Arista Networks Inc. Common Stock",
+            "risk_rating": "High",
+            "risk_score": 56.0146,
+            "favorite_score": 78.3297,
+            "model_confidence": "High",
+            "first_selected_at_et": "2026-09-17T20:04:14.817362-04:00",
+            "first_selected_display_et": "Sep 17, 2026 08:04:14 PM EDT",
+            "risk_rating_first_detected_at_et": "2026-09-17T20:04:14.817362-04:00",
+            "risk_rating_first_detected_display_et": "Sep 17, 2026 08:04:14 PM EDT"
+          },
+          {
+            "sector": "Telecommunications",
+            "rank": 2,
+            "symbol": "VZ",
+            "name": "Verizon Communications Inc. Common Stock",
+            "risk_rating": "Low",
+            "risk_score": 7.8546,
+            "favorite_score": 67.3515,
+            "model_confidence": "High",
+            "first_selected_at_et": "2026-11-02T14:50:59.404678-05:00",
+            "first_selected_display_et": "Nov 02, 2026 02:50:59 PM EST",
+            "risk_rating_first_detected_at_et": "2026-11-02T14:50:59.404678-05:00",
+            "risk_rating_first_detected_display_et": "Nov 02, 2026 02:50:59 PM EST"
+          }
+        ],
+        "Utilities": [
+          {
+            "sector": "Utilities",
+            "rank": 1,
+            "symbol": "SO",
+            "name": "Southern Company (The) Common Stock",
+            "risk_rating": "Low",
+            "risk_score": 0.0,
+            "favorite_score": 78.4275,
+            "model_confidence": "High",
+            "first_selected_at_et": "2026-10-13T21:06:40.761985-04:00",
+            "first_selected_display_et": "Oct 13, 2026 09:06:40 PM EDT",
+            "risk_rating_first_detected_at_et": "2026-10-13T21:06:40.761985-04:00",
+            "risk_rating_first_detected_display_et": "Oct 13, 2026 09:06:40 PM EDT"
+          },
+          {
+            "sector": "Utilities",
+            "rank": 2,
+            "symbol": "NEE",
+            "name": "NextEra Energy Inc. Common Stock",
+            "risk_rating": "Low",
+            "risk_score": 6.3803,
+            "favorite_score": 77.0332,
+            "model_confidence": "High",
+            "first_selected_at_et": "2026-10-15T20:16:07.176690-04:00",
+            "first_selected_display_et": "Oct 15, 2026 08:16:07 PM EDT",
+            "risk_rating_first_detected_at_et": "2026-10-15T20:16:07.176690-04:00",
+            "risk_rating_first_detected_display_et": "Oct 15, 2026 08:16:07 PM EDT"
+          }
+        ]
+      }
+    },
+    {
+      "run_id": "77d59e587994d6669955affb",
+      "run_at_et": "2026-12-02T23:12:13.050029-05:00",
+      "run_display_et": "Dec 02, 2026 11:12:13 PM EST",
+      "data_as_of": "Dec 02, 2026 11:08:10 PM EST",
+      "random_seed": 20260904,
+      "sector_count": 11,
+      "pick_count": 22,
+      "picks": {
+        "Basic Materials": [
+          {
+            "sector": "Basic Materials",
+            "rank": 1,
+            "symbol": "LIN",
+            "name": "Linde plc Ordinary Shares",
+            "risk_rating": "Low",
+            "risk_score": 5.3271,
+            "favorite_score": 79.0971,
+            "model_confidence": "High",
+            "first_selected_at_et": "2026-09-15T07:15:00.179578-04:00",
+            "first_selected_display_et": "Sep 15, 2026 07:15:00 AM EDT",
+            "risk_rating_first_detected_at_et": "2026-11-19T14:03:36.838399-05:00",
+            "risk_rating_first_detected_display_et": "Nov 19, 2026 02:03:36 PM EST"
+          },
+          {
+            "sector": "Basic Materials",
+            "rank": 2,
+            "symbol": "SCCO",
+            "name": "Southern Copper Corporation Common Stock",
+            "risk_rating": "High",
+            "risk_score": 60.3754,
+            "favorite_score": 71.5202,
+            "model_confidence": "High",
+            "first_selected_at_et": "2026-11-11T22:46:37.227679-05:00",
+            "first_selected_display_et": "Nov 11, 2026 10:46:37 PM EST",
+            "risk_rating_first_detected_at_et": "2026-11-25T00:23:28.427381-05:00",
+            "risk_rating_first_detected_display_et": "Nov 25, 2026 12:23:28 AM EST"
+          }
+        ],
+        "Consumer Discretionary": [
+          {
+            "sector": "Consumer Discretionary",
+            "rank": 1,
+            "symbol": "V",
+            "name": "Visa Inc.",
+            "risk_rating": "Low",
+            "risk_score": 12.9255,
+            "favorite_score": 70.1959,
+            "model_confidence": "High",
+            "first_selected_at_et": "2026-10-28T21:44:04.406397-04:00",
+            "first_selected_display_et": "Oct 28, 2026 09:44:04 PM EDT",
+            "risk_rating_first_detected_at_et": "2026-11-19T14:03:36.838399-05:00",
+            "risk_rating_first_detected_display_et": "Nov 19, 2026 02:03:36 PM EST"
+          },
+          {
+            "sector": "Consumer Discretionary",
+            "rank": 2,
+            "symbol": "MA",
+            "name": "Mastercard Incorporated Common Stock",
+            "risk_rating": "Moderate",
+            "risk_score": 39.2551,
+            "favorite_score": 67.2969,
+            "model_confidence": "High",
+            "first_selected_at_et": "2026-11-18T23:06:42.985046-05:00",
+            "first_selected_display_et": "Nov 18, 2026 11:06:42 PM EST",
+            "risk_rating_first_detected_at_et": "2026-11-24T01:55:35.102103-05:00",
+            "risk_rating_first_detected_display_et": "Nov 24, 2026 01:55:35 AM EST"
+          }
+        ],
+        "Consumer Staples": [
+          {
+            "sector": "Consumer Staples",
+            "rank": 1,
+            "symbol": "PEP",
+            "name": "PepsiCo Inc. Common Stock",
+            "risk_rating": "Low",
+            "risk_score": 1.8337,
+            "favorite_score": 80.4566,
+            "model_confidence": "High",
+            "first_selected_at_et": "2026-09-15T07:15:00.179578-04:00",
+            "first_selected_display_et": "Sep 15, 2026 07:15:00 AM EDT",
+            "risk_rating_first_detected_at_et": "2026-09-15T07:15:00.179578-04:00",
+            "risk_rating_first_detected_display_et": "Sep 15, 2026 07:15:00 AM EDT"
+          },
+          {
+            "sector": "Consumer Staples",
+            "rank": 2,
+            "symbol": "KO",
+            "name": "Coca-Cola Company (The) Common Stock",
+            "risk_rating": "Low",
+            "risk_score": 3.608,
+            "favorite_score": 72.0356,
+            "model_confidence": "High",
+            "first_selected_at_et": "2026-09-15T07:15:00.179578-04:00",
+            "first_selected_display_et": "Sep 15, 2026 07:15:00 AM EDT",
+            "risk_rating_first_detected_at_et": "2026-09-15T07:15:00.179578-04:00",
+            "risk_rating_first_detected_display_et": "Sep 15, 2026 07:15:00 AM EDT"
+          }
+        ],
+        "Energy": [
+          {
+            "sector": "Energy",
+            "rank": 1,
+            "symbol": "MPC",
+            "name": "Marathon Petroleum Corporation Common Stock",
+            "risk_rating": "Moderate",
+            "risk_score": 44.3556,
+            "favorite_score": 72.144,
+            "model_confidence": "High",
+            "first_selected_at_et": "2026-12-01T06:50:18.373712-05:00",
+            "first_selected_display_et": "Dec 01, 2026 06:50:18 AM EST",
+            "risk_rating_first_detected_at_et": "2026-12-01T06:50:18.373712-05:00",
+            "risk_rating_first_detected_display_et": "Dec 01, 2026 06:50:18 AM EST"
+          },
+          {
+            "sector": "Energy",
+            "rank": 2,
+            "symbol": "ENB",
+            "name": "Enbridge Inc Common Stock",
+            "risk_rating": "Low",
+            "risk_score": 15.1696,
+            "favorite_score": 70.5246,
+            "model_confidence": "High",
+            "first_selected_at_et": "2026-12-02T22:41:11.990279-05:00",
+            "first_selected_display_et": "Dec 02, 2026 10:41:11 PM EST",
+            "risk_rating_first_detected_at_et": "2026-12-02T22:41:11.990279-05:00",
+            "risk_rating_first_detected_display_et": "Dec 02, 2026 10:41:11 PM EST"
+          }
+        ],
+        "Finance": [
+          {
+            "sector": "Finance",
+            "rank": 1,
+            "symbol": "PGR",
+            "name": "Progressive Corporation (The) Common Stock",
+            "risk_rating": "Low",
+            "risk_score": 13.1241,
+            "favorite_score": 79.364,
+            "model_confidence": "High",
+            "first_selected_at_et": "2026-09-15T07:15:00.179578-04:00",
+            "first_selected_display_et": "Sep 15, 2026 07:15:00 AM EDT",
+            "risk_rating_first_detected_at_et": "2026-11-19T14:03:36.838399-05:00",
+            "risk_rating_first_detected_display_et": "Nov 19, 2026 02:03:36 PM EST"
+          },
+          {
+            "sector": "Finance",
+            "rank": 2,
+            "symbol": "BLK",
+            "name": "BlackRock Inc. Common Stock",
+            "risk_rating": "Moderate",
+            "risk_score": 25.6392,
+            "favorite_score": 64.9952,
+            "model_confidence": "High",
+            "first_selected_at_et": "2026-12-02T23:01:32.533899-05:00",
+            "first_selected_display_et": "Dec 02, 2026 11:01:32 PM EST",
+            "risk_rating_first_detected_at_et": "2026-12-02T23:01:32.533899-05:00",
+            "risk_rating_first_detected_display_et": "Dec 02, 2026 11:01:32 PM EST"
+          }
+        ],
+        "Health Care": [
+          {
+            "sector": "Health Care",
+            "rank": 1,
+            "symbol": "ABBV",
+            "name": "AbbVie Inc. Common Stock",
+            "risk_rating": "Low",
+            "risk_score": 5.8235,
+            "favorite_score": 78.5209,
+            "model_confidence": "High",
+            "first_selected_at_et": "2026-09-15T07:15:00.179578-04:00",
+            "first_selected_display_et": "Sep 15, 2026 07:15:00 AM EDT",
+            "risk_rating_first_detected_at_et": "2026-09-15T07:15:00.179578-04:00",
+            "risk_rating_first_detected_display_et": "Sep 15, 2026 07:15:00 AM EDT"
+          },
+          {
+            "sector": "Health Care",
+            "rank": 2,
+            "symbol": "UNH",
+            "name": "UnitedHealth Group Incorporated Common Stock (DE)",
+            "risk_rating": "Low",
+            "risk_score": 23.2941,
+            "favorite_score": 60.8131,
+            "model_confidence": "High",
+            "first_selected_at_et": "2026-12-02T06:59:09.580661-05:00",
+            "first_selected_display_et": "Dec 02, 2026 06:59:09 AM EST",
+            "risk_rating_first_detected_at_et": "2026-12-02T13:09:27.215291-05:00",
+            "risk_rating_first_detected_display_et": "Dec 02, 2026 01:09:27 PM EST"
+          }
+        ],
+        "Industrials": [
+          {
+            "sector": "Industrials",
+            "rank": 1,
+            "symbol": "UNP",
+            "name": "Union Pacific Corporation Common Stock",
+            "risk_rating": "Low",
+            "risk_score": 7.9677,
+            "favorite_score": 71.8768,
+            "model_confidence": "High",
+            "first_selected_at_et": "2026-10-15T20:16:07.176690-04:00",
+            "first_selected_display_et": "Oct 15, 2026 08:16:07 PM EDT",
+            "risk_rating_first_detected_at_et": "2026-10-15T20:16:07.176690-04:00",
+            "risk_rating_first_detected_display_et": "Oct 15, 2026 08:16:07 PM EDT"
+          },
+          {
+            "sector": "Industrials",
+            "rank": 2,
+            "symbol": "DHR",
+            "name": "Danaher Corporation Common Stock",
+            "risk_rating": "Low",
+            "risk_score": 17.3339,
+            "favorite_score": 64.6039,
+            "model_confidence": "High",
+            "first_selected_at_et": "2026-12-02T13:09:27.215291-05:00",
+            "first_selected_display_et": "Dec 02, 2026 01:09:27 PM EST",
+            "risk_rating_first_detected_at_et": "2026-12-02T13:09:27.215291-05:00",
+            "risk_rating_first_detected_display_et": "Dec 02, 2026 01:09:27 PM EST"
+          }
+        ],
+        "Real Estate": [
+          {
+            "sector": "Real Estate",
+            "rank": 1,
+            "symbol": "WELL",
+            "name": "Welltower Inc. Common Stock",
+            "risk_rating": "Low",
+            "risk_score": 13.5936,
+            "favorite_score": 87.9966,
+            "model_confidence": "High",
+            "first_selected_at_et": "2026-09-15T07:15:00.179578-04:00",
+            "first_selected_display_et": "Sep 15, 2026 07:15:00 AM EDT",
+            "risk_rating_first_detected_at_et": "2026-11-19T14:03:36.838399-05:00",
+            "risk_rating_first_detected_display_et": "Nov 19, 2026 02:03:36 PM EST"
+          },
+          {
+            "sector": "Real Estate",
+            "rank": 2,
+            "symbol": "PLD",
+            "name": "Prologis Inc. Common Stock",
+            "risk_rating": "Moderate",
+            "risk_score": 29.7741,
+            "favorite_score": 52.5672,
+            "model_confidence": "High",
+            "first_selected_at_et": "2026-11-17T15:57:09.621455-05:00",
+            "first_selected_display_et": "Nov 17, 2026 03:57:09 PM EST",
+            "risk_rating_first_detected_at_et": "2026-11-17T15:57:09.621455-05:00",
+            "risk_rating_first_detected_display_et": "Nov 17, 2026 03:57:09 PM EST"
+          }
+        ],
+        "Technology": [
+          {
+            "sector": "Technology",
+            "rank": 1,
+            "symbol": "AVGO",
+            "name": "Broadcom Inc. Common Stock",
+            "risk_rating": "Moderate",
+            "risk_score": 41.7331,
             "favorite_score": 83.3536,
             "model_confidence": "High",
             "first_selected_at_et": "2026-09-15T07:15:00.179578-04:00",
