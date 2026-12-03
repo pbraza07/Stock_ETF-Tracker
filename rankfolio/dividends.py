@@ -160,7 +160,9 @@ def lookup(symbol, checked, fund=False):
     if symbol in NO_EQUITY:
         return {'status': 'none', 'provider': 'Security type'}
     result = {}
-    for provider in (partial(stockanalysis, fund=fund), partial(nasdaq, fund=fund), chart_distributions):
+    supplementary = (partial(stockanalysis, fund=fund), partial(nasdaq, fund=fund))
+    providers = (chart_distributions, *supplementary) if fund else (*supplementary, chart_distributions)
+    for provider in providers:
         if provider is chart_distributions and result.get('status') == 'none':
             break
         try:

@@ -1,6 +1,5 @@
 """Price and chart snapshots. Publish per-symbol history outside the initial page."""
 from trading_ranges import trading_ranges
-from eodhd_funds import chart_for
 from long_history import extend_price_history, load_seed
 from historical_drawdown import dated_drawdown
 import pandas as pd
@@ -90,11 +89,10 @@ def seed(symbol, folder='chart_baseline'):
             return None
 
 
-def publish(stocks, out, *, eodhd=None):
+def publish(stocks, out):
     target=out/'charts'
     target.mkdir(exist_ok=True)
     monthly_closes = load_seed()
-    eodhd = eodhd or {}
     def publish_one(symbol):
         fund = stocks[symbol].get('kind') == 'ETF'
         baseline = seed(symbol, 'fund_chart_baseline') if fund else seed(symbol)
@@ -116,10 +114,6 @@ def publish(stocks, out, *, eodhd=None):
             except (OSError,ValueError,KeyError,TypeError):
                 pass
             if not baseline:
-                primary = chart_for(eodhd.get(symbol, {})) if fund else None
-                if primary:
-                    baseline = primary
-            if not baseline:
                 if not fund:
                     raise
                 return symbol, {'currency': 'USD', 'tz': 'America/New_York', 'trade': '', 'series': {}}
@@ -140,8 +134,6 @@ def publish(stocks, out, *, eodhd=None):
         if len(long_range) < 2 and len(daily_points) > len(long_range):
             record['series']['20Y'] = daily_points
             record['longRangeDaily'] = True
-        if fund:
-            record = chart_for(eodhd.get(symbol, {}), record)
         if 'drawdown' not in stocks[symbol]:
             zone = ZoneInfo(record['tz'])
             recent_points = record['series'].get('1Y') or record['series']['20Y']

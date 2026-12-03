@@ -128,19 +128,7 @@ jobs:
         run: |
           python rankfolio/dividends.py
           python rankfolio/funds.py
-          bash scripts/persist_generated_files.sh "data: refresh RankFolio dividends and holdings" rankfolio/dividends.json rankfolio/funds.json
-
-      - name: Refresh EODHD ETF data
-        if: ${{ github.ref == 'refs/heads/main' }}
-        continue-on-error: true
-        env:
-          EODHD_API_TOKEN: ${{ secrets.EODHD_API_TOKEN }}
-          EODHD_DAILY_CALL_BUDGET: ${{ vars.EODHD_DAILY_CALL_BUDGET }}
-        run: |
-          python rankfolio/eodhd_funds.py
-          if [[ -f rankfolio/eodhd_funds.json.gz ]]; then
-            bash scripts/persist_generated_files.sh "data: refresh RankFolio EODHD ETF snapshots" rankfolio/eodhd_funds.json.gz
-          fi
+          bash scripts/persist_generated_files.sh "data: refresh RankFolio dividends and holdings" rankfolio/dividends.json rankfolio/funds.json rankfolio/funds_yahoo.json
 
       - name: Update daily Favorite Picks change ledger
         id: favorite-picks-history

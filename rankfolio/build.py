@@ -5,15 +5,13 @@ import os
 import shutil
 import sys
 from pathlib import Path
-from datetime import date
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from current_stock_ranks import rank_snapshot
 from company_calendar import calendar, ISSUER
-from dividends import dividend_data, merge_records
-from eodhd_funds import SOURCE, cagr, fund_profile, load as load_eodhd
+from dividends import dividend_data
 from funds import fund_data
 from history import publish_history
 from historical_drawdown import dated_drawdown
@@ -102,55 +100,33 @@ from company_facts import supplement
 cnn_facts = supplement(stocks)
 earnings = calendar(stocks, cnn_facts)
 dividends = dividend_data(stocks, funds=funds)
-eodhd = load_eodhd()
-for symbol, fund in funds.items():
-    snapshot = eodhd.get(symbol, {})
-    days = snapshot.get('daily', {})
-    trade = days.get('chart', {}).get('trade', '')
-    if trade and trade >= fund['date']:
-        fund.update(price=days['chart']['close'], date=trade, change=number(days['change']), priceSource=SOURCE)
-        fund['returns'] = [number(days['returns'].get(period, original))
-                           for period, original in zip(('1M', '3M', '6M', 'YTD'), fund['returns'])]
-    provider_cagr = cagr(snapshot, end_year, (1, 5, 10, 20))
-    fund['cagr'] = [original if value is None else value for original, value in zip(fund['cagr'], provider_cagr)]
-
 for symbol, instrument in {**stocks, **funds}.items():
     dividend = dividends[symbol]
-    provider = eodhd.get(symbol, {}) if symbol in funds else {}
-    distributions = provider.get('dividends')
-    if distributions:
-        dividend = merge_records(dividend, distributions, date.today())
-    profile = provider.get('fundamentals', {})
-    if dividend.get('status') == 'reported' and profile.get('frequency'):
-        dividend = {**dividend, 'frequency': profile['frequency']}
     instrument['dividend'] = dividend
     trailing = 0 if dividend.get('status') == 'none' else dividend.get('trailingCash')
     price = instrument['price']
     instrument['dividendYield'] = number(100 * trailing / price) if trailing is not None and price and price > 0 else None
-    reported = number(profile.get('dividendYield'))
-    if reported is not None and reported >= 0 and (not distributions or instrument['dividendYield'] is None):
-        instrument['dividendYield'] = reported
-        instrument['yieldSource'] = SOURCE
 
 holdings_dir = OUT / 'funds'
 holdings_dir.mkdir(exist_ok=True)
 for symbol, info in fund_data(funds).items():
     instrument = funds[symbol]
-    info = fund_profile(info, eodhd.get(symbol, {}))
-    # The ETF dataset stores its full fund name in Sector.
-    instrument['name'] = info.get('name') or instrument['sector']
-    instrument['sector'] = info.get('category') or 'Unclassified'
-    instrument['assets'] = info.get('assets')
+    instrument['name'] = instrument['sector']  # The ETF dataset stores its full fund name in Sector.
+    primary = info.get('yahoo', {})
+    instrument['sector'] = primary.get('category') or info.get('category') or 'Unclassified'
+    instrument['assets'] = primary.get('assets', info.get('assets'))
     instrument['assetClass'] = info.get('assetClass')
-    if info.get('sectors'):
-        instrument['topSector'] = max(info['sectors'], key=lambda sector: sector[1])
+    instrument['family'] = primary.get('family')
+    if 'dividendYield' in primary:
+        instrument['dividendYield'] = primary['dividendYield']
+        instrument['yieldSource'] = 'Yahoo Finance'
+    sectors = primary.get('sectors') or info.get('sectors', [])
+    if sectors:
+        instrument['topSector'] = max(sectors, key=lambda sector: sector[1])
     (holdings_dir / (symbol + '.json')).write_text(json.dumps(info, ensure_ascii=False, allow_nan=False, separators=(',', ':')))
 fund_returns = load_monthly(funds, years, remote=False)['returns']
 for symbol, fund in funds.items():
     observations = pd.Series(fund_returns[symbol], dtype=float).sort_index()
-    adjusted = eodhd.get(symbol, {}).get('daily', {}).get('adjustedMonths', {})
-    if len(adjusted) > len(observations) and (observations.empty or max(adjusted) >= str(observations.index.max())[:7]):
-        observations = pd.Series(adjusted, dtype=float).sort_index().pct_change().dropna()
     if len(observations) >= 12:
         value, trough = dated_drawdown(observations)
         fund['drawdown'] = dict(value=number(value), trough=trough)
@@ -159,7 +135,7 @@ for symbol, stock in stocks.items():
     stock['business'] = summaries.get(symbol, '')
     stock['earnings'] = earnings.get(ISSUER.get(symbol, symbol), {})
 meta = json.loads((DATA / 'snapshot_metadata.json').read_text())
-publish_prices({**stocks, **funds}, OUT, eodhd=eodhd)
+publish_prices({**stocks, **funds}, OUT)
 publish_history(DATA, OUT)
 from quotes import FUTURES, future_quote
 from futures_history import publish as publish_futures_history
