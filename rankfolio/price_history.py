@@ -19,9 +19,10 @@ ROOT = Path(__file__).resolve().parent
 RANGES = ('1D','5D','1W','1M','1Y','5Y','10Y')
 
 
-def download(symbol, period, interval):
+def download(symbol, period, interval, *, bounds=None):
+    window = f'period1={bounds[0]}&period2={bounds[1]}' if bounds else f'range={period}'
     for host in ('query1','query2'):
-        url = f'https://{host}.finance.yahoo.com/v8/finance/chart/{quote(symbol)}?range={period}&interval={interval}'
+        url = f'https://{host}.finance.yahoo.com/v8/finance/chart/{quote(symbol)}?{window}&interval={interval}'
         try:
             with urlopen(Request(url,headers={'User-Agent':'Mozilla/5.0'}), timeout=10) as response:
                 return json.load(response)['chart']['result'][0]
@@ -109,11 +110,15 @@ def publish(stocks, out):
         historical = monthly_closes.get(symbol)
         if historical is None:
             try:
-                historical = observations(download(symbol, 'max', '1mo'))
+                end = datetime.now(ZoneInfo(record['tz']))
+                start = end - timedelta(days=365 * 20 + 40)
+                bounds = (int(start.timestamp()), int(end.timestamp()))
+                historical = observations(download(symbol, None, '1mo', bounds=bounds))
             except (OSError, ValueError, KeyError, IndexError, TypeError):
                 historical = record['series'].get('20Y', [])
         long_range = extend_price_history(record, historical)
         daily_points = record['series'].get('1Y', [])
+        record.pop('longRangeDaily', None)
         record['series']['20Y'] = long_range
         if len(long_range) < 2 and len(daily_points) > len(long_range):
             record['series']['20Y'] = daily_points

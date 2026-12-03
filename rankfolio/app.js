@@ -392,7 +392,9 @@ function renderPriceChart(symbol, quoteData){
  const priceLabel=root?pointPrice:n=>money(n,currency);
  const label=i=>format.format(points[i][0]*1000);
  const values=points.map(p=>p[1]), low=Math.min(...values), high=Math.max(...values);
- const x=i=>45+250*i/Math.max(1,points.length-1);
+ const start=points[0][0], span=Math.max(1,points.at(-1)[0]-start);
+ const positions=points.map((point,i)=>45+250*(activeRange==='20Y'?(point[0]-start)/span:i/Math.max(1,points.length-1)));
+ const x=i=>positions[i];
  const y=v=>high===low?60:108-94*(v-low)/(high-low);
  const path=points.map((p,i)=>x(i).toFixed(2)+','+y(p[1]).toFixed(2)).join(' ');
  const grid=[0,.5,1].map(n=>'<path d="M45 '+(14+94*n)+'h250" stroke="#dce5e6"/><text x="0" y="'+(18+94*n)+'" font-size="8">'+(high-(high-low)*n).toFixed(2)+'</text>').join('');
@@ -414,7 +416,10 @@ function renderPriceChart(symbol, quoteData){
    svg.querySelector('polyline').setAttribute('stroke',marker.getAttribute('fill'));
    svg.setAttribute('aria-valuenow',index+1);svg.setAttribute('aria-valuetext',description+' · '+movement);
  }
- function scrub(e){const box=svg.getBoundingClientRect();select(Math.round((((e.clientX-box.left)*300/box.width)-45)/250*(points.length-1)))}
+ function scrub(e){
+   const box=svg.getBoundingClientRect(), target=(e.clientX-box.left)*300/box.width;
+   select(positions.reduce((nearest, px, i)=>Math.abs(px-target)<Math.abs(x(nearest)-target)?i:nearest,0));
+ }
  svg.onpointerdown=e=>{svg.setPointerCapture(e.pointerId);scrub(e)};
  svg.onpointermove=e=>{if(e.pointerType==='mouse'||svg.hasPointerCapture(e.pointerId))scrub(e)};
  svg.onkeydown=e=>{if(['ArrowRight','ArrowLeft','Home','End'].includes(e.key)){e.preventDefault();select(e.key==='Home'?0:e.key==='End'?points.length-1:index+(e.key==='ArrowRight'?1:-1))}};
