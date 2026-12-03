@@ -63,8 +63,8 @@ def main():
     now=pd.Timestamp.now(tz='UTC').floor('min')
     cal=xc.get_calendar('XNYS')
     # Include a final pass for the closing bar.
-    initial_scan=os.getenv('GITHUB_EVENT_NAME') in ('push','workflow_dispatch')
-    if not initial_scan and not any(cal.is_open_on_minute(now-pd.Timedelta(minutes=n)) for n in (0,1,5)):
+    manual_scan=os.getenv('GITHUB_EVENT_NAME')=='workflow_dispatch'
+    if not manual_scan and not any(cal.is_open_on_minute(now-pd.Timedelta(minutes=n)) for n in (0,1,5)):
         print('Exchange closed');return
     STATE.mkdir(parents=True,exist_ok=True)
     with (Path(__file__).resolve().parents[1]/'data/market_snapshot.csv').open() as f:
