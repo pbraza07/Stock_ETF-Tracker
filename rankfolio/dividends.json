@@ -6,7 +6,7 @@
   "historical": false,
   "payDate": "2026-11-16",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported"
  },
  "ABBV": {
@@ -20,7 +20,7 @@
   "status": "reported"
  },
  "ABNB": {
-  "provider": "Stock Analysis",
+  "provider": "Historical distributions",
   "status": "none"
  },
  "ABT": {
@@ -50,7 +50,7 @@
   "historical": false,
   "payDate": "2026-12-21",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported"
  },
  "ADP": {
@@ -60,7 +60,7 @@
   "historical": false,
   "payDate": "2027-01-01",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported"
  },
  "AMAT": {
@@ -70,11 +70,11 @@
   "historical": false,
   "payDate": "2026-12-10",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported"
  },
  "AMD": {
-  "provider": "Issuer investor relations",
+  "provider": "Historical distributions",
   "status": "none"
  },
  "AMGN": {
@@ -84,19 +84,19 @@
   "historical": false,
   "payDate": "2026-12-11",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported"
  },
  "AMZN": {
-  "provider": "Stock Analysis",
+  "provider": "Historical distributions",
   "status": "none"
  },
  "ANET": {
-  "provider": "Stock Analysis",
+  "provider": "Historical distributions",
   "status": "none"
  },
  "ANT": {
-  "provider": "Stock Analysis",
+  "provider": "Historical distributions",
   "status": "none"
  },
  "APH": {
@@ -110,21 +110,21 @@
   "status": "reported"
  },
  "APP": {
-  "provider": "Stock Analysis",
+  "provider": "Historical distributions",
   "status": "none"
  },
  "ARM": {
-  "provider": "Stock Analysis",
+  "provider": "Historical distributions",
   "status": "none"
  },
  "ASML": {
-  "amount": 1.78145,
+  "amount": 2.095824,
   "exDate": "2026-10-27",
   "frequency": "Quarterly",
   "historical": false,
   "payDate": "2026-11-04",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported"
  },
  "AVGO": {
@@ -134,7 +134,7 @@
   "historical": false,
   "payDate": "2026-09-30",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported"
  },
  "AXP": {
@@ -214,7 +214,7 @@
   "historical": false,
   "payDate": "2026-12-31",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported"
  },
  "BLK": {
@@ -278,11 +278,11 @@
   "status": "reported"
  },
  "BRK-A": {
-  "provider": "Stock Analysis",
+  "provider": "Historical distributions",
   "status": "none"
  },
  "BRK-B": {
-  "provider": "Berkshire Hathaway Form 10-K",
+  "provider": "Historical distributions",
   "status": "none"
  },
  "BTI": {
@@ -346,7 +346,7 @@
   "historical": false,
   "payDate": "2026-12-30",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported"
  },
  "COF": {
@@ -376,7 +376,7 @@
   "historical": false,
   "payDate": "2026-12-04",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported"
  },
  "CRM": {
@@ -390,7 +390,7 @@
   "status": "reported"
  },
  "CRWD": {
-  "provider": "Stock Analysis",
+  "provider": "Historical distributions",
   "status": "none"
  },
  "CSCO": {
@@ -400,7 +400,7 @@
   "historical": false,
   "payDate": "2027-01-20",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported"
  },
  "CVS": {
@@ -504,8 +504,18 @@
   "status": "reported"
  },
  "FTNT": {
-  "provider": "Stock Analysis",
+  "provider": "Historical distributions",
   "status": "none"
+ },
+ "GD": {
+  "amount": 1.59,
+  "exDate": "2026-10-09",
+  "frequency": "Quarterly",
+  "historical": false,
+  "payDate": null,
+  "payments": 4,
+  "provider": "Historical distributions",
+  "status": "reported"
  },
  "GE": {
   "amount": 0.47,
@@ -534,17 +544,7 @@
   "historical": false,
   "payDate": "2026-12-30",
   "payments": 4,
-  "provider": "Stock Analysis",
-  "status": "reported"
- },
- "GLW": {
-  "amount": 0.28,
-  "exDate": "2026-11-13",
-  "frequency": "Quarterly",
-  "historical": false,
-  "payDate": "2026-12-11",
-  "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported"
  },
  "GOOG": {
@@ -554,7 +554,7 @@
   "historical": false,
   "payDate": "2026-12-14",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported"
  },
  "GOOGL": {
@@ -564,7 +564,7 @@
   "historical": false,
   "payDate": "2026-12-14",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported"
  },
  "GS": {
@@ -637,6 +637,16 @@
   "provider": "Stock Analysis",
   "status": "reported"
  },
+ "ICE": {
+  "amount": 0.52,
+  "exDate": "2026-09-16",
+  "frequency": "Quarterly",
+  "historical": false,
+  "payDate": null,
+  "payments": 4,
+  "provider": "Historical distributions",
+  "status": "reported"
+ },
  "INTC": {
   "amount": 0.125,
   "exDate": "2024-08-07",
@@ -644,11 +654,11 @@
   "historical": true,
   "payDate": "2024-09-01",
   "payments": null,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported"
  },
  "ISRG": {
-  "provider": "Stock Analysis",
+  "provider": "Historical distributions",
   "status": "none"
  },
  "JNJ": {
@@ -678,7 +688,7 @@
   "historical": false,
   "payDate": "2026-12-01",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported"
  },
  "KO": {
@@ -698,7 +708,7 @@
   "historical": false,
   "payDate": "2026-12-17",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported"
  },
  "LLY": {
@@ -738,7 +748,7 @@
   "historical": false,
   "payDate": "2027-01-06",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported"
  },
  "MA": {
@@ -758,7 +768,7 @@
   "historical": false,
   "payDate": "2026-12-31",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported"
  },
  "MCD": {
@@ -798,7 +808,7 @@
   "historical": false,
   "payDate": "2026-09-28",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported"
  },
  "MFG": {
@@ -841,6 +851,10 @@
   "provider": "Stock Analysis",
   "status": "reported"
  },
+ "MRNA": {
+  "provider": "Historical distributions",
+  "status": "none"
+ },
  "MRSH": {
   "amount": 0.99,
   "exDate": "2026-10-01",
@@ -858,7 +872,7 @@
   "historical": false,
   "payDate": "2026-10-29",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported"
  },
  "MS": {
@@ -878,7 +892,7 @@
   "historical": false,
   "payDate": "2026-12-10",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported"
  },
  "MU": {
@@ -888,7 +902,7 @@
   "historical": false,
   "payDate": "2026-10-29",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported"
  },
  "MUFG": {
@@ -922,11 +936,11 @@
   "status": "reported"
  },
  "NET": {
-  "provider": "Stock Analysis",
+  "provider": "Historical distributions",
   "status": "none"
  },
  "NFLX": {
-  "provider": "Stock Analysis",
+  "provider": "Historical distributions",
   "status": "none"
  },
  "NVDA": {
@@ -936,7 +950,7 @@
   "historical": false,
   "payDate": "2026-12-23",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported"
  },
  "NVO": {
@@ -970,7 +984,7 @@
   "status": "reported"
  },
  "PANW": {
-  "provider": "Stock Analysis",
+  "provider": "Historical distributions",
   "status": "none"
  },
  "PBR": {
@@ -984,7 +998,7 @@
   "status": "reported"
  },
  "PDD": {
-  "provider": "Stock Analysis",
+  "provider": "Historical distributions",
   "status": "none"
  },
  "PEP": {
@@ -994,7 +1008,7 @@
   "historical": false,
   "payDate": "2027-01-06",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported"
  },
  "PFE": {
@@ -1048,7 +1062,7 @@
   "status": "reported"
  },
  "PLTR": {
-  "provider": "Stock Analysis",
+  "provider": "Historical distributions",
   "status": "none"
  },
  "PM": {
@@ -1061,6 +1075,16 @@
   "provider": "Stock Analysis",
   "status": "reported"
  },
+ "PWR": {
+  "amount": 0.11,
+  "exDate": "2026-10-01",
+  "frequency": "Quarterly",
+  "historical": false,
+  "payDate": null,
+  "payments": 4,
+  "provider": "Historical distributions",
+  "status": "reported"
+ },
  "QCOM": {
   "amount": 0.92,
   "exDate": "2026-12-03",
@@ -1068,7 +1092,7 @@
   "historical": false,
   "payDate": "2026-12-17",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported"
  },
  "REGN": {
@@ -1078,7 +1102,7 @@
   "historical": false,
   "payDate": "2026-12-03",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported"
  },
  "RTX": {
@@ -1128,7 +1152,7 @@
   "historical": false,
   "payDate": "2026-11-27",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported"
  },
  "SCCO": {
@@ -1162,7 +1186,7 @@
   "status": "reported"
  },
  "SHOP": {
-  "provider": "Stock Analysis",
+  "provider": "Historical distributions",
   "status": "none"
  },
  "SKHY": {
@@ -1186,21 +1210,21 @@
   "status": "reported"
  },
  "SNDK": {
-  "provider": "Sandisk Form 10-K",
+  "provider": "Historical distributions",
   "status": "none"
  },
  "SNOW": {
-  "provider": "Stock Analysis",
+  "provider": "Historical distributions",
   "status": "none"
  },
  "SNY": {
-  "amount": 2.41895,
+  "amount": 2.422477,
   "exDate": "2026-05-04",
   "frequency": "Annual",
   "historical": false,
   "payDate": "2026-06-03",
   "payments": 1,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported"
  },
  "SO": {
@@ -1224,7 +1248,7 @@
   "status": "reported"
  },
  "SPCX": {
-  "provider": "Stock Analysis",
+  "provider": "Historical distributions",
   "status": "none"
  },
  "SPGI": {
@@ -1238,7 +1262,7 @@
   "status": "reported"
  },
  "SPOT": {
-  "provider": "Stock Analysis",
+  "provider": "Historical distributions",
   "status": "none"
  },
  "STX": {
@@ -1248,7 +1272,7 @@
   "historical": false,
   "payDate": "2027-01-07",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported"
  },
  "SYK": {
@@ -1318,11 +1342,11 @@
   "historical": false,
   "payDate": "2026-12-10",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported"
  },
  "TSLA": {
-  "provider": "Stock Analysis",
+  "provider": "Historical distributions",
   "status": "none"
  },
  "TSM": {
@@ -1352,11 +1376,11 @@
   "historical": false,
   "payDate": "2026-11-10",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported"
  },
  "UBER": {
-  "provider": "Stock Analysis",
+  "provider": "Historical distributions",
   "status": "none"
  },
  "UBS": {
@@ -1399,6 +1423,16 @@
   "provider": "Stock Analysis",
   "status": "reported"
  },
+ "UPS": {
+  "amount": 1.64,
+  "exDate": "2026-11-16",
+  "frequency": "Quarterly",
+  "historical": false,
+  "payDate": null,
+  "payments": 4,
+  "provider": "Historical distributions",
+  "status": "reported"
+ },
  "V": {
   "amount": 0.78,
   "exDate": "2026-11-10",
@@ -1410,7 +1444,7 @@
   "status": "reported"
  },
  "VRTX": {
-  "provider": "Stock Analysis",
+  "provider": "Historical distributions",
   "status": "none"
  },
  "VZ": {
@@ -1430,7 +1464,7 @@
   "historical": false,
   "payDate": "2026-12-17",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported"
  },
  "WELL": {
@@ -1470,7 +1504,7 @@
   "historical": false,
   "payDate": "2027-01-04",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported"
  },
  "XOM": {
