@@ -15,6 +15,7 @@ from future_projection_live import (
     condition_model_assumptions,
     walk_forward_validate,
 )
+from historical_drawdown import drawdown_path, path_metrics
 from top12_simulation import project_candidates, project_forward_candidates
 
 PERCENTILES = (10, 25, 50, 75, 90)
@@ -133,19 +134,6 @@ def stress_evidence(hist, annual, market_history, sector_histories):
     }
 
 
-def path_metrics(returns):
-    values = np.asarray(returns, float)
-    wealth = np.r_[1.0, np.cumprod(1 + values)]
-    peak = np.maximum.accumulate(wealth)
-    dd = wealth / peak - 1
-    trough = int(np.argmin(dd))
-    old_peak = int(np.argmax(wealth[: trough + 1]))
-    recovery = np.flatnonzero(wealth[trough:] >= wealth[old_peak])
-    return float(dd.min() * 100), (
-        int(trough + recovery[0] - old_peak) if len(recovery) else None
-    )
-
-
 def select_top12(frame, score, previous=None, threshold=1.0):
     """Greedy cap with deterministic tie breaks and bounded incumbent preference."""
     table = frame.copy()
@@ -235,7 +223,8 @@ def score_universe(
         annual = pd.to_numeric(row[years], errors="coerce").dropna().sort_index() / 100
         annual = annual[(annual > -1) & np.isfinite(annual)]
         hist = histories.get(row.Symbol, pd.Series(dtype=float))
-        dd, recovery = path_metrics(hist if len(hist) >= 24 else annual)
+        observations = hist if len(hist) >= 24 else annual
+        dd, recovery, trough = drawdown_path(observations)
         peers = [
             histories[s]
             for s in frame.loc[frame.Sector.eq(row.Sector), "Symbol"]
@@ -243,6 +232,7 @@ def score_universe(
         ]
         info = {
             "Maximum Drawdown %": dd,
+            "Maximum Drawdown Trough": str(observations.index[trough]) if trough is not None else None,
             "Recovery Periods": recovery,
             "Recovery Basis": "Monthly" if len(hist) >= 24 else "Annual",
             "Observed Months": len(hist),

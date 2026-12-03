@@ -1,5 +1,8 @@
 """Price and chart snapshots. Publish per-symbol history outside the initial page."""
 from trading_ranges import trading_ranges
+from long_history import extend_price_history, load_seed
+from historical_drawdown import dated_drawdown
+import pandas as pd
 import zipfile
 import hashlib
 import json
@@ -80,6 +83,7 @@ def seed(symbol):
 def publish(stocks, out):
     target=out/'charts'
     target.mkdir(exist_ok=True)
+    monthly_closes = load_seed()
     def publish_one(symbol):
         baseline=seed(symbol)
         try:
@@ -102,6 +106,26 @@ def publish(stocks, out):
             if not baseline:
                 raise
             record=baseline
+        historical = monthly_closes.get(symbol)
+        if historical is None:
+            try:
+                historical = observations(download(symbol, 'max', '1mo'))
+            except (OSError, ValueError, KeyError, IndexError, TypeError):
+                historical = record['series'].get('20Y', [])
+        long_range = extend_price_history(record, historical)
+        daily_points = record['series'].get('1Y', [])
+        record['series']['20Y'] = long_range
+        if len(long_range) < 2 and len(daily_points) > len(long_range):
+            record['series']['20Y'] = daily_points
+            record['longRangeDaily'] = True
+        if 'drawdown' not in stocks[symbol]:
+            zone = ZoneInfo(record['tz'])
+            recent_points = record['series'].get('1Y') or record['series']['20Y']
+            closes = pd.Series({datetime.fromtimestamp(t, zone).date().isoformat(): v
+                                for t, v in recent_points}, dtype=float).sort_index()
+            if len(closes) > 1:
+                value, trough = dated_drawdown(closes.pct_change().dropna())
+                stocks[symbol]['drawdown'] = dict(value=round(value, 4), trough=trough)
         (target/(symbol+'.json')).write_text(json.dumps(record,separators=(',',':'),allow_nan=False))
         return symbol,{k:v for k,v in record.items() if k!='series'}
     with ThreadPoolExecutor(max_workers=6) as pool:

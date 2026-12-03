@@ -13,6 +13,8 @@ from current_stock_ranks import rank_snapshot
 from company_calendar import calendar, ISSUER
 from dividends import dividend_data
 from history import publish_history
+from historical_drawdown import dated_drawdown
+from top12_data import load_monthly
 from price_history import publish as publish_prices
 
 DATA = ROOT / 'data'
@@ -54,15 +56,35 @@ for row in ranked.sort_values(['Sector rank','Score','Symbol'],ascending=[True,F
                         sector=row['Sector'], driver=f"Momentum score {row['Score']:.1f}/100 across 1, 3 and 6 months."))
 groups = [leaders]
 dates = [str(date.date())]
-scores = pd.read_csv(DATA / 'rankfolio_sector_scores.csv').set_index('Symbol')
+scores = pd.read_csv(DATA / 'rankfolio_sector_scores.csv', dtype={'Maximum Drawdown Trough': 'string'}).set_index('Symbol')
+years = sorted(c for c in snapshot if c.isdigit() and len(c) == 4)
+monthly = load_monthly(stocks, years, remote=False)['returns']
+for row in snapshot[snapshot.Type.eq('Stock')].to_dict('records'):
+    symbol = row['Symbol']
+    score = scores.loc[symbol] if symbol in scores.index else {}
+    trough = score.get('Maximum Drawdown Trough')
+    drawdown = number(score.get('Maximum Drawdown %'))
+    if pd.notna(trough) and drawdown is not None:
+        stocks[symbol]['drawdown'] = dict(value=drawdown, trough=str(trough))
+        continue
+    observations = pd.Series(monthly[symbol], dtype=float).sort_index()
+    minimum_observations = 12
+    if len(observations) < 24:
+        annual = pd.to_numeric(pd.Series({year: row.get(year) for year in years}), errors='coerce') / 100
+        annual = annual[annual.gt(-1)]
+        if len(annual) >= 3:
+            observations = annual
+            minimum_observations = 3
+    if len(observations) >= minimum_observations:
+        value, trough = dated_drawdown(observations)
+        stocks[symbol]['drawdown'] = dict(value=number(value), trough=trough)
 for kind in ('Recession', 'Max Profit'):
     rows = []
     for symbol, stock in stocks.items():
         record = scores.loc[symbol] if symbol in scores.index else {}
         score = number(record.get(kind + ' Score'))
         rows.append(dict(symbol=symbol, sector=stock['sector'], score=score,
-                         driver=f"{kind} model score {score:.1f}/100." if score is not None else "Insufficient data for a model score.",
-                         drawdown=number(record.get('Maximum Drawdown %'))))
+                         driver=f"{kind} model score {score:.1f}/100." if score is not None else "Insufficient data for a model score."))
     groups.append(rows)
     dates.append(str(scores['AsOf'].iloc[0]))
 leader_symbols = {row['symbol'] for row in leaders}

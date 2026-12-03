@@ -46,7 +46,7 @@ def main():
     )
     from top12_data import monthly_metadata
     result["metadata"].update(monthly_metadata(monthly))
-    result["all_scores"][["Symbol", "Sector", "Recession Score", "Max Profit Score", "Maximum Drawdown %"]].assign(
+    result["all_scores"][["Symbol", "Sector", "Recession Score", "Max Profit Score", "Maximum Drawdown %", "Maximum Drawdown Trough"]].assign(
         AsOf=result["metadata"]["Ranking Generated"]
     ).to_csv(BASE / "data/rankfolio_sector_scores.csv", index=False)
     for kind in histories:

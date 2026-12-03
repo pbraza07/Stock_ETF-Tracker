@@ -62,3 +62,7 @@
 
 
 .monitorActions .monitorRun{align-self:center;display:inline-block;padding:8px 10px;border:1px solid #b5cbca;border-radius:8px;background:#f5faf9;color:#084c42;font-weight:650;text-decoration:none}
+
+.drawdownSummary{display:flex;align-items:center;justify-content:space-between;gap:4px 12px;flex-wrap:wrap}
+.drawdownSummary small{margin-left:auto;color:#38595b;font-size:.8rem;font-weight:650}
+.drawdownSummary small{text-align:right}.drawdownSummary small strong{display:block;color:#15162d}

@@ -1,15 +1,18 @@
 """Reuse durable monthly datasets without per-stock network history downloads."""
 
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 import re
 import pandas as pd
-from persistence import load_remote_csv, now_et
 import numpy as np
 
 
 def load_monthly(symbols, years, remote=True):
+    if remote:
+        from persistence import load_remote_csv
     result = {s: {} for s in symbols}
-    today = now_et().date()
+    today = datetime.now(ZoneInfo("America/New_York")).date()
     current_month = today.strftime('%Y-%m')
     first_year = min((int(y) for y in years if str(y).isdigit()), default=today.year)
     observation_dates = {}
@@ -78,7 +81,7 @@ def extend_with_recent_history(monthly, live):
     result = deepcopy(monthly or {'returns': {}})
     result.setdefault('returns', {})
     dates = result.setdefault('observation_dates', {})
-    today = now_et().date()
+    today = datetime.now(ZoneInfo("America/New_York")).date()
     current_month = today.strftime('%Y-%m')
     for symbol, history in ((live or {}).get('histories') or {}).items():
         if symbol not in result['returns'] or history is None or history.empty:
