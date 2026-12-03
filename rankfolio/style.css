@@ -44,6 +44,21 @@
 .technicalGrade.strongBuy{background:#06492f;color:white;border-color:#06492f}.technicalGrade.strongSell{background:#721e2b;color:white;border-color:#721e2b}.technicalGrade.strongBuy small,.technicalGrade.strongSell small{color:inherit}@media(prefers-reduced-motion:no-preference){.technicalGrade.strongBuy{animation:strongBuyFill 1.6s ease-in-out infinite}.technicalGrade.strongSell{animation:strongSellFill 1.6s ease-in-out infinite}@keyframes strongBuyFill{50%{background:#12734b;border-color:#12734b}}@keyframes strongSellFill{50%{background:#ac3048;border-color:#ac3048}}}
 .strategyBoxes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 10px 10px}.strategyBox,.strategyTotal{color:white;border-radius:9px;padding:9px 10px}.strategyBox{display:grid;gap:3px;text-align:left;min-height:54px}.strategyBox span{font-size:.78rem}.strategyBox strong{font-size:1.12rem}.strategyBox.call,.strategyTotal.call{background:#721e2b}.strategyBox.put,.strategyTotal.put{background:#06492f}.strategyDialog{box-sizing:border-box;width:min(92vw,480px);max-height:85dvh;border:1px solid #bbc9c7;border-radius:14px;padding:18px;color:#162b2f;background:#fff}.strategyDialog::backdrop{background:#142324aa}.strategyDialog h2{margin:0 30px 12px 0}.strategyClose{float:right;font-size:1.4rem;border-radius:7px;padding:2px 8px}.strategyTotal{font-size:1.35rem;font-weight:750}.strategyFactors{padding:0;list-style:none}.strategyFactors li{display:grid;grid-template-columns:1fr auto;gap:4px 10px;border-bottom:1px solid #dde5e4;padding:8px 0}.strategyFactors p{grid-column:1/-1;margin:0;font-size:.85rem}
 .weeklyAverage{background:#e8f1ee;font-weight:700;border-top:1px solid #cdded7}.weeklyAverage>[role=rowheader]{grid-column:1/4}
-.stockQuoteSummary{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:4px 0}.stockQuoteSummary .prices{min-width:0;flex-wrap:wrap;column-gap:8px;row-gap:2px}.cardEarnings{flex:none;display:grid;gap:1px;text-align:right;padding:4px 7px;border-radius:7px;color:#294950;background:#e9f1f0}.cardEarnings small{font-size:.65rem}.cardEarnings strong{font-size:.75rem;white-space:nowrap}@media(max-width:370px){.stockQuoteSummary .prices{padding-left:0}}
+#ordering{max-width:100%}
+.stockQuoteSummary{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin:4px 0}
+.stockQuoteSummary .prices{min-width:0;padding-left:clamp(0px,2vw,18px);flex-wrap:wrap;column-gap:6px;row-gap:2px}
+.cardCalendar{display:flex;align-items:stretch;justify-content:flex-end;gap:5px;margin-left:auto}
+.cardEarnings,.cardDividend{display:grid;align-content:start;gap:1px;padding:4px 7px;border-radius:7px;color:#294950;background:#e9f1f0}
+.cardEarnings{text-align:right}.cardDividend{background:#e5f5eb;color:#14563e}
+.cardEarnings small,.cardDividend small{font-size:.65rem;color:inherit}
+.cardEarnings strong,.cardDividend strong{font-size:.75rem;white-space:nowrap}
+.detailCalendar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:8px;margin:12px 0}
+.detailCalendar .cardDividend,.detailCalendar .earningsCard{padding:12px;margin:0;border:1px solid #cbe2d8;border-radius:13px}
+.detailCalendar .earningsCard{display:grid;align-content:start;justify-content:stretch;gap:4px}
+.detailCalendar .earningsCard div:last-child{text-align:left}
+.detailCalendar .cardDividend small{font-size:.82rem}
+.detailCalendar .cardDividend strong{font-size:1.1rem;white-space:normal}
+@media(max-width:460px){.cardCalendar{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.stockQuoteSummary .prices{padding-left:0}}
+
 
 .monitorActions .monitorRun{align-self:center;display:inline-block;padding:8px 10px;border:1px solid #b5cbca;border-radius:8px;background:#f5faf9;color:#084c42;font-weight:650;text-decoration:none}

@@ -123,6 +123,12 @@ jobs:
             data/monthly_returns_10y.csv \
             data/monthly_returns_full_history.csv
 
+      - name: Refresh RankFolio dividend data
+        continue-on-error: true
+        run: |
+          python rankfolio/dividends.py
+          bash scripts/persist_generated_files.sh "data: refresh RankFolio dividends" rankfolio/dividends.json
+
       - name: Update daily Favorite Picks change ledger
         id: favorite-picks-history
         continue-on-error: true

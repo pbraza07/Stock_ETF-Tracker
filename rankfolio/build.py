@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from current_stock_ranks import rank_snapshot
 from company_calendar import calendar, ISSUER
+from dividends import dividend_data
 from history import publish_history
 from price_history import publish as publish_prices
 
@@ -74,9 +75,11 @@ for line in Path(__file__).with_name('business.txt').read_text().splitlines():
 from company_facts import supplement
 cnn_facts = supplement(stocks)
 earnings = calendar(stocks, cnn_facts)
+dividends = dividend_data(stocks)
 for symbol, stock in stocks.items():
     stock['cnn'] = cnn_facts.get(symbol, {})
     stock['business'] = summaries.get(symbol, '')
+    stock['dividend'] = dividends[symbol]
     stock['earnings'] = earnings.get(ISSUER.get(symbol, symbol), {})
 meta = json.loads((DATA / 'snapshot_metadata.json').read_text())
 publish_prices(stocks, OUT)

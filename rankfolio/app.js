@@ -6,6 +6,9 @@ let saved=new Set();
 try{saved=new Set(JSON.parse(localStorage.getItem(storageKey)||'[]'))}catch{}
 let data,mode=0,watch=false,selected='',limit=18,visible=[];
 const money=(v,c='USD')=>Number.isFinite(v)?new Intl.NumberFormat('en-US',{style:'currency',currency:c}).format(v):'—';
+const dividendMoney=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:6});
+const dividendAmount=value=>Number.isFinite(value)?dividendMoney.format(value):'—';
+const dividendFrequency=rate=>({0:'None',1:'Annual',2:'Semiannual',4:'Quarterly',12:'Monthly'})[rate]||'—';
 const pct=v=>Number.isFinite(v)?(v>0?'+':'')+v.toFixed(2)+'%':'—';
 const pill=(text,v)=>'<span class="pill '+(v<0?'negative':'')+'">'+esc(text)+'</span>';
 const names={AAPL:'Apple',MSFT:'Microsoft',NVDA:'NVIDIA',GOOG:'Alphabet',GOOGL:'Alphabet',DUK:'Duke Energy',LIN:'Linde',SONY:'Sony Group',WELL:'Welltower'};
@@ -44,7 +47,11 @@ const sortFields={
  technical:{label:'Technical grade',value:(_stock,row)=>technicalScore(scoreReadings(row.symbol)),format:v=>Number.isFinite(v)?v+'/100':'—'},
  coveredCall:{label:'Covered Call score',value:(_stock,row)=>optionEvaluation(row.symbol,'call')?.score,format:formatScore},
  cashPut:{label:'Cash-Secured Put score',value:(_stock,row)=>optionEvaluation(row.symbol,'put')?.score,format:formatScore},
- earnings:{label:'Earnings date',value:stock=>Date.parse(nextEarnings(stock)?.date),format:v=>Number.isFinite(v)?rankingDate(v):'—'},
+ earnings:{label:'Earnings date',date:true,value:stock=>Date.parse(nextEarnings(stock)?.date),format:v=>Number.isFinite(v)?rankingDate(v):'—'},
+ dividendAmount:{label:'Dividend per share',value:stock=>stock.dividend?.status==='none'?0:stock.dividend?.amount,format:dividendAmount},
+ dividendFrequency:{label:'Dividend frequency',value:stock=>stock.dividend?.status==='none'?0:stock.dividend?.payments,format:dividendFrequency},
+ dividendDate:{label:'Dividend ex-date',date:true,value:stock=>Date.parse(stock.dividend?.exDate),format:v=>Number.isFinite(v)?rankingDate(v):'—'},
+ dividendPayDate:{label:'Dividend payment date',date:true,value:stock=>Date.parse(stock.dividend?.payDate),format:v=>Number.isFinite(v)?rankingDate(v):'—'},
  daily:{label:'Daily return',value:stock=>stock.change,format:pct},
  lowTarget:{label:'Low target',value:stock=>targetMetrics(stock).low,format:money},
  spread:{label:'Price − low target',value:stock=>targetMetrics(stock).difference,format:v=>(v>0?'+':'')+money(v)},
@@ -66,7 +73,7 @@ function modelRows(group, stocks, sector){
 }
 const controls=document.createElement('div');
 controls.style.margin='0 0 12px';
-controls.innerHTML='<label>Sort by <select id="ordering" style="padding:8px;border:1px solid #cad1d5;border-radius:8px;background:white"><option value="score">Model score</option><option value="dailyHigh">Daily return · highest first</option><option value="dailyLow">Daily return · lowest first</option>'+Object.entries(sortFields).filter(([key])=>!['score','daily'].includes(key)).map(([key,field])=>['High','Low'].map(dir=>'<option value="'+key+dir+'">'+field.label+' · '+(key==='earnings'?(dir==='High'?'latest':'earliest'):(dir==='High'?'highest':'lowest'))+' first</option>').join('')).join('')+'</select></label><details><summary style="padding:6px 0">How stocks are ranked</summary><p id="rankGuide"></p></details>';
+controls.innerHTML='<label>Sort by <select id="ordering" style="padding:8px;border:1px solid #cad1d5;border-radius:8px;background:white"><option value="score">Model score</option><option value="dailyHigh">Daily return · highest first</option><option value="dailyLow">Daily return · lowest first</option>'+Object.entries(sortFields).filter(([key])=>!['score','daily'].includes(key)).map(([key,field])=>['High','Low'].map(dir=>'<option value="'+key+dir+'">'+field.label+' · '+(field.date?(dir==='High'?'latest':'earliest'):(dir==='High'?'highest':'lowest'))+' first</option>').join('')).join('')+'</select></label><details><summary style="padding:6px 0">How stocks are ranked</summary><p id="rankGuide"></p></details>';
 $('cards').before(controls);
 $('ordering').addEventListener('change',()=>{limit=18;update()});
 let changesOpen=false, historyFilter='All changes';
@@ -157,6 +164,21 @@ function rollingRanges(stock,quote){
  const averageRow='<span class="weeklyRow weeklyAverage" role="row"><span role="rowheader" aria-colspan="3">Average weekly range ('+ranges.length+'/'+record.weeks.length+')</span><strong role="cell">'+average+'</strong></span>';
  return '<span class="weeklyRanges" role="table" aria-label="Ten weekly trading ranges"><span class="weeklyRow weeklyHeader" role="row"><span role="columnheader">Week of</span><span role="columnheader">Low</span><span role="columnheader">High</span><span role="columnheader">High − low</span></span>'+rows+averageRow+'</span><span class="small">Prices through '+esc(rankingDate(record.through))+'</span>';
 }
+function dividendCard(dividend={}, expanded=false){
+ const {status,amount,frequency,exDate,payDate,historical}=dividend;
+ const today=strategyDate.format(new Date());
+ let rows='<strong>Data unavailable</strong>';
+ if(status==='none'){
+   rows='<strong>No dividend</strong>';
+ }else if(status==='reported'){
+   const label=exDate>=today?'Next ex-date':'Last ex-date';
+   rows='<strong>'+esc(dividendAmount(amount))+' / share</strong><small>'+esc(historical?(frequency?'Historical · '+frequency:'Historical payout'):(frequency||'Frequency unconfirmed'))+'</small>'+
+     '<small>'+label+' · '+esc(rankingDate(exDate))+'</small>'+
+     (payDate||expanded?'<small>Payment date · '+esc(payDate?rankingDate(payDate):'Unavailable')+'</small>':'');
+ }
+ const tag=expanded?'section':'span';
+ return '<'+tag+' class="cardDividend"><small>Dividend</small>'+rows+'</'+tag+'>';
+}
 function stockQuoteLine(symbol){
  const d=data.stocks[symbol],q=quotes.get(symbol)?.value;
  const change=q?(q.prev>0?100*(q.price/q.prev-1):null):d.change;
@@ -165,7 +187,7 @@ function stockQuoteLine(symbol){
  const date=earnings?rankingDate(earnings.date):'Unavailable';
  const status=earnings?.status;
  const earningsBadge='<span class="cardEarnings"><small>Next earnings</small><strong>'+esc(date)+'</strong>'+(status?'<small>'+esc(status)+'</small>':'')+'</span>';
- return '<span class="stockQuoteSummary"><span class="prices"><b class="price">'+money(q?.price??d.price,q?.currency||'USD')+'</b>'+pill(pct(change),change)+'</span>'+earningsBadge+'</span><span class="small">'+esc(stamp)+'</span>'+rollingRanges(d,q);
+ return '<span class="stockQuoteSummary"><span class="prices"><b class="price">'+money(q?.price??d.price,q?.currency||'USD')+'</b>'+pill(pct(change),change)+'</span><span class="cardCalendar">'+dividendCard(d.dividend)+earningsBadge+'</span></span><span class="small">'+esc(stamp)+'</span>'+rollingRanges(d,q);
 }
 function detailVisible(){
  return !settingsOpen&&!fxOpen&&!changesOpen&&(!matchMedia('(max-width:760px)').matches||document.body.classList.contains('detail-open'));
@@ -259,7 +281,7 @@ function update(){
  }
  if(sort!=='score')pool=sortRows(pool,data.stocks,sort);
  visible=pool.filter(r=>!query||(r.symbol+' '+name(r.symbol)).toLowerCase().includes(query));
- $('rankGuide').textContent=criteria[mode]+' '+ 'All tracked sector stocks are included. '+'Each badge shows the selected model’s score rank within the selected sector scope. Sorting, searching and opening the watchlist preserve that rank. Daily return sorts the dated MarketScope snapshot’s one-day total return, highest or lowest first. Target sorts use the dated snapshot price and analyst targets. Equal values are ordered by ticker. Missing values appear last.';
+ $('rankGuide').textContent=criteria[mode]+' '+ 'All tracked sector stocks are included. '+'Each badge shows the selected model’s score rank within the selected sector scope. Sorting, searching and opening the watchlist preserve that rank. Daily return sorts the dated MarketScope snapshot’s one-day total return, highest or lowest first. Target sorts use the dated snapshot price and analyst targets. Dividend ex-date sorts use the next announced ex-date or the latest reported ex-date. Equal values are ordered by ticker. Missing values appear last.';
  if(!visible.some(r=>r.symbol===selected))selected=visible[0]?.symbol||'';
  $('heading').textContent=watch?'Watchlist':'Top Stocks Today';
  $('stamp').textContent='MarketScope · '+rankingDate(data.dates[mode]);
@@ -414,7 +436,8 @@ function detail(){
  const cnn=d.cnn||{},next=nextEarnings(d);
  const report=Object.entries(d.report||cnn.report||{}).map(([key,v])=>esc(({eps:'EPS','net income':'Net income','total revenue':'Revenue'})[key]||key)+' '+pct(v)).join(' · ');
  const extra=report?'<p class="small">Reported year-over-year change · '+report+' · <a href="'+esc(cnn.url)+'">CNN Markets</a></p>':'';
- const companyHeader=identity+tabs+earningsCard(next||undefined)+extra+strategyBoxes(s);
+ const companyHeader=identity+tabs+'<div class="detailCalendar">'+dividendCard(d.dividend,true)+
+   earningsCard(next||undefined)+'</div>'+extra+strategyBoxes(s);
  if(companyView==='business'){
    $('detail').innerHTML=companyHeader+'<section class="businessPanel"><h3>What the company does</h3><p>'+esc(d.business||cnn.summary||'A business description is currently unavailable.')+'</p>'+(cnn.summary?'<p>'+esc(d.business?cnn.summary:'')+' <a href="'+esc(cnn.url)+'">CNN Markets ↗</a></p>':'')+'</section>';
    return;
