@@ -79,3 +79,9 @@
 .holdingsPanel a{display:inline-block;margin-top:4px;color:#065f57}
 
 .companyFacts{margin:12px 0 0}.companyFacts>div{display:grid;gap:3px;padding:7px 0;border-top:1px solid #e2ece8}.companyFacts dt{font-size:.78rem;font-weight:700;color:#425e5b}.companyFacts dd{margin:0;line-height:1.4;overflow-wrap:anywhere} .businessPanel a{color:#075e56}
+
+nav button[data-nav="etf-watch"]{line-height:1.1}
+nav button[data-nav="etf-watch"] span:last-child{max-width:9ch}
+@media(max-width:400px){nav button{padding-inline:1px}}
+.holdingsMore{margin:4px 0 8px;padding:7px 10px;border:1px solid #b5cbca;border-radius:8px;color:#084c42}
+.holdingsPanel>a{display:block}
