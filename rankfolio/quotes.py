@@ -10,6 +10,7 @@ from datetime import datetime, timedelta
 from functools import lru_cache
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from urllib.request import Request,urlopen
+from urllib.parse import quote as encode_symbol, urlencode
 from zoneinfo import ZoneInfo
 
 from technical_score import scorecard
@@ -17,12 +18,48 @@ from trade_signals import FRAMES, analyze, closed_bars
 import push_registry as push
 from trading_ranges import trading_ranges
 from fx_market import RANGES, rates
+from etf_details import fund_history
+from funds import yahoo_lookup, lookup as fallback_holdings
+from etf_catalog import SYMBOL
 
 @lru_cache(maxsize=160)
-def chart(symbol, interval, period, bucket):
-    url=f'https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range={period}&interval={interval}'
-    with urlopen(Request(url,headers={'User-Agent':'Mozilla/5.0'}),timeout=6) as response:
+def chart(symbol, interval, period, bucket, events=None):
+    args = {'range': period, 'interval': interval}
+    if events:
+        args['events'] = events
+    url = 'https://query1.finance.yahoo.com/v8/finance/chart/' + encode_symbol(symbol, safe='') + '?' + urlencode(args)
+    with urlopen(Request(url,headers={'User-Agent':'Mozilla/5.0'}),timeout=8) as response:
         return json.load(response)['chart']['result'][0]
+
+
+@lru_cache(maxsize=96)
+def etf_history(symbol, bucket):
+    raw = chart(symbol, '1d', '10y', bucket, 'div,splits')
+    try:
+        monthly = chart(symbol, '1mo', 'max', bucket)
+    except (OSError, KeyError, IndexError, ValueError, TypeError):
+        monthly = None
+    return fund_history(symbol, raw, monthly)
+
+
+@lru_cache(maxsize=192)
+def etf_holdings(symbol, bucket):
+    try:
+        yahoo = yahoo_lookup(symbol, 'holdings')
+    except (OSError, ValueError, TypeError):
+        yahoo = {}
+    if not yahoo.get('category'):
+        try:
+            yahoo.update(yahoo_lookup(symbol, 'profile'))
+        except (OSError, ValueError, TypeError):
+            pass
+    result = {'yahoo': yahoo}
+    if not yahoo.get('holdings') and '.' not in symbol:
+        try:
+            result.update(fallback_holdings(symbol))
+        except (OSError, ValueError, TypeError):
+            pass
+    return result
 
 def quote(symbol):
     bucket=int(time.time()//120)
@@ -140,7 +177,19 @@ class Handler(BaseHTTPRequestHandler):
                 status,payload=200,future_quote(match[1])
             except (OSError,ValueError,KeyError,TypeError,IndexError):
                 status,payload=503,{'error':'Futures quote unavailable'}
-        elif match:=re.fullmatch(r'/quote/([A-Z0-9][A-Z0-9.-]{0,11})',self.path):
+        elif match:=re.fullmatch(r'/etf/([^/]+)/(history|holdings)', self.path):
+            symbol, kind = match.groups()
+            if not SYMBOL.fullmatch(symbol):
+                return self.send_json(404, {})
+            try:
+                if kind == 'history':
+                    payload = etf_history(symbol, int(time.time() // 3600))
+                else:
+                    payload = etf_holdings(symbol, int(time.time() // 86400))
+                status = 200
+            except (OSError, ValueError, KeyError, TypeError, IndexError):
+                status, payload = 503, {'error': 'ETF data unavailable'}
+        elif match:=re.fullmatch(r'/quote/([A-Z0-9][A-Z0-9.-]{0,29})',self.path):
             try:
                 payload=quote(match[1])
                 status=200
