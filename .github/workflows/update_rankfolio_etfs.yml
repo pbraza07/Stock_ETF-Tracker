@@ -1,0 +1,27 @@
+name: Refresh RankFolio Yahoo ETF catalog
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '27 11 * * 6'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rankfolio-yahoo-etf-catalog
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: pip install 'yfinance==1.6.0'
+      - run: python rankfolio/etf_catalog.py
+      - run: bash scripts/persist_generated_files.sh "data: refresh RankFolio Yahoo ETF catalog" rankfolio/etf_catalog.json.gz

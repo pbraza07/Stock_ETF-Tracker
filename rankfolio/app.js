@@ -5,9 +5,16 @@ const storageKey='rankfolio-watchlist-v1', quotes=new Map(), pending=new Set();
 let saved=new Set();
 try{saved=new Set(JSON.parse(localStorage.getItem(storageKey)||'[]'))}catch{}
 let data,mode=0,etfsOpen=false,watch=false,selected='',limit=18,visible=[];
-const money=(v,c='USD')=>Number.isFinite(v)?new Intl.NumberFormat('en-US',{style:'currency',currency:c}).format(v):'—';
-const dividendMoney=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:6});
-const dividendAmount=value=>Number.isFinite(value)?dividendMoney.format(value):'—';
+const minorCurrencies={GBp:'GBP',GBX:'GBP',ZAc:'ZAR',ILA:'ILS',ILa:'ILS'};
+function money(value,currency='USD',precision=2,compact=false){
+ if(!Number.isFinite(value))return '—';
+ if(minorCurrencies[currency]){value/=100;currency=minorCurrencies[currency]}
+ return new Intl.NumberFormat('en-US',{
+   ...(/^[A-Z]{3}$/.test(currency)?{style:'currency',currency}:{}),
+   notation:compact?'compact':'standard',maximumFractionDigits:precision
+ }).format(value);
+}
+const dividendAmount=value=>money(value,'USD',6);
 const yieldPercent=v=>Number.isFinite(v)?v.toFixed(2)+'%':'—';
 const dividendFrequency=rate=>({0:'None',1:'Annual',2:'Semiannual',4:'Quarterly',12:'Monthly'})[rate]||'—';
 const pct=v=>Number.isFinite(v)?(v>0?'+':'')+v.toFixed(2)+'%':'—';
@@ -160,6 +167,63 @@ function showFutures(){
  futureDetail();
 }
 const refreshMs=120000, attempts=new Map();
+let catalogRequest, catalogReady=false, catalogError=false;
+function loadEtfCatalog(){
+ if(catalogReady||catalogRequest)return;
+ catalogError=false;
+ catalogRequest=fetch('etf-catalog.json').then(response=>{
+   if(!response.ok)throw Error();
+   return response.json();
+ }).then(payload=>{
+   if(!Array.isArray(payload.rows)||!payload.fields?.includes('symbol'))throw Error();
+   const fields=Object.fromEntries(payload.fields.map((field,i)=>[field,i]));
+   for(const row of payload.rows){
+     const symbol=row[fields.symbol];
+     if(data.stocks[symbol]||data.funds[symbol])continue;
+     const time=row[fields.time], tz=row[fields.tz]||'UTC';
+     const date=Number.isFinite(time)?new Date(time*1000).toISOString().slice(0,10):'';
+     const dividendYield=row[fields.dividendYield];
+     data.funds[symbol]={kind:'ETF',fromCatalog:true,name:row[fields.name],sector:row[fields.category]||'Unclassified',
+       exchange:row[fields.exchange],family:row[fields.family],assets:row[fields.assets],date,price:row[fields.price],
+       change:row[fields.change],dividendYield,yieldSource:Number.isFinite(dividendYield)?'Yahoo Finance':null,
+       returns:[null,row[fields.threeMonths],null,row[fields.ytd]],settled:{tz,currency:row[fields.currency]||'USD',trade:''}};
+   }
+   catalogReady=true;
+ }).catch(()=>{catalogError=true}).finally(()=>{
+   catalogRequest=null;
+   if(etfsOpen)update();
+ });
+}
+const fundHistoryRequests=new Map();
+const fundHistoryAttempts=new Map();
+function loadFundHistory(symbol){
+ if(fundHistoryRequests.has(symbol))return fundHistoryRequests.get(symbol);
+ const request=fetch(data.api+'/etf/'+encodeURIComponent(symbol)+'/history',{signal:AbortSignal.timeout(45000)}).then(response=>{
+   if(!response.ok)throw Error();
+   return response.json();
+ }).then(({fund,chart})=>{
+   if(!chart?.series||!fund?.settled)throw Error();
+   chartCache.set(symbol,chart);
+   const d=data.funds[symbol];
+   const previous=d.returns||[], returns=fund.returns||[];
+   Object.assign(d,fund,{returns:previous.map((v,i)=>returns[i]??v)});
+   if(!Number.isFinite(d.dividendYield)&&Number.isFinite(d.price)&&d.price>0){
+     const amount=d.dividend?.status==='none'?0:d.dividend?.trailingCash;
+     if(Number.isFinite(amount))d.dividendYield=100*amount/d.price;
+   }
+ }).catch(()=>{chartCache.set(symbol,null)}).finally(()=>{
+   fundHistoryAttempts.set(symbol,Date.now());
+   fundHistoryRequests.delete(symbol);
+ });
+ fundHistoryRequests.set(symbol,request);
+ return request;
+}
+function refreshFundCard(symbol){
+ const fund=data.funds[symbol];
+ for(const el of document.querySelectorAll('[data-quote="'+symbol+'"]'))el.innerHTML=stockQuoteLine(symbol);
+ for(const el of document.querySelectorAll('[data-fund-facts="'+symbol+'"]'))el.innerHTML=fundFacts(fund);
+}
+
 function rollingRanges(stock,quote){
  const live=quote?.weeklyRanges, record=live||stock.weeklyRanges;
  if(!record?.weeks?.length)return '<span class="small">Weekly ranges unavailable</span>';
@@ -184,7 +248,7 @@ function dividendCard(instrument, expanded=false){
    rows='<strong>'+ (instrument.kind==='ETF'?'No distribution':'No dividend')+'</strong>';
  }else if(status==='reported'){
    const label=exDate>=today?'Next ex-date':'Last ex-date';
-   rows='<strong>'+esc(dividendAmount(amount))+' / share</strong><small>'+esc(historical?(frequency?'Historical · '+frequency:'Historical payout'):(frequency||'Frequency unconfirmed'))+'</small>'+
+   rows='<strong>'+esc(money(amount,instrument.settled?.currency||'USD',6))+' / share</strong><small>'+esc(historical?(frequency?'Historical · '+frequency:'Historical payout'):(frequency||'Frequency unconfirmed'))+'</small>'+
      '<small>'+label+' · '+esc(rankingDate(exDate))+'</small>'+
      (payDate||expanded?'<small>Payment date · '+esc(payDate?rankingDate(payDate):'Unavailable')+'</small>':'');
  }
@@ -194,7 +258,7 @@ function dividendCard(instrument, expanded=false){
  return '<'+tag+' class="cardDividend"><small>'+(fund?'Distribution':'Dividend')+'</small>'+rows+yieldText+'</'+tag+'>';
 }
 function snapshotLabel(d){
- return 'MarketScope snapshot · '+(d.date||'Date unavailable');
+ return (d.fromCatalog?'Yahoo Finance snapshot':'MarketScope snapshot')+' · '+(d.date||'Date unavailable');
 }
 function stockQuoteLine(symbol){
  const d=instrument(symbol),q=quotes.get(symbol)?.value;
@@ -204,7 +268,7 @@ function stockQuoteLine(symbol){
  const date=earnings?rankingDate(earnings.date):'Unavailable';
  const status=earnings?.status;
  const earningsBadge=d.kind==='ETF'?'':'<span class="cardEarnings"><small>Next earnings</small><strong>'+esc(date)+'</strong>'+(status?'<small>'+esc(status)+'</small>':'')+'</span>';
- return '<span class="stockQuoteSummary"><span class="prices"><b class="price">'+money(q?.price??d.price,q?.currency||'USD')+'</b>'+pill(pct(change),change)+'</span><span class="cardCalendar">'+dividendCard(d)+earningsBadge+'</span></span><span class="small">'+esc(stamp)+'</span>'+cagrCard(d)+rollingRanges(d,q);
+ return '<span class="stockQuoteSummary"><span class="prices"><b class="price">'+money(q?.price??d.price,q?.currency||d.settled?.currency||'USD')+'</b>'+pill(pct(change),change)+'</span><span class="cardCalendar">'+dividendCard(d)+earningsBadge+'</span></span><span class="small">'+esc(stamp)+'</span>'+cagrCard(d)+rollingRanges(d,q);
 }
 function detailVisible(){
  return !settingsOpen&&!fxOpen&&!changesOpen&&(!matchMedia('(max-width:760px)').matches||document.body.classList.contains('detail-open'));
@@ -222,8 +286,12 @@ function visibleSymbols(){
 async function refreshQuote(symbol){
  const future=symbol.startsWith('/'),root=symbol.slice(1);
  attempts.set(symbol,Date.now());pending.add(symbol);
+ const dynamic=data.funds[symbol]?.fromCatalog;
+ const historyPending=dynamic&&(!chartCache.has(symbol)||chartCache.get(symbol)===null)
+   &&Date.now()-(fundHistoryAttempts.get(symbol)||0)>refreshMs?loadFundHistory(symbol):null;
+ const fundProfilePending=dynamic&&!holdingSnapshots.has(symbol)?loadFundHoldings(symbol):null;
  try{
-   const response=await fetch(data.api+(future?'/futures/'+root:'/quote/'+encodeURIComponent(symbol)),{signal:AbortSignal.timeout(20000)});
+   const response=await fetch(data.api+(future?'/futures/'+root:'/quote/'+encodeURIComponent(symbol)),{signal:AbortSignal.timeout(dynamic?45000:20000)});
    if(!response.ok)return;
    const q=await response.json();
    if(!Number.isFinite(q.price)||!Number.isFinite(q.time))return;
@@ -235,7 +303,7 @@ async function refreshQuote(symbol){
      }
      if(detailVisible()&&futuresDetailActive()&&futureRoot===root)futureDetail();
    }else{
-     if(q.time<(quotes.get(symbol)?.value.time||0)||q.trade<instrument(symbol).date)return;
+     if(q.time<(quotes.get(symbol)?.value.time||0)||(!dynamic&&q.trade<instrument(symbol).date))return;
      const kind=data.stocks[symbol]?strategySortKind():null;
      const previousScore=kind?optionEvaluation(symbol,kind)?.score:undefined;
      quotes.set(symbol,{value:q});
@@ -244,7 +312,15 @@ async function refreshQuote(symbol){
      for(const el of document.querySelectorAll('[data-quote="'+symbol+'"]'))el.innerHTML=stockQuoteLine(symbol);
      if(detailVisible()&&!futuresDetailActive()&&selected===symbol&&companyView==='overview')detail();
    }
- }catch{}finally{pending.delete(symbol);scheduleQuotes()}
+ }catch{}finally{
+   if(historyPending){
+     await historyPending;
+     refreshFundCard(symbol);
+     if(detailVisible()&&selected===symbol&&etfsOpen)detail();
+   }
+   if(fundProfilePending)await fundProfilePending;
+   pending.delete(symbol);scheduleQuotes();
+ }
 }
 function cardContents(markup){
  const template=document.createElement('template');template.innerHTML=markup;
@@ -288,16 +364,17 @@ function refreshListControls(){
  order.options[0].textContent=etfsOpen?'Ticker · A–Z':'Model score';
 }
 function fundFacts(fund){
- const assets=Number.isFinite(fund.assets)?'<span class="cap-chip">Fund assets <b>'+compactDollars.format(fund.assets)+'</b></span>':'';
+ const assets=Number.isFinite(fund.assets)?'<span class="cap-chip">Fund assets <b>'+money(fund.assets,fund.fromCatalog?'':(fund.settled?.currency||'USD'),2,true)+'</b></span>':'';
  const family=fund.family?'<span class="cap-chip">Fund family <b>'+esc(fund.family)+'</b></span>':'';
  const exposure=fund.topSector?'<span class="cap-chip">Top sector <b>'+esc(fund.topSector[0])+' · '+yieldPercent(fund.topSector[1])+'</b></span>':'';
  return '<span class="card-facts">'+assets+exposure+family+'</span>';
 }
 function fundCard(symbol, fund){
- return '<div class="card '+(symbol===selected?'active':'')+'"><button class="open" data-open="'+esc(symbol)+'"><span class="row"><span class="rank">ETF</span><span><span class="company">'+esc(name(symbol))+'</span><br><span class="ticker">'+esc(symbol)+' · '+esc(fund.sector)+'</span></span></span><span data-quote="'+esc(symbol)+'">'+stockQuoteLine(symbol)+'</span>'+fundFacts(fund)+'</button>'+save(symbol)+'</div>';
+ return '<div class="card '+(symbol===selected?'active':'')+'"><button class="open" data-open="'+esc(symbol)+'"><span class="row"><span class="rank">ETF</span><span><span class="company">'+esc(name(symbol))+'</span><br><span class="ticker">'+esc(symbol)+' · '+esc([fund.sector,fund.exchange].filter(Boolean).join(' · '))+'</span></span></span><span data-quote="'+esc(symbol)+'">'+stockQuoteLine(symbol)+'</span><span data-fund-facts="'+esc(symbol)+'">'+fundFacts(fund)+'</span></button>'+save(symbol)+'</div>';
 }
 function update(){
  if(!data)return;
+ if(etfsOpen&&!catalogReady&&!catalogRequest&&!catalogError)loadEtfCatalog();
  scheduleQuotes();scheduleSignalScan();fxPanel.hidden=!fxOpen;settingsPanel.hidden=!settingsOpen;
  document.body.classList.toggle('changes-view',changesOpen||fxOpen||settingsOpen);
  futuresPanel.hidden=!futuresOpen;
@@ -331,12 +408,15 @@ function update(){
 
  }
  if(sort!=='score')pool=sortRows(pool,{...data.stocks,...data.funds},sort);
- visible=pool.filter(r=>!query||(r.symbol+' '+name(r.symbol)).toLowerCase().includes(query));
+ visible=pool.filter(r=>!query||(r.symbol+' '+name(r.symbol)+(etfsOpen?' '+(data.funds[r.symbol]?.exchange||''):'')).toLowerCase().includes(query));
  controls.querySelector('summary').textContent=etfsOpen?'About ETF data':'How stocks are ranked';
  $('rankGuide').textContent=etfsOpen?'ETFs are grouped by fund category. The 10-year return sort uses the annualized return shown on the card. ETF prices, historical returns and available fund data are sourced from Yahoo Finance. Distribution yield uses the reported yield when available, with trailing distributions divided by snapshot price as a fallback. Missing values appear last.':criteria[mode]+' '+ 'All tracked sector stocks are included. '+'Each badge shows the selected model’s score rank within the selected sector scope. Sorting, searching and opening the watchlist preserve that rank. Daily return sorts the dated MarketScope snapshot’s one-day total return, highest or lowest first. Target sorts use the dated snapshot price and analyst targets. The 10-year return sort uses the annualized return shown on the card. Dividend yield uses trailing 12-month cash distributions divided by the snapshot price. Dividend ex-date sorts use the next announced ex-date or the latest reported ex-date. Equal values are ordered by ticker. Missing values appear last.';
  if(!visible.some(r=>r.symbol===selected))selected=visible[0]?.symbol||'';
  $('heading').textContent=watch?(etfsOpen?'ETF Watchlist':'Watchlist'):(etfsOpen?'ETFs':'Top Stocks Today');
- $('stamp').textContent='MarketScope · '+rankingDate(data.dates[etfsOpen?0:mode]);
+ $('stamp').textContent=etfsOpen?
+   (catalogReady?new Intl.NumberFormat('en-US').format(Object.keys(data.funds).length)+' ETFs · Yahoo Finance':
+    catalogError?'ETF catalog unavailable. Refresh to retry.':'Loading the Yahoo Finance ETF catalog…'):
+   'MarketScope · '+rankingDate(data.dates[mode]);
  document.querySelector('[data-etfs]').setAttribute('aria-pressed',etfsOpen);
  document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',!etfsOpen&&Number(b.dataset.mode)===mode));
  document.querySelectorAll('[data-nav]').forEach(b=>b.setAttribute('aria-current',b.dataset.nav===(watch?(etfsOpen?'etf-watch':'watch'):'top')?'page':'false'));
@@ -433,9 +513,14 @@ function renderPriceChart(symbol, quoteData){
  }
  if(!chartCache.has(symbol)&&!chartRequests.has(symbol)){
    chartRequests.add(symbol);
-   fetch('charts/'+encodeURIComponent(symbol)+'.json').then(r=>{if(!r.ok)throw Error();return r.json()}).then(value=>chartCache.set(symbol,value)).catch(()=>chartCache.set(symbol,null)).finally(()=>{
+   const dynamic=instrument(symbol)?.fromCatalog;
+   const request=dynamic?loadFundHistory(symbol):fetch('charts/'+encodeURIComponent(symbol)+'.json').then(r=>{if(!r.ok)throw Error();return r.json()}).then(value=>chartCache.set(symbol,value)).catch(()=>chartCache.set(symbol,null));
+   request.finally(()=>{
      chartRequests.delete(symbol);
-     if(currentChartSymbol()===symbol)renderPriceChart(symbol,quotes.get(symbol)?.value);
+     if(currentChartSymbol()===symbol){
+       if(dynamic&&detailVisible()){refreshFundCard(symbol);detail()}
+       else renderPriceChart(symbol,quotes.get(symbol)?.value);
+     }
    });
  }
  if(!points.length)return;
@@ -497,12 +582,6 @@ function drawdownSummary(drawdown){
  const dateBox=date?'<small>Trough<strong>'+esc(date)+'</strong></small>':'<small>'+note+'</small>';
  return '<p class="drawdownSummary"><span><b>Historical drawdown</b> · '+pct(drawdown?.value)+'</span>'+dateBox+'</p>';
 }
-const etfPage=symbol=>'https://finance.yahoo.com/quote/'+encodeURIComponent(symbol)+'/';
-function fundLinks(symbol){
- const sections=[['ETF overview',''],['Historical performance','performance/'],['Historical prices','history/'],['Holdings','holdings/'],['Fund profile','profile/']];
- return '<section class="fundLinks"><h3>ETF data · Yahoo Finance</h3><div>'+sections.map(([label,path])=>
-   '<a href="'+etfPage(symbol)+path+'" target="_blank" rel="noopener noreferrer">'+label+' ↗</a>').join('')+'</div></section>';
-}
 function renderHoldingsTable(target,rows,count,date){
  target.innerHTML='<p class="small" data-holdings-count aria-live="polite"></p><table><thead><tr><th scope="col">Ticker</th><th scope="col">Holding</th><th scope="col">Weight</th></tr></thead><tbody></tbody></table><button class="holdingsMore">Show more holdings</button>';
  const more=target.querySelector('.holdingsMore'), body=target.querySelector('tbody'), status=target.querySelector('[data-holdings-count]');
@@ -519,26 +598,49 @@ function renderHoldingsTable(target,rows,count,date){
  showHoldings();
 }
 const holdingSnapshots=new Map();
+function loadFundHoldings(symbol){
+ if(holdingSnapshots.has(symbol))return holdingSnapshots.get(symbol);
+ const dynamic=data.funds[symbol]?.fromCatalog;
+ const endpoint=dynamic?data.api+'/etf/'+encodeURIComponent(symbol)+'/holdings':'funds/'+encodeURIComponent(symbol)+'.json';
+ const request=fetch(endpoint,{signal:AbortSignal.timeout(45000)}).then(r=>{
+   if(!r.ok)throw Error();
+   return r.json();
+ }).then(info=>{
+   const fund=data.funds[symbol], profile=info?.yahoo;
+   if(fund?.fromCatalog&&profile){
+     if(profile.family)fund.family=profile.family;
+     if(profile.category)fund.sector=profile.category;
+     if(Number.isFinite(profile.assets))fund.assets=profile.assets;
+     if(Number.isFinite(profile.dividendYield)){
+       fund.dividendYield=profile.dividendYield;fund.yieldSource='Yahoo Finance';
+     }
+     if(profile.sectors?.length)fund.topSector=profile.sectors.reduce((a,b)=>b[1]>a[1]?b:a);
+     refreshFundCard(symbol);
+     if(selected===symbol&&etfsOpen){
+       const facts=$('detail').querySelector('[data-fund-header]');
+       if(facts)facts.innerHTML=fundFacts(fund)+dividendCard(fund,true);
+       const ticker=$('detail').querySelector('.identity .ticker');
+       if(ticker)ticker.textContent=[symbol,fund.sector,fund.exchange].filter(Boolean).join(' · ');
+     }
+   }
+   return info;
+ }).catch(()=>{holdingSnapshots.delete(symbol);return null});
+ holdingSnapshots.set(symbol,request);
+ return request;
+}
 function renderFundHoldings(symbol){
  const target=$('fundHoldings');
  if(!target)return;
- const pending=holdingSnapshots.get(symbol);
  target.innerHTML='<h3>Holdings</h3><p class="small">Loading holdings…</p>';
- if(!pending){
-   holdingSnapshots.set(symbol,fetch('funds/'+encodeURIComponent(symbol)+'.json').then(r=>{
-     if(!r.ok)throw Error();
-     return r.json();
-   }).catch(()=>{holdingSnapshots.delete(symbol);return null}));
- }
- holdingSnapshots.get(symbol).then(info=>{
+ loadFundHoldings(symbol).then(info=>{
    if(!target.isConnected||selected!==symbol)return;
-   const primary=info?.yahoo?.holdings||[], secondary=info?.holdings||[];
-   const source=primary.length?etfPage(symbol)+'holdings/':'https://stockanalysis.com/etf/'+encodeURIComponent(symbol.toLowerCase())+'/holdings/';
+   const profile=info?.yahoo;
+   const primary=profile?.holdings||[], secondary=info?.holdings||[];
    const coverage=primary.length?'Yahoo Finance · Top holdings':'Stock Analysis · Holdings';
    const names=new Map(secondary.map(([ticker,name])=>[ticker,name]));
    const rows=primary.length?primary.map(([ticker,name,weight])=>[ticker,name===ticker?(names.get(ticker)||name):name,weight]):secondary;
    target.innerHTML='<h3>Holdings</h3>'+(rows.length?
-     '<a class="small" href="'+source+'" target="_blank" rel="noopener noreferrer">'+coverage+' ↗</a><div class="holdingsTable"></div>':
+     '<p class="small">'+coverage+'</p><div class="holdingsTable"></div>':
      '<p class="small">Holdings data is unavailable.</p>');
    if(!rows.length)return;
    renderHoldingsTable(target.querySelector('.holdingsTable'),rows,primary.length?null:info.count,primary.length?null:info.date);
@@ -574,13 +676,13 @@ function detail(){
  const cnn=d.cnn||{},next=nextEarnings(d);
  const report=Object.entries(d.report||cnn.report||{}).map(([key,v])=>esc(({eps:'EPS','net income':'Net income','total revenue':'Revenue'})[key]||key)+' '+pct(v)).join(' · ');
  const extra=report?'<p class="small">Reported year-over-year change · '+report+' · <a href="'+esc(cnn.url)+'">CNN Markets</a></p>':'';
- const companyHeader=fund?identity+fundFacts(d)+dividendCard(d,true):identity+tabs+'<div class="detailCalendar">'+dividendCard(d,true)+
+ const companyHeader=fund?identity+'<div data-fund-header>'+fundFacts(d)+dividendCard(d,true)+'</div>':identity+tabs+'<div class="detailCalendar">'+dividendCard(d,true)+
    earningsCard(next||undefined)+'</div>'+extra+strategyBoxes(s);
  if(!fund&&companyView==='business'){
    $('detail').innerHTML=companyHeader+cagrCard(d)+businessSummary(d);
    return;
  }
- const q=quotes.get(s)?.value, currency=q?.currency||'USD',delta=q?.prev>0?q.price-q.prev:null,move=delta!==null?delta/q.prev*100:null;
+ const q=quotes.get(s)?.value, currency=q?.currency||d.settled?.currency||'USD',delta=q?.prev>0?q.price-q.prev:null,move=delta!==null?delta/q.prev*100:null;
  const settled=q?.close>0&&q.prev>0&&q.trade>=d.settled.trade?q:d.settled;
  const selectedField=fieldFor($('ordering').value);
  const detailSortValue=fund&&selectedField.stockOnly?'—':selectedField.format(selectedField.value(d,r));
@@ -590,7 +692,7 @@ function detail(){
  const common=companyHeader+'<p class="muted">'+esc(q?q.status+' · '+q.trade+' '+fmtTime(q.time)+' ET · regular-session quote · May be delayed':snapshotLabel(d))+'</p><div class="headline"><div>'+(q?'Current price':'Snapshot price')+'<div class="price">'+money(q?.price??d.price,currency)+'</div></div><div>'+(q?'Day change':'1D total return')+'<br>'+pill(q?(delta!==null?((delta>0?'+':'')+money(delta,currency)+' ('+pct(move)+')'):'—'):pct(d.change),q?delta:d.change)+'</div></div><div class="tiles">'+tile('Previous close',money(settled.prev,currency),settled.prevDate)+tile(settled.trade===today?'Today’s close':'Latest close',money(settled.close,currency),settled.trade)+tile('Closing change',pct(cc),'',performanceTone(cc))+'</div>'+cagrCard(d)+rollingRanges(d,q);
  const stockResearch=fund?'':'<section data-scorecard="'+esc(s)+'" data-expanded>'+scoreBox(s,true)+'</section><section id="priceChart"></section><section id="signalDetail"></section>'+'<section class="reason">'+analystBadge(d)+'<small class="rating-source">'+esc([displayedSource(d.ratingSource),d.ratingDate].filter(v=>v&&v!=='—').join(' · '))+'</small><h3>'+(r.rank?modelNames[mode]+' rank #'+r.rank:'Outside '+modelNames[mode]+' rankings')+'</h3><small>'+esc(($('sector').value==='All sectors'?'All sectors':r.sector)+(' · '+selectedField.label+' '+detailSortValue))+'</small><p><b>Ranking driver</b> · '+esc(driver(r))+'</p>'+drawdownSummary(d.drawdown)+'</section>';
  const stockFinancials=fund?'':'<details><summary>More financials &amp; methodology</summary>'+financialTiles(d)+'<p>'+esc($('rankGuide').textContent)+'</p><p>Snapshot updated '+esc(data.updated)+'</p></details>';
- $('detail').innerHTML=common+(fund?'<section id="priceChart"></section><section class="reason">'+drawdownSummary(d.drawdown)+'</section>':stockResearch)+(fund?financialTiles(d)+fundLinks(s)+'<section class="holdingsPanel" id="fundHoldings"></section>':stockFinancials);
+ $('detail').innerHTML=common+(fund?'<section id="priceChart"></section><section class="reason">'+drawdownSummary(d.drawdown)+'</section>':stockResearch)+(fund?financialTiles(d)+'<section class="holdingsPanel" id="fundHoldings"></section>':stockFinancials);
  if(!matchMedia('(max-width:760px)').matches||document.body.classList.contains('detail-open')){renderPriceChart(s,q);if(fund)renderFundHoldings(s);else drawSignalDetail()}
 }
 function closeDetail(){document.body.classList.remove('detail-open');if(location.hash)history.replaceState(null,'',location.pathname+location.search)}

@@ -1,8 +1,6 @@
 """Price and chart snapshots. Publish per-symbol history outside the initial page."""
 from trading_ranges import trading_ranges
 from long_history import extend_price_history, load_seed
-from historical_drawdown import dated_drawdown
-import pandas as pd
 import zipfile
 import hashlib
 import json
@@ -90,6 +88,8 @@ def seed(symbol, folder='chart_baseline'):
 
 
 def publish(stocks, out):
+    from historical_drawdown import dated_drawdown
+    import pandas as pd
     target=out/'charts'
     target.mkdir(exist_ok=True)
     monthly_closes = load_seed()

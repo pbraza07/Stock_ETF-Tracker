@@ -3,6 +3,7 @@
 import csv
 import json
 import re
+from html import unescape
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit
@@ -54,37 +55,51 @@ def yahoo_assets(value):
     return None
 
 
-def yahoo_profile(page, symbol, section):
-    from bs4 import BeautifulSoup
+def html_text(value):
+    return ' '.join(unescape(re.sub(r'<[^>]+>', '', value)).split())
 
-    soup = BeautifulSoup(page, 'html.parser')
-    canonical = soup.find('link', rel='canonical')
-    path = unquote(urlsplit(canonical.get('href', '')).path).strip('/').split('/') if canonical else []
+
+def yahoo_section(page, name):
+    match = re.search(r'<section\b[^>]*\bdata-testid="' + name + r'"[^>]*>(.*?)</section>', page, re.S)
+    return match[1] if match else ''
+
+
+def yahoo_profile(page, symbol, section):
+    canonical = re.search(r'<link\b(?=[^>]*\brel="canonical")(?=[^>]*\bhref="([^"]+)")[^>]*>', page)
+    path = unquote(urlsplit(unescape(canonical[1])).path).strip('/').split('/') if canonical else []
     if path != ['quote', symbol, section]:
         return {}
     fields = {}
-    for row in soup.select('section[data-testid="overview"] tr'):
-        cells = row.find_all(['th', 'td'])
+    for row in re.findall(r'<tr\b[^>]*>(.*?)</tr>', yahoo_section(page, 'overview'), re.S):
+        cells = re.findall(r'<t[dh]\b[^>]*>(.*?)</t[dh]>', row, re.S)
         if len(cells) == 2:
-            fields[cells[0].get_text(' ', strip=True)] = cells[1].get_text(' ', strip=True)
+            fields[html_text(cells[0])] = html_text(cells[1])
     sector_weights = []
-    for row in soup.select('section[data-testid="etf-sector-weightings-overview"] .content'):
-        label, value = row.find('a'), row.select_one('.data')
-        weight = yahoo_percent(value.get_text(' ', strip=True)) if value else None
+    for row in re.findall(r'<div\b[^>]*class="content[^"]*"[^>]*>(.*?)</div>',
+                          yahoo_section(page, 'etf-sector-weightings-overview'), re.S):
+        label = re.search(r'<a\b[^>]*>(.*?)</a>', row, re.S)
+        value = re.search(r'<span\b[^>]*class="data[^"]*"[^>]*>(.*?)</span>', row, re.S)
+        weight = yahoo_percent(html_text(value[1])) if value else None
         if label and weight is not None and weight > 0:
-            sector_weights.append([label.get_text(' ', strip=True), weight])
+            sector_weights.append([html_text(label[1]), weight])
 
     positions = []
-    for row in soup.select('section[data-testid="top-holdings"] .content'):
-        for weight_cell in row.select(':scope > .data'):
-            company = weight_cell.find_previous_sibling()
-            ticker_box = company.find_previous_sibling() if company else None
-            anchor = ticker_box.select_one('[data-testid="ticker-container"]') if ticker_box else None
-            ticker = (anchor.get('aria-label') or anchor.get_text(' ', strip=True)) if anchor else ''
-            company_name = company.get_text(' ', strip=True) if company else ''
-            weight = yahoo_percent(weight_cell.get_text(' ', strip=True))
-            if weight is not None and (ticker or company_name):
-                positions.append([ticker, company_name or ticker, weight])
+    top_holdings = yahoo_section(page, 'top-holdings')
+    cells = re.finditer(r'<span\b[^>]*class="(name|data)\s[^"]*"[^>]*>(.*?)</span>', top_holdings, re.S)
+    company = ''
+    previous_end = 0
+    for cell in cells:
+        if cell[1] == 'name':
+            company = html_text(cell[2])
+            continue
+        anchors = re.findall(r'<a\b(?=[^>]*\bdata-testid="ticker-container")(?=[^>]*\baria-label="([^"]+)")[^>]*>',
+                             top_holdings[previous_end:cell.start()])
+        ticker = html_text(anchors[-1]) if anchors else ''
+        weight = yahoo_percent(html_text(cell[2]))
+        if weight is not None and (ticker or company):
+            positions.append([ticker, company or ticker, weight])
+        company = ''
+        previous_end = cell.end()
     profile = dict(category=fields.get('Category'), family=fields.get('Fund Family'),
                    assets=yahoo_assets(fields.get('Net Assets', '')), dividendYield=yahoo_percent(fields.get('Yield', '')),
                    holdings=positions, sectors=sector_weights)

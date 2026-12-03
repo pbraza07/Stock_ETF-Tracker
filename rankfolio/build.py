@@ -13,6 +13,7 @@ from current_stock_ranks import rank_snapshot
 from company_calendar import calendar, ISSUER
 from dividends import dividend_data
 from funds import fund_data
+from etf_catalog import public_catalog
 from history import publish_history
 from historical_drawdown import dated_drawdown
 from top12_data import load_monthly
@@ -150,6 +151,9 @@ for root in FUTURES:
 publish_futures_history(futures, OUT)
 payload = dict(futures=futures,cagrYear=end_year,stocks=stocks,funds=funds,groups=groups,dates=dates,updated=meta['updated_at_display_et'],
                api=os.environ.get('RANKFOLIO_QUOTE_URL','').rstrip('/'))
+catalog = public_catalog()
+(OUT/'etf-catalog.json').write_text(json.dumps(catalog, ensure_ascii=False, allow_nan=False, separators=(',', ':')))
+print('RankFolio Yahoo ETF catalog:', len(catalog['rows']))
 (OUT/'market.json').write_text(json.dumps(payload,allow_nan=False,separators=(',',':')))
 print('RankFolio stocks:',len(stocks),'ETFs:',len(funds),'ranking rows:',[len(g) for g in groups])
 
