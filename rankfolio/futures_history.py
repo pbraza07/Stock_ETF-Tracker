@@ -18,12 +18,12 @@ def add_calendar(record, monthly):
     trade = datetime.fromisoformat(record.get("sessionDate") or record["trade"]).date()
     end_year = trade.year - 1
     zone = ZoneInfo(record["tz"])
+    record["series"]["20Y"] = extend_price_history(record, monthly)
     ends = {}
-    for stamp, price in monthly:
+    for stamp, price in (*monthly, *record["series"]["20Y"]):
         day = datetime.fromtimestamp(stamp, zone).date()
         if day.month == 12 and day.year <= end_year:
             ends[day.year] = price
-    record["series"]["20Y"] = extend_price_history(record, monthly)
     record["annualReturns"] = {year: 100 * (ends[year] / ends[year-1] - 1)
                                for year in range(end_year-19, end_year+1)
                                if year in ends and year-1 in ends and ends[year-1] > 0}
