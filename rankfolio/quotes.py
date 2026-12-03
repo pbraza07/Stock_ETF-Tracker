@@ -154,7 +154,7 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:return self.send_json(503,{'error':'Push configuration unavailable'})
         if self.path=='/health':
             status,payload=200,{'ok':True}
-        elif match:=re.fullmatch(r'/fx/([A-Z]{3})/([A-Z]{3})/(1D|5D|1W|1M|YTD|1Y|5Y|10Y)',self.path):
+        elif match:=re.fullmatch(r'/fx/([A-Z]{3})/([A-Z]{3})/(1D|5D|1W|1M|YTD|1Y|5Y|10Y|20Y)',self.path):
             try:
                 status,payload=200,rates(*match.groups(),chart,int(time.time()//120))
             except (OSError,ValueError,KeyError,TypeError,IndexError,ZeroDivisionError):

@@ -80,6 +80,43 @@ function converted(){
  const amount=Number(fxAmount);
  $('fxResult').textContent=fxRate>0&&fxAmount!==''&&Number.isFinite(amount)&&amount>=0?new Intl.NumberFormat(undefined,{style:'currency',currency:fxTarget,maximumFractionDigits:6}).format(amount*fxRate):'—';
 }
+const fxCalendarCache=new Map();
+let fxCalendarOpen=false;
+function fxCalendarHistory(base,target){
+ const key=base+'/'+target;
+ if(!fxCalendarCache.has(key)){
+   const pending=fetch(data.api+'/fx/'+key+'/20Y',{signal:AbortSignal.timeout(30000)}).then(response=>{
+     if(!response.ok)throw Error();
+     return response.json();
+   }).catch(error=>{fxCalendarCache.delete(key);throw error});
+   fxCalendarCache.set(key,pending);
+ }
+ return fxCalendarCache.get(key);
+}
+function showFxCalendar(base,target){
+ const host=$('fxCalendar');
+ if(!host)return;
+ const finish=periods=>{
+   if(!host.isConnected||fxBase!==base||fxTarget!==target)return;
+   host.innerHTML=calendarControls(periods,fxRange,'data-fx-range',fxCalendarOpen,'Calendar-year exchange-rate changes');
+   host.firstElementChild.ontoggle=e=>{
+     fxCalendarOpen=e.target.open;
+     if(fxCalendarOpen&&!periodsReady)showFxCalendar(base,target);
+   };
+ };
+ const years=points=>calendarPeriods({tz:'UTC',series:{'20Y':points}},new Date().getUTCFullYear()-1);
+ const periodsReady=fxCalendarOpen||isCalendarYear(fxRange);
+ if(!periodsReady){finish(years([]));return}
+ if(base===target){
+   const periods=years([]);
+   Object.values(periods).forEach(period=>period.change=0);
+   finish(periods);return;
+ }
+ host.textContent='Loading calendar-year exchange rates…';
+ fxCalendarHistory(base,target).then(q=>finish(years(q.points))).catch(()=>{
+   if(host.isConnected&&fxBase===base&&fxTarget===target)host.innerHTML='<p class="small">Calendar-year history unavailable. <button data-fx-calendar-retry>Retry</button></p>';
+ });
+}
 async function showFx(refreshOnly=false){
  const revision=++fxRevision;
  const current=()=>fxOpen&&revision===fxRevision;
@@ -89,11 +126,12 @@ async function showFx(refreshOnly=false){
  const labels=new Intl.DisplayNames(['en'],{type:'currency'});
  const options=code=>fxCodes.map(c=>'<option value="'+c+'" '+(c===code?'selected':'')+'>'+c+' · '+esc(labels.of(c))+'</option>').join('');
  if(!refreshOnly){
- fxPanel.innerHTML='<div class="fxControls"><div class="ranges"><button data-pair="BRL">USD / BRL</button><button data-pair="EUR">USD / EUR</button></div><label>From<select id="fxFrom">'+options(fxBase)+'</select></label><button id="fxSwap" aria-label="Swap currencies">⇄</button><label>To<select id="fxTo">'+options(fxTarget)+'</select></label><label>Amount<input id="fxAmount" type="number" min="0" step="any"></label><output class="price" id="fxResult"></output></div><p id="fxStamp" class="small"></p><div class="ranges">'+Object.entries(chartRanges).map(([k,v])=>'<button data-fx-range="'+k+'" aria-pressed="'+(k===fxRange)+'">'+v+'</button>').join('')+'</div><div id="fxGraph"></div>';
+ fxPanel.innerHTML='<div class="fxControls"><div class="ranges"><button data-pair="BRL">USD / BRL</button><button data-pair="EUR">USD / EUR</button></div><label>From<select id="fxFrom">'+options(fxBase)+'</select></label><button id="fxSwap" aria-label="Swap currencies">⇄</button><label>To<select id="fxTo">'+options(fxTarget)+'</select></label><label>Amount<input id="fxAmount" type="number" min="0" step="any"></label><output class="price" id="fxResult"></output></div><p id="fxStamp" class="small"></p><div class="ranges">'+Object.entries(chartRanges).map(([k,v])=>'<button data-fx-range="'+k+'" aria-pressed="'+(k===fxRange)+'">'+v+'</button>').join('')+'</div><div id="fxCalendar"></div><div id="fxGraph"></div>';
  $('fxAmount').value=fxAmount;
  $('fxAmount').oninput=e=>{fxAmount=e.target.value;converted()};
  $('fxFrom').onchange=e=>{fxBase=e.target.value;showFx()};
  $('fxTo').onchange=e=>{fxTarget=e.target.value;showFx()};
+ showFxCalendar(fxBase,fxTarget);
  }
  fxRate=fxBase===fxTarget?1:fxDaily?.rates[fxTarget]/fxDaily?.rates[fxBase];
  converted();
@@ -102,17 +140,21 @@ async function showFx(refreshOnly=false){
  if(fxBase===fxTarget){$('fxGraph').innerHTML=fxRangeBoxes({low:1,high:1,basis:'Fixed rate'});return}
  $('fxGraph').textContent='Loading exchange rate history…';
  try{
-   const res=await fetch(data.api+'/fx/'+fxBase+'/'+fxTarget+'/'+fxRange,{signal:AbortSignal.timeout(18000)});
-   if(!res.ok)throw Error();
-   const q=await res.json();if(!current())return;
+   const yearly=isCalendarYear(fxRange);
+   const q=yearly?await fxCalendarHistory(fxBase,fxTarget):await fetch(data.api+'/fx/'+fxBase+'/'+fxTarget+'/'+fxRange,{signal:AbortSignal.timeout(18000)}).then(res=>{
+     if(!res.ok)throw Error();
+     return res.json();
+   });
+   if(!current())return;
+   const points=yearly?q.points.filter(([time])=>new Date(time*1000).getUTCFullYear()===Number(fxRange)):q.points;
    if(!(q.rate>0))throw Error();
    fxRate=q.rate;converted();
    $('fxStamp').textContent='1 '+fxBase+' = '+q.rate.toLocaleString(undefined,{maximumSignificantDigits:7})+' '+fxTarget+' · '+new Date(q.time*1000).toLocaleString()+' · Quotes may be delayed';
-   const values=q.points.map(point=>point[1]);
+   const values=points.map(point=>point[1]);
    const low=Math.min(...values),high=Math.max(...values);
-   const extrema=q.extremes||(values.length?{low,high,lowTime:q.points[values.indexOf(low)][0],highTime:q.points[values.indexOf(high)][0],basis:'Observed chart closes'}:null);
-   $('fxGraph').innerHTML=(extrema?fxRangeBoxes(extrema):'')+chartLine(q.points,1,[],fxBase+' / '+fxTarget+' · '+fxRange);
-   enableChartScrub($('fxGraph'),q.points);
+   const extrema=q.extremes||(values.length?{low,high,lowTime:points[values.indexOf(low)][0],highTime:points[values.indexOf(high)][0],interval:yearly?'1mo':fxIntervals[fxRange],basis:yearly?'Observed monthly closes':'Observed chart closes'}:null);
+   $('fxGraph').innerHTML=(extrema?fxRangeBoxes(extrema):'')+chartLine(points,1,[],fxBase+' / '+fxTarget+' · '+fxRange);
+   enableChartScrub($('fxGraph'),points);
  }catch{if(current())$('fxGraph').textContent='Price history unavailable for this pair and period.'}
 }
 async function enterFx(){
@@ -130,6 +172,7 @@ fxPanel.onclick=e=>{
  const b=e.target.closest('button');if(!b)return;
  if(b.id==='fxSwap')[fxBase,fxTarget]=[fxTarget,fxBase];
  if(b.dataset.pair){fxBase='USD';fxTarget=b.dataset.pair}
+ if(b.hasAttribute('data-fx-calendar-retry')){showFxCalendar(fxBase,fxTarget);return}
  if(b.dataset.fxRange)fxRange=b.dataset.fxRange;
  showFx();
 };

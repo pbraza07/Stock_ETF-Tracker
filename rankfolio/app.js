@@ -489,6 +489,30 @@ function financialTiles(stock,future=false){
    return metric(period+(future?' price change':' return'),pct(value),performanceTone(value));
  }).join('')+'</div>';
 }
+function calendarPeriods(record,endYear,verified){
+ const periods={};
+ const closes=new Map();
+ const fmt=new Intl.DateTimeFormat('en-CA',{timeZone:record?.tz||'UTC',year:'numeric',month:'2-digit'});
+ const series=record?.series;
+ for(const point of series?.['20Y']||series?.['10Y']||[])closes.set(fmt.format(point[0]*1000),point);
+ for(let year=endYear;year>endYear-20;year--){
+   const prior=closes.get((year-1)+'-12'), last=closes.get(year+'-12');
+   const points=Array.from(closes.entries()).filter(([month])=>month.startsWith(year+'-')).map(([,point])=>point);
+   if(prior&&points.length)points.unshift(prior);
+   const change=verified ? verified[year] : prior?.[1]>0&&last?.[1]>0?(last[1]/prior[1]-1)*100:null;
+   periods[year]={points,base:prior?.[1],basis:'prior year-end close',change};
+ }
+ return periods;
+}
+function calendarControls(periods,active,attribute,open,label){
+ return '<details class="calendarReturns"'+(open?' open':'')+'><summary>'+label+'</summary><div class="ranges">'+
+   Object.keys(periods).reverse().map(year=>{
+     const {change,points}=periods[year];
+     return '<button '+attribute+'="'+year+'" class="'+performanceTone(change)+'" aria-pressed="'+(active===year)+'"'+
+       (!Number.isFinite(change)&&!points.length?' disabled':'')+'>'+year+'<b>'+pct(change)+'</b></button>';
+   }).join('')+'</div></details>';
+}
+const isCalendarYear=range=>/^\d{4}$/.test(range);
 function chartPeriod(range,record,liveQuote,settled){
  const daily=record?.series?.['1Y']||[];
  const zone=record?.tz||settled.tz;
@@ -521,14 +545,17 @@ function renderPriceChart(symbol, quoteData){
  const root=symbol.endsWith('=F')?symbol.slice(0,-2):null;
  const settled=root?data.futures[root].history:instrument(symbol).settled;
  const ranges=root?chartRanges:{...chartRanges,'20Y':'20 years'};
- if(!(activeRange in ranges))activeRange='1D';
+ const asset=root?data.futures[root].history:instrument(symbol);
+ const years=calendarPeriods(record,asset.cagrYear||data.cagrYear,asset.annualReturns);
+ const calendarOpen=host.querySelector('.calendarReturns')?.open||isCalendarYear(activeRange);
+ if(!(activeRange in ranges)&&!(activeRange in years))activeRange='1D';
  const periods=Object.fromEntries(Object.keys(ranges).map(id=>[id,chartPeriod(id,record,quoteData,settled)]));
- const {points,base,basis}=periods[activeRange];
+ const {points,base,basis}=years[activeRange]||periods[activeRange];
  host.innerHTML='<div class="ranges" aria-label="Price chart period">'+Object.entries(ranges).map(([id,label])=>{
    const period=periods[id],last=period.points.at(-1)?.[1];
    const change=period.base>0?(last/period.base-1)*100:null;
    return '<button data-period="'+id+'" class="'+performanceTone(change)+'" aria-pressed="'+(id===activeRange)+'">'+label+'<b>'+pct(change)+'</b></button>';
- }).join('')+'</div>';
+ }).join('')+'</div>'+calendarControls(years,activeRange,'data-period',calendarOpen,root?'Calendar-year price changes':'Calendar-year total returns');
  if(!points.length){
    host.insertAdjacentHTML('beforeend',record===null?'<button data-chart-retry>Retry price history</button>':record?'<p class="chartnote">Price history unavailable for this period.</p>':'<p class="chartnote">Loading price history…</p>');
  }
@@ -545,8 +572,9 @@ function renderPriceChart(symbol, quoteData){
    });
  }
  if(!points.length)return;
+ if(isCalendarYear(activeRange)&&!root)host.insertAdjacentHTML('beforeend','<p class="chartnote">Price chart for '+activeRange+' · annual total return includes distributions.</p>');
  const currency=record?.currency||settled.currency;
- const format=new Intl.DateTimeFormat('en-US',{timeZone:record?.tz||settled.tz,month:'short',year:'numeric',...(activeRange==='20Y'&&!record?.longRangeDaily?{}:{day:'numeric'}),...(['1D','5D'].includes(activeRange)?{hour:'numeric',minute:'2-digit',timeZoneName:'short'}:{})});
+ const format=new Intl.DateTimeFormat('en-US',{timeZone:record?.tz||settled.tz,month:'short',year:'numeric',...((activeRange==='20Y'&&!record?.longRangeDaily)||isCalendarYear(activeRange)?{}:{day:'numeric'}),...(['1D','5D'].includes(activeRange)?{hour:'numeric',minute:'2-digit',timeZoneName:'short'}:{})});
  if(activeRange==='20Y')host.insertAdjacentHTML('beforeend','<p class="chartnote">'+
    (record?.longRangeDaily?'Daily closes · available listing history':'Monthly closes · up to 20 years of available history')+'</p>');
  const priceLabel=root?pointPrice:n=>money(n,currency);
@@ -568,9 +596,10 @@ function renderPriceChart(symbol, quoteData){
    line.setAttribute('x1',px);line.setAttribute('x2',px);
    const delta=points[index][1]-base,percent=100*delta/base;
    const tone=performanceTone(delta);
-   const movement=(delta>0?'+':'')+priceLabel(delta)+' ('+pct(percent)+')'+(root?' · '+money(delta*multipliers[root])+' per long contract':' per share');
+   const movement=base>0?(delta>0?'+':'')+priceLabel(delta)+' ('+pct(percent)+')'+(root?' · '+money(delta*multipliers[root])+' per long contract':' per share'):'';
+
    const readout=host.querySelector('output');
-   readout.innerHTML='<span>'+esc(description)+'</span><strong class="'+tone+'">'+esc(movement)+'</strong><small>From '+basis+' · '+esc(priceLabel(base))+'</small>';
+   readout.innerHTML='<span>'+esc(description)+'</span>'+(movement?'<strong class="'+tone+'">'+esc(movement)+'</strong><small>From '+basis+' · '+esc(priceLabel(base))+'</small>':'');
    svg.dataset.tone=tone;
    marker.setAttribute('fill',tone==='gain'?'#08704c':tone==='loss'?'#aa343d':'#536472');
    svg.querySelector('polyline').setAttribute('stroke',marker.getAttribute('fill'));

@@ -50,7 +50,8 @@ for row in snapshot[snapshot.Type.isin(['Stock', 'ETF'])].fillna('').to_dict('re
     if row['Type'] == 'ETF' and symbol not in usd_funds:
         continue
     instruments = funds if row['Type'] == 'ETF' else stocks
-    instruments[symbol] = dict(kind=row['Type'], cagr=[annualized(row,n) for n in (1,5,10,20)],name=row['Name'], sector=row['Sector'], price=number(row['Price']),
+    individual = {year: number(row.get(str(year))) for year in range(end_year - 19, end_year + 1)}
+    instruments[symbol] = dict(kind=row['Type'], annualReturns=individual, cagr=[annualized(row,n) for n in (1,5,10,20)],name=row['Name'], sector=row['Sector'], price=number(row['Price']),
                           targets={key.lower():number(row.get('Price Target '+key)) for key in ('Low','Average','High')},
                           targetDate=row.get('Price Target Updated ET') or '', targetSource=row.get('Price Target Source') or '',
                           rating=row.get('Analyst Rating') or 'Not Rated', ratingSource=row.get('Rating Source') or '',

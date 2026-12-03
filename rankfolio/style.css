@@ -94,3 +94,9 @@ nav button[data-nav="etf-watch"] span:last-child{max-width:9ch}
 #watchTotals th:first-child{text-align:left}
 #watchTotals thead th{color:#475d57;font-size:.79rem}
 #watchTotals tbody tr:first-child{border-block:1px solid #d8e6e3;color:#155044;font-weight:750}
+
+.calendarReturns{margin:.65rem 0;padding:.55rem .65rem;border:1px solid #d8e6e3;border-radius:10px}
+.calendarReturns summary{cursor:pointer;font-weight:650}
+.calendarReturns .ranges{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:.55rem 0 0}
+.calendarReturns button b{display:block;margin-top:2px}
+.calendarReturns button:disabled{opacity:.6;cursor:default}

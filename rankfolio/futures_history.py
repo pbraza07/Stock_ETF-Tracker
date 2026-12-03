@@ -7,10 +7,27 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from price_history import download, observations
+from long_history import extend_price_history
 from quotes import FUTURES
 
 BASELINE = Path(__file__).with_name("futures_history.json.gz")
 ZONE = ZoneInfo("America/New_York")
+
+
+def add_calendar(record, monthly):
+    trade = datetime.fromisoformat(record.get("sessionDate") or record["trade"]).date()
+    end_year = trade.year - 1
+    zone = ZoneInfo(record["tz"])
+    ends = {}
+    for stamp, price in monthly:
+        day = datetime.fromtimestamp(stamp, zone).date()
+        if day.month == 12 and day.year <= end_year:
+            ends[day.year] = price
+    record["series"]["20Y"] = extend_price_history(record, monthly)
+    record["annualReturns"] = {year: 100 * (ends[year] / ends[year-1] - 1)
+                               for year in range(end_year-19, end_year+1)
+                               if year in ends and year-1 in ends and ends[year-1] > 0}
+    return record
 
 
 def snapshot(root):
@@ -43,10 +60,11 @@ def snapshot(root):
     def period_change(cutoff):
         base = next((p[1] for p in reversed(bars) if local(p).date() <= cutoff), None)
         return 100*(intraday[-1][1]/base-1) if base else None
-    return dict(tz=ZONE.key, currency="USD", series=series, prev=previous[1],
+    record = dict(tz=ZONE.key, currency="USD", series=series, prev=previous[1],
                 prevDate=local(previous).date().isoformat(), close=last[1], trade=local(last).date().isoformat(),
                 sessionDate=trade.isoformat(), cagr=cagr, cagrYear=year, returns=[period_change(trade-timedelta(days=n)) for n in (30,91,183)]
                 + [period_change(trade.replace(month=1,day=1)-timedelta(days=1))])
+    return add_calendar(record, monthly)
 
 
 def publish(futures, out):
@@ -58,7 +76,11 @@ def publish(futures, out):
                 return root, record
         except (OSError, ValueError, KeyError, IndexError, TypeError):
             pass
-        return root, baseline[root]
+        record = baseline[root]
+        try:
+            return root, add_calendar(record, observations(download(root+"=F", "max", "1mo")))
+        except (OSError, ValueError, KeyError, IndexError, TypeError):
+            return root, record
     with ThreadPoolExecutor(max_workers=3) as pool:
         for root, record in pool.map(refresh, FUTURES):
             (out/"charts"/(root+"=F.json")).write_text(json.dumps(record,separators=(",",":")))
