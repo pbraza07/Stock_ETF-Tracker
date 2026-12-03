@@ -50,7 +50,9 @@ def performance(raw, today, monthly=None):
         change = value / peak - 1
         if change < drawdown:
             trough, drawdown = day.isoformat(), change
-    return dict(cagrYear=end_year, cagr=[round(x * 100, 4) if x is not None else None for x in yearly],
+    individual = {year: round(100 * (year_ends[year] / year_ends[year-1] - 1), 4)
+                  for year in range(end_year-19, end_year+1) if year in year_ends and year-1 in year_ends}
+    return dict(annualReturns=individual, cagrYear=end_year, cagr=[round(x * 100, 4) if x is not None else None for x in yearly],
                 returns=[trailing(1), trailing(3), trailing(6),
                          round((values[-1] / prev_year_end - 1) * 100, 4) if prev_year_end else None],
                 drawdown={'value': round(drawdown * 100, 4), 'trough': trough} if len(days) > 1 else None)
