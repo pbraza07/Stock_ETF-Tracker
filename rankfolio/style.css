@@ -87,3 +87,10 @@ nav button[data-nav="etf-watch"] span:last-child{max-width:9ch}
 .holdingsPanel>a{display:block}
 
 .additionalHoldings summary{padding:8px 0}
+
+#watchTotals{margin:0 0 .9rem;padding:.5rem .75rem;border:1px solid #d8e6e3;border-radius:12px;background:#f6faf9}
+#watchTotals table{width:100%;border-collapse:collapse;font-size:.91rem;font-variant-numeric:tabular-nums}
+#watchTotals th,#watchTotals td{padding:.35rem .25rem;text-align:right}
+#watchTotals th:first-child{text-align:left}
+#watchTotals thead th{color:#475d57;font-size:.79rem}
+#watchTotals tbody tr:first-child{border-block:1px solid #d8e6e3;color:#155044;font-weight:750}

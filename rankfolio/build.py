@@ -42,9 +42,13 @@ def annualized(row, years):
         return None
     return round((math.prod(1+r/100 for r in returns)**(1/years)-1)*100, 2)
 
+catalog = public_catalog(currency='USD')
+usd_funds = {row[0] for row in catalog['rows']}
 stocks, funds = {}, {}
 for row in snapshot[snapshot.Type.isin(['Stock', 'ETF'])].fillna('').to_dict('records'):
     symbol = row['Symbol']
+    if row['Type'] == 'ETF' and symbol not in usd_funds:
+        continue
     instruments = funds if row['Type'] == 'ETF' else stocks
     instruments[symbol] = dict(kind=row['Type'], cagr=[annualized(row,n) for n in (1,5,10,20)],name=row['Name'], sector=row['Sector'], price=number(row['Price']),
                           targets={key.lower():number(row.get('Price Target '+key)) for key in ('Low','Average','High')},
@@ -151,9 +155,8 @@ for root in FUTURES:
 publish_futures_history(futures, OUT)
 payload = dict(futures=futures,cagrYear=end_year,stocks=stocks,funds=funds,groups=groups,dates=dates,updated=meta['updated_at_display_et'],
                api=os.environ.get('RANKFOLIO_QUOTE_URL','').rstrip('/'))
-catalog = public_catalog()
 (OUT/'etf-catalog.json').write_text(json.dumps(catalog, ensure_ascii=False, allow_nan=False, separators=(',', ':')))
-print('RankFolio Yahoo ETF catalog:', len(catalog['rows']))
+print('RankFolio USD ETF catalog:', len(catalog['rows']))
 (OUT/'market.json').write_text(json.dumps(payload,allow_nan=False,separators=(',',':')))
 print('RankFolio stocks:',len(stocks),'ETFs:',len(funds),'ranking rows:',[len(g) for g in groups])
 

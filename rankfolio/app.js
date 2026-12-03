@@ -179,7 +179,7 @@ function loadEtfCatalog(){
    const fields=Object.fromEntries(payload.fields.map((field,i)=>[field,i]));
    for(const row of payload.rows){
      const symbol=row[fields.symbol];
-     if(data.stocks[symbol]||data.funds[symbol])continue;
+     if(row[fields.currency]!=='USD'||data.stocks[symbol]||data.funds[symbol])continue;
      const time=row[fields.time], tz=row[fields.tz]||'UTC';
      const date=Number.isFinite(time)?new Date(time*1000).toISOString().slice(0,10):'';
      const dividendYield=row[fields.dividendYield];
@@ -191,8 +191,28 @@ function loadEtfCatalog(){
    catalogReady=true;
  }).catch(()=>{catalogError=true}).finally(()=>{
    catalogRequest=null;
-   if(etfsOpen)update();
+   if(etfsOpen||watch)update();
  });
+}
+function watchlistCounts(stocks,funds,futures,bookmarks){
+ const rootSymbols=Object.keys(futures).map(root=>'/'+root);
+ const groups=[['Stocks',Object.keys(stocks)],['USD ETFs',Object.keys(funds)],['Futures',rootSymbols]];
+ return groups.map(([label,symbols])=>[label,symbols.filter(symbol=>bookmarks.has(symbol)).length,symbols.length]);
+}
+function renderWatchTotals(){
+ const section=$('watchTotals');
+ section.hidden=!watch;
+ if(!watch)return;
+ const rows=watchlistCounts(data.stocks,data.funds,data.futures,saved);
+ const totals=rows.reduce((sum,[,saved,tracked])=>[sum[0]+saved,sum[1]+tracked],[0,0]);
+ rows.unshift(['Total assets',...totals]);
+ const format=new Intl.NumberFormat('en-US');
+ const count=(value,needsCatalog)=>needsCatalog&&!catalogReady?(catalogError?'Unavailable':'Loading…'):format.format(value);
+ section.innerHTML='<table><thead><tr><th scope="col">Asset type</th><th scope="col">Saved</th><th scope="col">Tracked</th></tr></thead><tbody>'+
+   rows.map(([label,bookmarked,tracked])=>{
+     const needsCatalog=label==='USD ETFs'||label==='Total assets';
+     return '<tr><th scope="row">'+label+'</th><td>'+count(bookmarked,needsCatalog)+'</td><td>'+count(tracked,needsCatalog)+'</td></tr>';
+   }).join('')+'</tbody></table>';
 }
 const fundHistoryRequests=new Map();
 const fundHistoryAttempts=new Map();
@@ -374,7 +394,8 @@ function fundCard(symbol, fund){
 }
 function update(){
  if(!data)return;
- if(etfsOpen&&!catalogReady&&!catalogRequest&&!catalogError)loadEtfCatalog();
+ if((etfsOpen||watch)&&!catalogReady&&!catalogRequest&&!catalogError)loadEtfCatalog();
+ renderWatchTotals();
  scheduleQuotes();scheduleSignalScan();fxPanel.hidden=!fxOpen;settingsPanel.hidden=!settingsOpen;
  document.body.classList.toggle('changes-view',changesOpen||fxOpen||settingsOpen);
  futuresPanel.hidden=!futuresOpen;
@@ -410,11 +431,11 @@ function update(){
  if(sort!=='score')pool=sortRows(pool,{...data.stocks,...data.funds},sort);
  visible=pool.filter(r=>!query||(r.symbol+' '+name(r.symbol)+(etfsOpen?' '+(data.funds[r.symbol]?.exchange||''):'')).toLowerCase().includes(query));
  controls.querySelector('summary').textContent=etfsOpen?'About ETF data':'How stocks are ranked';
- $('rankGuide').textContent=etfsOpen?'ETFs are grouped by fund category. The 10-year return sort uses the annualized return shown on the card. ETF prices, historical returns and available fund data are sourced from Yahoo Finance. Distribution yield uses the reported yield when available, with trailing distributions divided by snapshot price as a fallback. Missing values appear last.':criteria[mode]+' '+ 'All tracked sector stocks are included. '+'Each badge shows the selected model’s score rank within the selected sector scope. Sorting, searching and opening the watchlist preserve that rank. Daily return sorts the dated MarketScope snapshot’s one-day total return, highest or lowest first. Target sorts use the dated snapshot price and analyst targets. The 10-year return sort uses the annualized return shown on the card. Dividend yield uses trailing 12-month cash distributions divided by the snapshot price. Dividend ex-date sorts use the next announced ex-date or the latest reported ex-date. Equal values are ordered by ticker. Missing values appear last.';
+ $('rankGuide').textContent=etfsOpen?'ETF listings are quoted in U.S. dollars and grouped by fund category. The 10-year return sort uses the annualized return shown on the card. ETF prices, historical returns and available fund data are sourced from Yahoo Finance. Distribution yield uses the reported yield when available, with trailing distributions divided by snapshot price as a fallback. Missing values appear last.':criteria[mode]+' '+ 'All tracked sector stocks are included. '+'Each badge shows the selected model’s score rank within the selected sector scope. Sorting, searching and opening the watchlist preserve that rank. Daily return sorts the dated MarketScope snapshot’s one-day total return, highest or lowest first. Target sorts use the dated snapshot price and analyst targets. The 10-year return sort uses the annualized return shown on the card. Dividend yield uses trailing 12-month cash distributions divided by the snapshot price. Dividend ex-date sorts use the next announced ex-date or the latest reported ex-date. Equal values are ordered by ticker. Missing values appear last.';
  if(!visible.some(r=>r.symbol===selected))selected=visible[0]?.symbol||'';
  $('heading').textContent=watch?(etfsOpen?'ETF Watchlist':'Watchlist'):(etfsOpen?'ETFs':'Top Stocks Today');
  $('stamp').textContent=etfsOpen?
-   (catalogReady?new Intl.NumberFormat('en-US').format(Object.keys(data.funds).length)+' ETFs · Yahoo Finance':
+   (catalogReady?new Intl.NumberFormat('en-US').format(Object.keys(data.funds).length)+' USD ETFs · Yahoo Finance':
     catalogError?'ETF catalog unavailable. Refresh to retry.':'Loading the Yahoo Finance ETF catalog…'):
    'MarketScope · '+rankingDate(data.dates[mode]);
  document.querySelector('[data-etfs]').setAttribute('aria-pressed',etfsOpen);

@@ -105,9 +105,11 @@ def refresh_catalog():
     print(f'{len(combined):,} Yahoo ETFs across {len(result["exchanges"])} exchanges; {len(completed)}/{len(exchanges)} exchange scans completed')
 
 
-def public_catalog():
+def public_catalog(currency=None):
     data = load_catalog()
-    rows = {row[0]: row for rows in data.get('exchanges', {}).values() for row in rows}
+    currency_index = data['fields'].index('currency')
+    rows = {row[0]: row for group in data.get('exchanges', {}).values() for row in group
+            if currency is None or row[currency_index] == currency}
     return {'fields': data['fields'], 'asOf': data.get('asOf'), 'rows': [rows[key] for key in sorted(rows)]}
 
 
