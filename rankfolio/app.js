@@ -44,6 +44,7 @@ function targetMetrics(stock){
  return {price,low:low>0?low:null,average,high,upside,difference};
 }
 function formatScore(value){return Number.isFinite(value)?value+'/100':'—'}
+const cagrPeriods=[1,5,10,20];
 const sortFields={
  score:{label:'Model score',value:(stock,row)=>row.score,format:v=>Number.isFinite(v)?v.toFixed(2)+'/100':'—'},
  technical:{stockOnly:true,label:'Technical grade',value:(_stock,row)=>technicalScore(scoreReadings(row.symbol)),format:v=>Number.isFinite(v)?v+'/100':'—'},
@@ -56,6 +57,7 @@ const sortFields={
  dividendDate:{label:'Dividend ex-date',date:true,value:stock=>Date.parse(stock.dividend?.exDate),format:v=>Number.isFinite(v)?rankingDate(v):'—'},
  dividendPayDate:{label:'Dividend payment date',date:true,value:stock=>Date.parse(stock.dividend?.payDate),format:v=>Number.isFinite(v)?rankingDate(v):'—'},
  daily:{label:'Daily return',value:stock=>stock.change,format:pct},
+ cagr10:{label:'10-year return (CAGR)',value:stock=>stock.cagr?.[cagrPeriods.indexOf(10)],format:pct},
  lowTarget:{stockOnly:true,label:'Low target',value:stock=>targetMetrics(stock).low,format:money},
  spread:{stockOnly:true,label:'Price − low target',value:stock=>targetMetrics(stock).difference,format:v=>(v>0?'+':'')+money(v)},
  upside:{stockOnly:true,label:'Avg. target upside',value:stock=>targetMetrics(stock).upside,format:pct}
@@ -85,8 +87,11 @@ $('ordering').addEventListener('change',()=>{limit=18;update()});
 let changesOpen=false, historyFilter='All changes';
 const histories=new Map(), loadingHistory=new Set(), failedHistory=new Set();
 function cagrCard(stock,future=false){
- const cells=[1,5,10,20].map((years,i)=>'<span class="'+performanceTone(stock.cagr?.[i])+'">'+years+'Y<b>'+pct(stock.cagr?.[i])+'</b></span>').join('');
- return '<span class="cagr"><small>'+(future?'Annualized price change':'Annualized return')+' · through Dec '+(stock.cagrYear||data.cagrYear)+'</small><span class="cagr-grid">'+cells+'</span></span>';
+ const cells=cagrPeriods.map((years,i)=>{
+   const value=stock.cagr?.[i], missing=Number.isFinite(value)?'':' title="Insufficient history for this period"';
+   return '<span class="'+performanceTone(value)+'"'+missing+'>'+years+'Y<b>'+pct(value)+'</b></span>';
+ }).join('');
+ return '<span class="cagr"><small>'+(future?'Annualized price change':'Annualized return (CAGR)')+' · through Dec '+(stock.cagrYear||data.cagrYear)+'</small><span class="cagr-grid">'+cells+'</span></span>';
 }
 const historyPanel=document.createElement('section');
 historyPanel.hidden=true;
@@ -196,7 +201,7 @@ function stockQuoteLine(symbol){
  const date=earnings?rankingDate(earnings.date):'Unavailable';
  const status=earnings?.status;
  const earningsBadge=d.kind==='ETF'?'':'<span class="cardEarnings"><small>Next earnings</small><strong>'+esc(date)+'</strong>'+(status?'<small>'+esc(status)+'</small>':'')+'</span>';
- return '<span class="stockQuoteSummary"><span class="prices"><b class="price">'+money(q?.price??d.price,q?.currency||'USD')+'</b>'+pill(pct(change),change)+'</span><span class="cardCalendar">'+dividendCard(d)+earningsBadge+'</span></span><span class="small">'+esc(stamp)+'</span>'+rollingRanges(d,q);
+ return '<span class="stockQuoteSummary"><span class="prices"><b class="price">'+money(q?.price??d.price,q?.currency||'USD')+'</b>'+pill(pct(change),change)+'</span><span class="cardCalendar">'+dividendCard(d)+earningsBadge+'</span></span><span class="small">'+esc(stamp)+'</span>'+cagrCard(d)+rollingRanges(d,q);
 }
 function detailVisible(){
  return !settingsOpen&&!fxOpen&&!changesOpen&&(!matchMedia('(max-width:760px)').matches||document.body.classList.contains('detail-open'));
@@ -285,7 +290,7 @@ function fundFacts(fund){
  return '<span class="card-facts">'+assets+exposure+'</span>';
 }
 function fundCard(symbol, fund){
- return '<div class="card '+(symbol===selected?'active':'')+'"><button class="open" data-open="'+esc(symbol)+'"><span class="row"><span class="rank">ETF</span><span><span class="company">'+esc(name(symbol))+'</span><br><span class="ticker">'+esc(symbol)+' · '+esc(fund.sector)+'</span></span></span><span data-quote="'+esc(symbol)+'">'+stockQuoteLine(symbol)+'</span>'+fundFacts(fund)+cagrCard(fund)+'</button>'+save(symbol)+'</div>';
+ return '<div class="card '+(symbol===selected?'active':'')+'"><button class="open" data-open="'+esc(symbol)+'"><span class="row"><span class="rank">ETF</span><span><span class="company">'+esc(name(symbol))+'</span><br><span class="ticker">'+esc(symbol)+' · '+esc(fund.sector)+'</span></span></span><span data-quote="'+esc(symbol)+'">'+stockQuoteLine(symbol)+'</span>'+fundFacts(fund)+'</button>'+save(symbol)+'</div>';
 }
 function update(){
  if(!data)return;
@@ -324,7 +329,7 @@ function update(){
  if(sort!=='score')pool=sortRows(pool,{...data.stocks,...data.funds},sort);
  visible=pool.filter(r=>!query||(r.symbol+' '+name(r.symbol)).toLowerCase().includes(query));
  controls.querySelector('summary').textContent=etfsOpen?'About ETF data':'How stocks are ranked';
- $('rankGuide').textContent=etfsOpen?'ETFs are grouped by fund category. Dividend yield uses trailing 12-month cash distributions divided by the snapshot price. Missing values appear last.':criteria[mode]+' '+ 'All tracked sector stocks are included. '+'Each badge shows the selected model’s score rank within the selected sector scope. Sorting, searching and opening the watchlist preserve that rank. Daily return sorts the dated MarketScope snapshot’s one-day total return, highest or lowest first. Target sorts use the dated snapshot price and analyst targets. Dividend yield uses trailing 12-month cash distributions divided by the snapshot price. Dividend ex-date sorts use the next announced ex-date or the latest reported ex-date. Equal values are ordered by ticker. Missing values appear last.';
+ $('rankGuide').textContent=etfsOpen?'ETFs are grouped by fund category. The 10-year return sort uses the annualized return shown on the card. Dividend yield uses trailing 12-month cash distributions divided by the snapshot price. Missing values appear last.':criteria[mode]+' '+ 'All tracked sector stocks are included. '+'Each badge shows the selected model’s score rank within the selected sector scope. Sorting, searching and opening the watchlist preserve that rank. Daily return sorts the dated MarketScope snapshot’s one-day total return, highest or lowest first. Target sorts use the dated snapshot price and analyst targets. The 10-year return sort uses the annualized return shown on the card. Dividend yield uses trailing 12-month cash distributions divided by the snapshot price. Dividend ex-date sorts use the next announced ex-date or the latest reported ex-date. Equal values are ordered by ticker. Missing values appear last.';
  if(!visible.some(r=>r.symbol===selected))selected=visible[0]?.symbol||'';
  $('heading').textContent=watch?(etfsOpen?'ETF Watchlist':'Watchlist'):(etfsOpen?'ETFs':'Top Stocks Today');
  $('stamp').textContent='MarketScope · '+rankingDate(data.dates[etfsOpen?0:mode]);
@@ -334,7 +339,7 @@ function update(){
  $('cards').innerHTML=visible.slice(0,limit).map(r=>{
  const s=r.symbol,d=instrument(s);
  if(d.kind==='ETF')return fundCard(s,d);
- return '<div class="card '+(s===selected?'active':'')+'"><button class="open" data-open="'+esc(s)+'"><span class="row"><span class="rank" title="'+modelNames[mode]+' model rank">'+(r.rank?'#'+r.rank:'—')+'</span>'+logo(s)+'<span><span class="company">'+esc(name(s))+'</span><br><span class="ticker">'+esc(s)+' · '+esc(r.sector)+'</span></span><span data-signal="'+esc(s)+'">'+cardSignal(signalCache.get(s)?.value)+'</span></span><span data-quote="'+esc(s)+'">'+stockQuoteLine(s)+'</span><span data-scorecard="'+esc(s)+'">'+scoreBox(s)+'</span><span class="card-facts">'+analystBadge(d)+'<span class="cap-chip">Market cap <b>'+esc(d.cap>0?compactDollars.format(d.cap):'—')+'</b></span></span>'+targetTiles(d)+'<span class="small">Targets and ranking use '+money(d.price)+' snapshot · '+esc(d.date||'unavailable')+'</span><span class="driver"><b>Ranking driver</b> · '+esc(driver(r))+'</span>'+cagrCard(d)+'</button>'+strategyBoxes(s)+save(s)+'</div>'
+ return '<div class="card '+(s===selected?'active':'')+'"><button class="open" data-open="'+esc(s)+'"><span class="row"><span class="rank" title="'+modelNames[mode]+' model rank">'+(r.rank?'#'+r.rank:'—')+'</span>'+logo(s)+'<span><span class="company">'+esc(name(s))+'</span><br><span class="ticker">'+esc(s)+' · '+esc(r.sector)+'</span></span><span data-signal="'+esc(s)+'">'+cardSignal(signalCache.get(s)?.value)+'</span></span><span data-quote="'+esc(s)+'">'+stockQuoteLine(s)+'</span><span data-scorecard="'+esc(s)+'">'+scoreBox(s)+'</span><span class="card-facts">'+analystBadge(d)+'<span class="cap-chip">Market cap <b>'+esc(d.cap>0?compactDollars.format(d.cap):'—')+'</b></span></span>'+targetTiles(d)+'<span class="small">Targets and ranking use '+money(d.price)+' snapshot · '+esc(d.date||'unavailable')+'</span><span class="driver"><b>Ranking driver</b> · '+esc(driver(r))+'</span></button>'+strategyBoxes(s)+save(s)+'</div>'
  }).join('')||'<p class="empty">'+(etfsOpen?(watch?'No saved ETFs match these filters.':'No ETFs match these filters.'):watch&&!saved.size?'Save a stock or ETF using its bookmark to see it here.':!rows.length?'No completed MarketScope run is available for this ranking.':'No stocks match these filters.')+'</p>';
  if(watch&&!etfsOpen){
    const roots=Object.keys(futureNames).filter(root=>saved.has('/'+root)&&sector==='All sectors'&&('/'+root+' '+futureNames[root]).toLowerCase().includes(query));
@@ -525,7 +530,7 @@ function detail(){
  const companyHeader=fund?identity+fundFacts(d)+dividendCard(d,true):identity+tabs+'<div class="detailCalendar">'+dividendCard(d,true)+
    earningsCard(next||undefined)+'</div>'+extra+strategyBoxes(s);
  if(!fund&&companyView==='business'){
-   $('detail').innerHTML=companyHeader+'<section class="businessPanel"><h3>What the company does</h3><p>'+esc(d.business||cnn.summary||'A business description is currently unavailable.')+'</p>'+(cnn.summary?'<p>'+esc(d.business?cnn.summary:'')+' <a href="'+esc(cnn.url)+'">CNN Markets ↗</a></p>':'')+'</section>';
+   $('detail').innerHTML=companyHeader+cagrCard(d)+'<section class="businessPanel"><h3>What the company does</h3><p>'+esc(d.business||cnn.summary||'A business description is currently unavailable.')+'</p>'+(cnn.summary?'<p>'+esc(d.business?cnn.summary:'')+' <a href="'+esc(cnn.url)+'">CNN Markets ↗</a></p>':'')+'</section>';
    return;
  }
  const q=quotes.get(s)?.value, currency=q?.currency||'USD',delta=q?.prev>0?q.price-q.prev:null,move=delta!==null?delta/q.prev*100:null;
@@ -535,10 +540,10 @@ function detail(){
  const cc=settled.prev>0?(settled.close/settled.prev-1)*100:null;
  const today=new Intl.DateTimeFormat('en-CA',{timeZone:d.settled.tz,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
  const tile=(label,value,date='',tone='')=>'<div class="tile '+tone+'"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong><small>'+esc(date)+'</small></div>';
- const common=companyHeader+'<p class="muted">'+esc(q?q.status+' · '+q.trade+' '+fmtTime(q.time)+' ET · regular-session quote · May be delayed':'MarketScope snapshot · '+(d.date||data.updated))+'</p><div class="headline"><div>'+(q?'Current price':'Snapshot price')+'<div class="price">'+money(q?.price??d.price,currency)+'</div></div><div>'+(q?'Day change':'1D total return')+'<br>'+pill(q?(delta!==null?((delta>0?'+':'')+money(delta,currency)+' ('+pct(move)+')'):'—'):pct(d.change),q?delta:d.change)+'</div></div><div class="tiles">'+tile('Previous close',money(settled.prev,currency),settled.prevDate)+tile(settled.trade===today?'Today’s close':'Latest close',money(settled.close,currency),settled.trade)+tile('Closing change',pct(cc),'',performanceTone(cc))+'</div>'+rollingRanges(d,q);
+ const common=companyHeader+'<p class="muted">'+esc(q?q.status+' · '+q.trade+' '+fmtTime(q.time)+' ET · regular-session quote · May be delayed':'MarketScope snapshot · '+(d.date||data.updated))+'</p><div class="headline"><div>'+(q?'Current price':'Snapshot price')+'<div class="price">'+money(q?.price??d.price,currency)+'</div></div><div>'+(q?'Day change':'1D total return')+'<br>'+pill(q?(delta!==null?((delta>0?'+':'')+money(delta,currency)+' ('+pct(move)+')'):'—'):pct(d.change),q?delta:d.change)+'</div></div><div class="tiles">'+tile('Previous close',money(settled.prev,currency),settled.prevDate)+tile(settled.trade===today?'Today’s close':'Latest close',money(settled.close,currency),settled.trade)+tile('Closing change',pct(cc),'',performanceTone(cc))+'</div>'+cagrCard(d)+rollingRanges(d,q);
  const stockResearch=fund?'':'<section data-scorecard="'+esc(s)+'" data-expanded>'+scoreBox(s,true)+'</section><section id="priceChart"></section><section id="signalDetail"></section>'+'<section class="reason">'+analystBadge(d)+'<small class="rating-source">'+esc([displayedSource(d.ratingSource),d.ratingDate].filter(v=>v&&v!=='—').join(' · '))+'</small><h3>'+(r.rank?modelNames[mode]+' rank #'+r.rank:'Outside '+modelNames[mode]+' rankings')+'</h3><small>'+esc(($('sector').value==='All sectors'?'All sectors':r.sector)+(' · '+selectedField.label+' '+detailSortValue))+'</small><p><b>Ranking driver</b> · '+esc(driver(r))+'</p>'+drawdownSummary(d.drawdown)+'</section>';
  const stockFinancials=fund?'':'<details><summary>More financials &amp; methodology</summary>'+financialTiles(d)+'<p>'+esc($('rankGuide').textContent)+'</p><p>Snapshot updated '+esc(data.updated)+'</p></details>';
- $('detail').innerHTML=common+(fund?'<section id="priceChart"></section><section class="reason">'+drawdownSummary(d.drawdown)+'</section>':stockResearch)+cagrCard(d)+(fund?financialTiles(d)+'<section class="holdingsPanel" id="fundHoldings"></section>':stockFinancials);
+ $('detail').innerHTML=common+(fund?'<section id="priceChart"></section><section class="reason">'+drawdownSummary(d.drawdown)+'</section>':stockResearch)+(fund?financialTiles(d)+'<section class="holdingsPanel" id="fundHoldings"></section>':stockFinancials);
  if(!matchMedia('(max-width:760px)').matches||document.body.classList.contains('detail-open')){renderPriceChart(s,q);if(fund)renderFundHoldings(s);else drawSignalDetail()}
 }
 function closeDetail(){document.body.classList.remove('detail-open');if(location.hash)history.replaceState(null,'',location.pathname+location.search)}
