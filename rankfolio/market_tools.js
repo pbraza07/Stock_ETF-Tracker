@@ -435,8 +435,15 @@ function newestUpdate(values){
  return values.filter(v=>v&&Number.isFinite(new Date(v).getTime()))
    .reduce((latest,v)=>!latest||new Date(v)>new Date(latest)?v:latest,null);
 }
+const quoteChecks={
+ stock:['/quote/AAPL','AAPL'],
+ etf:['/quote/SPY','SPY'],
+ future:['/futures/ES','E-mini S&P 500'],
+};
+const checkedQuotes={};
+let publishedUpdates, dataCheckPending, lastDataCheck=0, lastReferenceCheck=0;
 function renderDataUpdates(){
- const stamps=data.dataUpdates||{};
+ const stamps=publishedUpdates||data.dataUpdates||{};
  const stocks=Object.entries(data.stocks), funds=Object.entries(data.funds);
  const instruments=[...stocks,...funds];
  const loadedQuote=entries=>Math.max(0,...entries.map(([symbol])=>quotes.get(symbol)?.value.time||0));
@@ -446,8 +453,9 @@ function renderDataUpdates(){
    ['Market snapshot',stamps.snapshot,'Snapshot created'],
    ...modelNames.map((name,i)=>[name,(stamps.rankings||data.dates)[i],'Ranking data as of']),
    ['Ranking change history',newestUpdate(stamps.changes||[]),'Newest recorded observation'],
-   ['Stock quotes',loadedQuote(stocks),'Newest quote loaded on this device'],
-   ['ETF quotes',loadedQuote(funds),'Newest quote loaded on this device'],
+   ...[['Stock quotes','stock',stocks],['ETF quotes','etf',funds]].map(([label,key,entries])=>[
+     label,checkedQuotes[key]||loadedQuote(entries),checkedQuotes[key]?'Quote check · '+quoteChecks[key][1]:'Newest quote loaded on this device',
+   ]),
    ['Stock charts & price history',latestHistory(stocks),'Latest completed session'],
    ['ETF charts & price history',latestHistory(funds),'Latest completed session'],
    ['Weekly trading ranges',newestUpdate(instruments.map(([symbol,item])=>(quotes.get(symbol)?.value.weeklyRanges||item.weeklyRanges)?.through)),'Prices through'],
@@ -460,7 +468,7 @@ function renderDataUpdates(){
    ['Dividends, distributions & yield inputs',newestUpdate(instruments.map(([,item])=>item.dividend?.trailingAsOf)),'Latest trailing payout data through'],
    ['ETF catalog',stamps.catalog,'Catalog published'],
    ['ETF holdings & allocations',stamps.holdings,'Latest dated holdings snapshot'],
-   ['Futures quotes',Math.max(0,...histories.map(item=>item.time||0)),'Newest contract quote'],
+   ['Futures quotes',checkedQuotes.future||Math.max(0,...histories.map(item=>item.time||0)),checkedQuotes.future?'Quote check · '+quoteChecks.future[1]:'Newest contract quote loaded'],
    ['Futures price history',newestUpdate(histories.map(item=>item.history?.trade)),'Latest completed session'],
    ['Currency quotes & charts',fxUpdate?.time,fxUpdate?'Latest quote checked for '+fxUpdate.pair:'Awaiting a currency quote'],
    ['Currency reference rates',fxDaily?.time_last_update_unix,'Provider’s daily update'],
@@ -469,7 +477,7 @@ function renderDataUpdates(){
  const format=value=>!value?'Unavailable':typeof value==='number'?changeTime.format(value*1000):
    /^\d{4}$/.test(value)?value:/^\d{4}-\d{2}-\d{2}$/.test(value)?rankingDate(value):changeTime.format(new Date(value));
  return '<section class="dataUpdates" aria-labelledby="dataUpdatesHeading"><h2 id="dataUpdatesHeading">Data Updates</h2>'+
-   '<p class="small">Latest available dates by dataset. Individual symbols can have older data. Times are Eastern.</p><dl>'+
+   '<p class="small">Quotes are checked about every two minutes while this tab is open and can be delayed. Published dates advance when a new dataset or scan is available. Times are Eastern.</p><dl>'+
    rows.map(([label,stamp,basis])=>'<div><dt>'+esc(label)+'<small>'+esc(basis)+'</small></dt><dd>'+esc(format(stamp))+'</dd></div>').join('')+'</dl></section>';
 }
 function renderMonitor(){
@@ -488,27 +496,47 @@ function renderMonitor(){
  const tile=(label,value,tone='')=>'<div class="tile '+tone+'"><span>'+label+'</span><strong>'+esc(value??'—')+'</strong></div>';
  settingsPanel.innerHTML=scoreSettings()+alertFrequencySettings()+'<h2>Signal Engine Monitor</h2><div class="monitorTiles">'+tile('Engine status',state)+tile('Stocks monitored',scan?count+' / '+scan.universe:'—')+tile('BUY signals today',today?scan.signals?.BUY:null,'gain')+tile('SELL signals today',today?scan.signals?.SELL:null,'loss')+tile('Last successful scan',stamp(scan?.lastSuccess||(count?scan.finished:null)))+tile('Next scheduled scan',stamp(next))+'</div><p class="small">Scans scheduled every 15 minutes during market hours. The scheduler can run late.</p><dl class="monitorChecks"><dt>Market data, last scan</dt><dd>'+(!scan?'Awaiting scan':scan.rateLimited?'Rate limited':count===scan.universe&&scan.complete===scan.universe?'Connected':count?'Partial coverage':'Unavailable')+'</dd><dt>Notification service</dt><dd>'+(pushStatus?.configured?'Configured':pushStatus===false?'Unavailable':'Checking')+'</dd><dt>Failed notifications</dt><dd>'+esc(pushStatus?.failed??'—')+'</dd></dl><p class="small">Delivery failures in the last 24 hours recorded by the current service instance.</p><div class="monitorActions"><button id="alertToggle" aria-pressed="'+alertsEnabled+'">'+(alertsEnabled?'Disable':'Enable')+' device notifications</button><button id="testSignal">Send test notification</button><a class="monitorRun" href="https://github.com/pbraza07/Stock_ETF-Tracker/actions/workflows/rankfolio_monitor.yml" target="_blank" rel="noopener">Run scanner now ↗</a><button id="refreshMonitor">Refresh</button></div><p class="small">On GitHub, select Run workflow while signed into an account with repository access.</p><p role="status">'+esc(pushMessage)+'</p>'+renderDataUpdates();
 }
-let monitorRequest=0, lastReferenceCheck=0;
-async function refreshMonitor(){
- const request=++monitorRequest;
- if(Date.now()-lastReferenceCheck>=300000){
+async function loadUpdateJSON(url){
+ const response=await fetch(url,{signal:AbortSignal.timeout(18000),cache:'no-cache'});
+ if(!response.ok)throw Error();
+ return response.json();
+}
+function refreshDataUpdates(force){
+ if(dataCheckPending||(!force&&Date.now()-lastDataCheck<120000))return;
+ lastDataCheck=Date.now();
+ const [base,target]=fxBase===fxTarget?['USD','BRL']:[fxBase,fxTarget];
+ const pair=base+' / '+target;
+ const checks=Object.entries(quoteChecks).map(([key,[path]])=>
+   loadUpdateJSON(data.api+path).then(q=>{
+     if(Number.isFinite(q.time)&&q.time>0)checkedQuotes[key]=Math.max(checkedQuotes[key]||0,q.time);
+   }));
+ checks.push(loadUpdateJSON(data.api+'/fx/'+base+'/'+target+'/1D').then(q=>{
+   if(Number.isFinite(q.time)&&(fxUpdate?.pair!==pair||q.time>=fxUpdate.time))fxUpdate={time:q.time,pair};
+ }));
+ if(force||Date.now()-lastReferenceCheck>=300000){
    lastReferenceCheck=Date.now();
-   const [base,target]=fxBase===fxTarget?['USD','BRL']:[fxBase,fxTarget];
-   const pair=base+' / '+target;
-   Promise.allSettled([refreshFxReference(),fetch(data.api+'/fx/'+base+'/'+target+'/1D',{signal:AbortSignal.timeout(18000)})
-     .then(r=>r.ok?r.json():null).then(q=>{
-       if(q?.time&&(!fxUpdate||fxUpdate.pair===pair||!fxOpen))fxUpdate={time:q.time,pair};
-     })]).then(()=>{
-     if(!settingsOpen)return;
-     const panel=settingsPanel.querySelector('.dataUpdates');
-     panel?.insertAdjacentHTML('afterend',renderDataUpdates());
-     panel?.remove();
-   });
+   checks.push(refreshFxReference());
  }
- const get=async(url)=>{const response=await fetch(url,{signal:AbortSignal.timeout(20000)});if(!response.ok)throw Error();return response.json()};
- const [scan,push]=await Promise.allSettled([get(signalFeed+'status.json?v='+Math.floor(Date.now()/60000)),get(data.api+'/push/status')]);
+ dataCheckPending=Promise.allSettled(checks).finally(()=>{
+   dataCheckPending=null;
+   if(!settingsOpen)return;
+   const panel=settingsPanel.querySelector('.dataUpdates');
+   panel?.insertAdjacentHTML('afterend',renderDataUpdates());
+   panel?.remove();
+ });
+}
+let monitorRequest=0;
+async function refreshMonitor(force=false){
+ const request=++monitorRequest;
+ refreshDataUpdates(force);
+ const [scan,push,published]=await Promise.allSettled([
+   loadUpdateJSON(signalFeed+'status.json?v='+Math.floor(Date.now()/60000)),
+   loadUpdateJSON(data.api+'/push/status'),
+   loadUpdateJSON('data-updates.json'),
+ ]);
  if(request!==monitorRequest)return;
  if(scan.status==='fulfilled')monitorStatus=scan.value;
+ if(published.status==='fulfilled'&&published.value?.snapshot)publishedUpdates=published.value;
  pushStatus=push.status==='fulfilled'?push.value:false;
  renderMonitor();
 }
@@ -577,7 +605,7 @@ $('listPane').querySelector('.scroll').addEventListener('scroll',scheduleSignalS
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
  if(b.id==='allScoreFrames'){scoreFrames=gradeFrames.slice();saveScoreFrames();renderMonitor()}
- if(b.id==='refreshMonitor')refreshMonitor();
+ if(b.id==='refreshMonitor')refreshMonitor(true);
  if(b.dataset.frame){signalFrame=b.dataset.frame;drawSignalDetail()}
  if(b.id==='alertToggle'||b.id==='testSignal'){
    const test=b.id==='testSignal';

@@ -186,6 +186,7 @@ data_updates = {
     'company': latest_date(row.get('checked') for row in cnn_facts.values()),
     'holdings': latest_date(row.get('date') for row in fund_profiles.values() if row.get('holdings')),
 }
+(OUT/'data-updates.json').write_text(json.dumps(data_updates, allow_nan=False, separators=(',', ':')))
 payload = dict(futures=futures,cagrYear=end_year,stocks=stocks,funds=funds,groups=groups,dates=dates,updated=meta['updated_at_display_et'],
                dataUpdates=data_updates, api=os.environ.get('RANKFOLIO_QUOTE_URL','').rstrip('/'))
 (OUT/'etf-catalog.json').write_text(json.dumps(catalog, ensure_ascii=False, allow_nan=False, separators=(',', ':')))
