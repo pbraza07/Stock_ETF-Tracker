@@ -241,10 +241,11 @@ function loadFundHistory(symbol){
 function refreshFundCard(symbol){
  const fund=data.funds[symbol];
  for(const el of document.querySelectorAll('[data-quote="'+symbol+'"]'))el.innerHTML=stockQuoteLine(symbol);
+ refreshWeeklyRanges(symbol);
  for(const el of document.querySelectorAll('[data-fund-facts="'+symbol+'"]'))el.innerHTML=fundFacts(fund);
 }
 
-function rollingRanges(stock,quote){
+function rollingRanges(stock,quote,expanded=false){
  const live=quote?.weeklyRanges, record=live||stock.weeklyRanges;
  if(!record?.weeks?.length)return '<span class="small">Weekly ranges unavailable</span>';
  const currency=quote?.currency||stock.settled?.currency||'USD';
@@ -257,7 +258,12 @@ function rollingRanges(stock,quote){
    .map(w=>w.high-w.low);
  const average=ranges.length?money(ranges.reduce((sum,range)=>sum+range,0)/ranges.length,currency):'—';
  const averageRow='<span class="weeklyRow weeklyAverage" role="row"><span role="rowheader" aria-colspan="3">Average weekly range ('+ranges.length+'/'+record.weeks.length+')</span><strong role="cell">'+average+'</strong></span>';
- return '<span class="weeklyRanges" role="table" aria-label="Ten weekly trading ranges"><span class="weeklyRow weeklyHeader" role="row"><span role="columnheader">Week of</span><span role="columnheader">Low</span><span role="columnheader">High</span><span role="columnheader">High − low</span></span>'+rows+averageRow+'</span><span class="small">Prices through '+esc(rankingDate(record.through))+'</span>';
+ return '<details class="weeklyDisclosure"'+(expanded?' open':'')+'><summary>Weekly price ranges</summary><span class="weeklyRanges" role="table" aria-label="Ten weekly trading ranges"><span class="weeklyRow weeklyHeader" role="row"><span role="columnheader">Week of</span><span role="columnheader">Low</span><span role="columnheader">High</span><span role="columnheader">High − low</span></span>'+rows+averageRow+'</span><span class="small">Prices through '+esc(rankingDate(record.through))+'</span></details>';
+}
+function refreshWeeklyRanges(symbol){
+ for(const el of document.querySelectorAll('[data-weekly-ranges="'+symbol+'"]')){
+   el.innerHTML=rollingRanges(instrument(symbol),quotes.get(symbol)?.value,el.querySelector('details')?.open);
+ }
 }
 function dividendCard(instrument, expanded=false){
  const dividend=instrument.dividend||{};
@@ -288,7 +294,7 @@ function stockQuoteLine(symbol){
  const date=earnings?rankingDate(earnings.date):'Unavailable';
  const status=earnings?.status;
  const earningsBadge=d.kind==='ETF'?'':'<span class="cardEarnings"><small>Next earnings</small><strong>'+esc(date)+'</strong>'+(status?'<small>'+esc(status)+'</small>':'')+'</span>';
- return '<span class="stockQuoteSummary"><span class="prices"><b class="price">'+money(q?.price??d.price,q?.currency||d.settled?.currency||'USD')+'</b>'+pill(pct(change),change)+'</span><span class="cardCalendar">'+dividendCard(d)+earningsBadge+'</span></span><span class="small">'+esc(stamp)+'</span>'+cagrCard(d)+rollingRanges(d,q);
+ return '<span class="stockQuoteSummary"><span class="prices"><b class="price">'+money(q?.price??d.price,q?.currency||d.settled?.currency||'USD')+'</b>'+pill(pct(change),change)+'</span><span class="cardCalendar">'+dividendCard(d)+earningsBadge+'</span></span><span class="small">'+esc(stamp)+'</span>'+cagrCard(d);
 }
 function detailVisible(){
  return !settingsOpen&&!fxOpen&&!changesOpen&&(!matchMedia('(max-width:760px)').matches||document.body.classList.contains('detail-open'));
@@ -330,6 +336,7 @@ async function refreshQuote(symbol){
      if(kind&&previousScore!==optionEvaluation(symbol,kind)?.score)refreshGradeOrder(symbol);
      else if(data.stocks[symbol])renderStrategyBoxes(symbol);
      for(const el of document.querySelectorAll('[data-quote="'+symbol+'"]'))el.innerHTML=stockQuoteLine(symbol);
+     refreshWeeklyRanges(symbol);
      if(detailVisible()&&!futuresDetailActive()&&selected===symbol&&companyView==='overview')detail();
    }
  }catch{}finally{
@@ -389,8 +396,8 @@ function fundFacts(fund){
  const exposure=fund.topSector?'<span class="cap-chip">Top sector <b>'+esc(fund.topSector[0])+' · '+yieldPercent(fund.topSector[1])+'</b></span>':'';
  return '<span class="card-facts">'+assets+exposure+family+'</span>';
 }
-function fundCard(symbol, fund){
- return '<div class="card '+(symbol===selected?'active':'')+'"><button class="open" data-open="'+esc(symbol)+'"><span class="row"><span class="rank">ETF</span><span><span class="company">'+esc(name(symbol))+'</span><br><span class="ticker">'+esc(symbol)+' · '+esc([fund.sector,fund.exchange].filter(Boolean).join(' · '))+'</span></span></span><span data-quote="'+esc(symbol)+'">'+stockQuoteLine(symbol)+'</span><span data-fund-facts="'+esc(symbol)+'">'+fundFacts(fund)+'</span></button>'+save(symbol)+'</div>';
+function fundCard(symbol, fund, expanded){
+ return '<div class="card '+(symbol===selected?'active':'')+'"><button class="open" data-open="'+esc(symbol)+'"><span class="row"><span class="rank">ETF</span><span><span class="company">'+esc(name(symbol))+'</span><br><span class="ticker">'+esc(symbol)+' · '+esc([fund.sector,fund.exchange].filter(Boolean).join(' · '))+'</span></span></span><span data-quote="'+esc(symbol)+'">'+stockQuoteLine(symbol)+'</span><span data-fund-facts="'+esc(symbol)+'">'+fundFacts(fund)+'</span></button><div data-weekly-ranges="'+esc(symbol)+'">'+rollingRanges(fund,quotes.get(symbol)?.value,expanded)+'</div>'+save(symbol)+'</div>';
 }
 function update(){
  if(!data)return;
@@ -441,10 +448,12 @@ function update(){
  document.querySelector('[data-etfs]').setAttribute('aria-pressed',etfsOpen);
  document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',!etfsOpen&&Number(b.dataset.mode)===mode));
  document.querySelectorAll('[data-nav]').forEach(b=>b.setAttribute('aria-current',b.dataset.nav===(watch?(etfsOpen?'etf-watch':'watch'):'top')?'page':'false'));
+ const expandedRanges=new Set([...$('cards').querySelectorAll('[data-weekly-ranges] details[open]')].map(el=>el.parentElement.dataset.weeklyRanges));
  $('cards').innerHTML=visible.slice(0,limit).map(r=>{
  const s=r.symbol,d=instrument(s);
- if(d.kind==='ETF')return fundCard(s,d);
- return '<div class="card '+(s===selected?'active':'')+'"><button class="open" data-open="'+esc(s)+'"><span class="row"><span class="rank" title="'+modelNames[mode]+' model rank">'+(r.rank?'#'+r.rank:'—')+'</span>'+logo(s)+'<span><span class="company">'+esc(name(s))+'</span><br><span class="ticker">'+esc(s)+' · '+esc(r.sector)+'</span></span><span data-signal="'+esc(s)+'">'+cardSignal(signalCache.get(s)?.value)+'</span></span><span data-quote="'+esc(s)+'">'+stockQuoteLine(s)+'</span><span data-scorecard="'+esc(s)+'">'+scoreBox(s)+'</span><span class="card-facts">'+analystBadge(d)+'<span class="cap-chip">Market cap <b>'+esc(d.cap>0?compactDollars.format(d.cap):'—')+'</b></span></span>'+targetTiles(d)+'<span class="small">Targets and ranking use '+money(d.price)+' snapshot · '+esc(d.date||'unavailable')+'</span><span class="driver"><b>Ranking driver</b> · '+esc(driver(r))+'</span></button>'+strategyBoxes(s)+save(s)+'</div>'
+ const expanded=expandedRanges.has(s);
+ if(d.kind==='ETF')return fundCard(s,d,expanded);
+ return '<div class="card '+(s===selected?'active':'')+'"><button class="open" data-open="'+esc(s)+'"><span class="row"><span class="rank" title="'+modelNames[mode]+' model rank">'+(r.rank?'#'+r.rank:'—')+'</span>'+logo(s)+'<span><span class="company">'+esc(name(s))+'</span><br><span class="ticker">'+esc(s)+' · '+esc(r.sector)+'</span></span><span data-signal="'+esc(s)+'">'+cardSignal(signalCache.get(s)?.value)+'</span></span><span data-quote="'+esc(s)+'">'+stockQuoteLine(s)+'</span></button><div data-weekly-ranges="'+esc(s)+'">'+rollingRanges(d,quotes.get(s)?.value,expanded)+'</div><div class="cardResearch"><span data-scorecard="'+esc(s)+'">'+scoreBox(s)+'</span><span class="card-facts">'+analystBadge(d)+'<span class="cap-chip">Market cap <b>'+esc(d.cap>0?compactDollars.format(d.cap):'—')+'</b></span></span>'+targetTiles(d)+'<span class="small">Targets and ranking use '+money(d.price)+' snapshot · '+esc(d.date||'unavailable')+'</span><span class="driver"><b>Ranking driver</b> · '+esc(driver(r))+'</span></div>'+strategyBoxes(s)+save(s)+'</div>'
  }).join('')||'<p class="empty">'+(etfsOpen?(watch?'Save an ETF with its bookmark to see it here, or clear your filters.':'No ETFs match these filters.'):watch&&![...saved].some(s=>data.stocks[s]||s.startsWith('/'))?'Save a stock or futures contract with its bookmark to see it here.':!rows.length?'No completed MarketScope run is available for this ranking.':'No stocks match these filters.')+'</p>';
  if(watch&&!etfsOpen){
    const roots=Object.keys(futureNames).filter(root=>saved.has('/'+root)&&sector==='All sectors'&&('/'+root+' '+futureNames[root]).toLowerCase().includes(query));
@@ -719,6 +728,7 @@ function detail(){
  const s=selected,r=visible.find(x=>x.symbol===s);
  if(futuresDetailActive()){futureDetail();return}
  if(!r){$('detail').innerHTML='<p class="empty">Select a ranked stock to view its snapshot.</p>';return}
+ const weeklyExpanded=detailSymbol===s&&$('detail').querySelector('.weeklyDisclosure')?.open;
  if(detailSymbol!==s){detailSymbol=s;companyView='overview'}
  const d=instrument(s), fund=d.kind==='ETF';
  const tabs='<div class="companyTabs" aria-label="Company views" role="group">'+[['overview','Overview'],['business','Business Summary']].map(([id,label])=>'<button data-company-view="'+id+'" aria-pressed="'+(companyView===id)+'">'+label+'</button>').join('')+'</div>';
@@ -739,7 +749,7 @@ function detail(){
  const cc=settled.prev>0?(settled.close/settled.prev-1)*100:null;
  const today=new Intl.DateTimeFormat('en-CA',{timeZone:d.settled.tz,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
  const tile=(label,value,date='',tone='')=>'<div class="tile '+tone+'"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong><small>'+esc(date)+'</small></div>';
- const common=companyHeader+'<p class="muted">'+esc(q?q.status+' · '+q.trade+' '+fmtTime(q.time)+' ET · regular-session quote · May be delayed':snapshotLabel(d))+'</p><div class="headline"><div>'+(q?'Current price':'Snapshot price')+'<div class="price">'+money(q?.price??d.price,currency)+'</div></div><div>'+(q?'Day change':'1D total return')+'<br>'+pill(q?(delta!==null?((delta>0?'+':'')+money(delta,currency)+' ('+pct(move)+')'):'—'):pct(d.change),q?delta:d.change)+'</div></div><div class="tiles">'+tile('Previous close',money(settled.prev,currency),settled.prevDate)+tile(settled.trade===today?'Today’s close':'Latest close',money(settled.close,currency),settled.trade)+tile('Closing change',pct(cc),'',performanceTone(cc))+'</div>'+cagrCard(d)+rollingRanges(d,q);
+ const common=companyHeader+'<p class="muted">'+esc(q?q.status+' · '+q.trade+' '+fmtTime(q.time)+' ET · regular-session quote · May be delayed':snapshotLabel(d))+'</p><div class="headline"><div>'+(q?'Current price':'Snapshot price')+'<div class="price">'+money(q?.price??d.price,currency)+'</div></div><div>'+(q?'Day change':'1D total return')+'<br>'+pill(q?(delta!==null?((delta>0?'+':'')+money(delta,currency)+' ('+pct(move)+')'):'—'):pct(d.change),q?delta:d.change)+'</div></div><div class="tiles">'+tile('Previous close',money(settled.prev,currency),settled.prevDate)+tile(settled.trade===today?'Today’s close':'Latest close',money(settled.close,currency),settled.trade)+tile('Closing change',pct(cc),'',performanceTone(cc))+'</div>'+cagrCard(d)+rollingRanges(d,q,weeklyExpanded);
  const stockResearch=fund?'':'<section data-scorecard="'+esc(s)+'" data-expanded>'+scoreBox(s,true)+'</section><section id="priceChart"></section><section id="signalDetail"></section>'+'<section class="reason">'+analystBadge(d)+'<small class="rating-source">'+esc([displayedSource(d.ratingSource),d.ratingDate].filter(v=>v&&v!=='—').join(' · '))+'</small><h3>'+(r.rank?modelNames[mode]+' rank #'+r.rank:'Outside '+modelNames[mode]+' rankings')+'</h3><small>'+esc(($('sector').value==='All sectors'?'All sectors':r.sector)+(' · '+selectedField.label+' '+detailSortValue))+'</small><p><b>Ranking driver</b> · '+esc(driver(r))+'</p>'+drawdownSummary(d.drawdown)+'</section>';
  const stockFinancials=fund?'':'<details><summary>More financials &amp; methodology</summary>'+financialTiles(d)+'<p>'+esc($('rankGuide').textContent)+'</p><p>Snapshot updated '+esc(data.updated)+'</p></details>';
  $('detail').innerHTML=common+(fund?'<section id="priceChart"></section><section class="reason">'+drawdownSummary(d.drawdown)+'</section>':stockResearch)+(fund?financialTiles(d)+'<section class="holdingsPanel" id="fundHoldings"></section>':stockFinancials);

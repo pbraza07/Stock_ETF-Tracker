@@ -100,3 +100,9 @@ nav button[data-nav="etf-watch"] span:last-child{max-width:9ch}
 .calendarReturns .ranges{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:.55rem 0 0}
 .calendarReturns button b{display:block;margin-top:2px}
 .calendarReturns button:disabled{opacity:.6;cursor:default}
+
+.card>[data-weekly-ranges],.cardResearch{padding:0 13px}
+.weeklyDisclosure{margin:4px 0 8px;border:1px solid #dbe6e5;border-radius:9px;background:#f7faf9}
+.weeklyDisclosure>summary{min-height:44px;align-content:center;padding:6px 9px;color:#096551;font-size:.86rem;font-weight:700;cursor:pointer}
+.weeklyDisclosure[open]{padding:0 7px 7px}
+@media(max-width:760px){.card>[data-weekly-ranges],.cardResearch{padding:0 10px}}
