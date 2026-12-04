@@ -1,7 +1,7 @@
 {
   "Yahoo Finance": {
-    "checked": "2026-12-04T06:09:46+00:00",
-    "status": "Available",
+    "checked": "2026-12-04T15:07:20+00:00",
+    "status": "No readable headlines",
     "rows": [
       {
         "title": "Bitcoin crashes to its lowest since August 2024",
@@ -19,21 +19,65 @@
     "collected": "2026-12-04T06:09:46+00:00"
   },
   "MarketWatch": {
-    "checked": "2026-12-04T06:09:46+00:00",
+    "checked": "2026-12-04T15:07:20+00:00",
     "status": "HTTP 401",
     "rows": [],
     "collected": null
   },
   "Google Finance": {
-    "checked": "2026-12-04T06:09:46+00:00",
+    "checked": "2026-12-04T15:07:20+00:00",
     "status": "No readable headlines",
     "rows": [],
     "collected": null
   },
   "StockAnalysis.com": {
-    "checked": "2026-12-04T06:09:46+00:00",
+    "checked": "2026-12-04T15:07:20+00:00",
     "status": "Available",
     "rows": [
+      {
+        "title": "US economy unexpectedly loses 6,000 jobs in November as unemployment rate falls to 4.0%",
+        "url": "https://stockanalysis.com/news/us-jobs-report-november-2026/"
+      },
+      {
+        "title": "Billionaire wealth grows nearly 25% to record $19.7T; total billionaire count hits fresh high",
+        "url": "https://stockanalysis.com/news/ubs-billionaire-wealth-record-2026/"
+      },
+      {
+        "title": "SentinelOne's Q3 revenue grows 22%, raises its outlook sending shares up 10% premarket",
+        "url": "https://stockanalysis.com/news/sentinelone-q3-fy2027-earnings-outlook-raised/"
+      },
+      {
+        "title": "Gas prices set November record at $3.82 despite steady slide since October",
+        "url": "https://stockanalysis.com/news/us-gas-prices-record-november-2026/"
+      },
+      {
+        "title": "India's central bank raises its key rate from 5.5% to 6% in surprise half-point hike",
+        "url": "https://stockanalysis.com/news/india-rbi-raises-rates-december-2026/"
+      },
+      {
+        "title": "OECD raises its 2026 global growth forecast from 2.9% to 3.2%",
+        "url": "https://stockanalysis.com/news/oecd-raises-global-growth-forecast-december-2026/"
+      },
+      {
+        "title": "Nvidia tumbles 4% premarket after Jensen Huang faces bipartisan grilling in Senate",
+        "url": "https://stockanalysis.com/news/huang-senate-banking-hearing-geopolitics/"
+      },
+      {
+        "title": "Bitcoin hits 28-month low as crypto selloff deepens",
+        "url": "https://stockanalysis.com/news/bitcoin-nears-50000-quantum-safe-tokens-rise/"
+      },
+      {
+        "title": "Lutnick allegedly stalled dozens of Nvidia chip-smuggling probes; Senate threatens to subpoena him",
+        "url": "https://stockanalysis.com/news/lutnick-stalled-nvidia-chip-smuggling-probes/"
+      },
+      {
+        "title": "Moody's cuts Nike's credit rating from A2 to A3 and keeps a negative outlook as its turnaround drags on",
+        "url": "https://stockanalysis.com/news/moodys-downgrades-nike-a3-negative-outlook/"
+      },
+      {
+        "title": "OpenAI trails its internal Q4 revenue targets as annualized revenue stalls at about $50B",
+        "url": "https://stockanalysis.com/news/openai-trails-q4-revenue-targets/"
+      },
       {
         "title": "Nasdaq confirms Anthropic will join the Nasdaq 100 on December 21, JPMorgan estimates $12.7B of index fund inflows",
         "url": "https://stockanalysis.com/news/anthropic-nasdaq-100-confirmed-december-21/"
@@ -89,56 +133,12 @@
       {
         "title": "Bitcoin falls 10% and cybersecurity stocks jump as Big Tech urges a fast switch to post-quantum encryption",
         "url": "https://stockanalysis.com/news/bitcoin-sinks-cybersecurity-stocks-jump-big-tech-encryption/"
-      },
-      {
-        "title": "House to vote next week on a bill banning Chinese cars from the US after lawmakers reach a deal",
-        "url": "https://stockanalysis.com/news/house-to-vote-on-chinese-car-ban/"
-      },
-      {
-        "title": "Merck KGaA completes $11.3B Bio-Techne acquisition, paying $73 per share in cash",
-        "url": "https://stockanalysis.com/news/merck-kgaa-completes-bio-techne-acquisition/"
-      },
-      {
-        "title": "A $3.1B loan for Nvidia chips in Indonesia stalls as banks struggle to sell it despite Nvidia's backstop",
-        "url": "https://stockanalysis.com/news/nvidia-backed-zankore-chip-loan-stalls/"
-      },
-      {
-        "title": "NSA urges an immediate push to post-quantum encryption after AI companies disclose cryptography discoveries",
-        "url": "https://stockanalysis.com/news/nsa-urges-faster-post-quantum-encryption-upgrades/"
-      },
-      {
-        "title": "Google commits $17B to Georgia data center, its second in a month",
-        "url": "https://stockanalysis.com/news/google-17b-georgia-data-center-campus/"
-      },
-      {
-        "title": "Tesla's China-made EV sales fall 1.1% YoY in November but rise 26.4% MoM",
-        "url": "https://stockanalysis.com/news/tesla-china-made-sales-november-2026/"
-      },
-      {
-        "title": "Nvidia general counsel Tim Teter faces House questioning after Huang named him as the one handling export compliance",
-        "url": "https://stockanalysis.com/news/nvidia-general-counsel-teter-house-questioning/"
-      },
-      {
-        "title": "Ford recalls 704,152 Escape and Bronco Sport SUVs over a carbon monoxide risk following two deaths",
-        "url": "https://stockanalysis.com/news/ford-recalls-escape-bronco-sport-carbon-monoxide/"
-      },
-      {
-        "title": "US private employers add 76,000 jobs in November, slightly more than forecast",
-        "url": "https://stockanalysis.com/news/adp-private-payrolls-november-2026/"
-      },
-      {
-        "title": "Macy's comparable sales grow 1% in Q3 in 6th straight gain, raises outlook again",
-        "url": "https://stockanalysis.com/news/m-q3-fy2026-earnings-comparable-sales-growth/"
-      },
-      {
-        "title": "Australia's economy grows 0.3% in Q3, below forecasts, as annual growth slows from 2.0% to 1.9%",
-        "url": "https://stockanalysis.com/news/australia-gdp-slows-september-quarter-2026/"
       }
     ],
-    "collected": "2026-12-04T06:09:46+00:00"
+    "collected": "2026-12-04T15:07:20+00:00"
   },
   "MarketBeat": {
-    "checked": "2026-12-04T06:09:46+00:00",
+    "checked": "2026-12-04T15:07:20+00:00",
     "status": "HTTP 403",
     "rows": [
       {
@@ -245,312 +245,316 @@
     "collected": "2026-11-19T21:06:46+00:00"
   },
   "The Motley Fool": {
-    "checked": "2026-12-04T06:09:46+00:00",
+    "checked": "2026-12-04T15:07:20+00:00",
     "status": "Available",
     "rows": [
       {
-        "title": "The NSA Just Lit a Fire Under Cyber Stocks",
-        "url": "https://www.fool.com/investing/2026/12/03/the-nsa-just-lit-a-fire-under-cyber-stocks/"
+        "title": "Jensen Huang's Credibility Problem Could Weigh on Nvidia Stock.",
+        "url": "https://www.fool.com/investing/2026/12/04/jensen-huang-credibility-problem-could-weigh-on-nvidia-stock/"
+      },
+      {
+        "title": "Tesla's Chair Just Said No SpaceX Deal Has Been Reached. History Says It's Pretty Clear Which Stock Wins If One Is. What happens if they merge?",
+        "url": "https://www.fool.com/investing/2026/12/04/spacex-and-tesla-could-soon-merge-and-history-says-it-s-obvious-what-comes-next/"
       },
       {
         "title": "The NSA Just Issued the Most Dire Warning of This Year. 2 Cybersecurity Stocks Poised to Profit From the Panic. Advances in AI have set off a mad dash to secure systems with next-generation technology.",
         "url": "https://www.fool.com/investing/2026/12/03/the-nsa-just-issued-the-most-dire-warning-of-this-year-2-cybersecurity-stocks-poised-to-profit-from-the-panic/"
       },
       {
-        "title": "Want to Get Better at Buying Stocks? Learn What an Income Statement Can Hide. A quick journey from sales to net income can reveal the health of the underlying business.",
-        "url": "https://www.fool.com/investing/2026/12/04/want-to-get-better-at-buying-stocks-learn-what-an-income-statement-can-hide/"
+        "title": "Prediction: AMD Stock Will Trade at This Price by the End of 2027 AMD has performed extremely well in the stock market this year, and its momentum could continue into 2027.",
+        "url": "https://www.fool.com/investing/2026/12/04/prediction-amd-stock-will-trade-at-this-price-by-the-end-of-2027/"
       },
       {
-        "title": "Vanguard's Growth ETF Charges a Fraction of Invesco QQQ's Fee. Here's the One I Think Is the Better 20-Year Holding. On $10,000, the yearly fee gap is $15 -- but it isn't the largest difference between the two growth funds.",
-        "url": "https://www.fool.com/investing/2026/12/03/vanguard-s-growth-etf-charges-a-fraction-of-invesco-qqq-s-fee-here-s-the-one-i-think-is-the-better-20-year-holding/"
+        "title": "1 Reliable Vanguard ETF I'd Recommend to Anyone Starting Their Investing Journey Today The Vanguard Morningstar Total Stock Market ETF has a lot to offer new investors.",
+        "url": "https://www.fool.com/investing/2026/12/04/1-reliable-vanguard-etf-id-recommend-to-anyone-starting-their-investing-journey-today/"
       },
       {
-        "title": "This 1 Projection Could Be Why Micron Is the Best-Performing S&P 500 Stock of 2027 Micron's stock is cheap heading into 2027.",
-        "url": "https://www.fool.com/investing/2026/12/04/this-1-projection-could-be-why-micron-is-the-best-performing-s-and-p-500-stock-of-2027/"
+        "title": "Micron Reports Dec. 17: The Memory-Cycle Number to Watch Revenue will draw the headlines, but one margin figure shows whether memory prices are holding. Here is what to compare it with.",
+        "url": "https://www.fool.com/investing/2026/12/04/micron-reports-dec-17-the-memory-cycle-number-to-watch/"
       },
       {
-        "title": "Prediction: Ripple (XRP) Will Spike in 2027 for 1 Reason XRP's long record of sharp rallies makes another one likely. Whether a run lasts depends on what gets built on its network.",
-        "url": "https://www.fool.com/investing/2026/12/03/prediction-ripple-xrp-will-spike-in-2027-for-1-reason/"
+        "title": "PayPal vs. Visa: Which Stock Is a Better Buy for 2027? Visa is growing steadily on global spending, but it depends on shoppers staying confident. PayPal has Venmo and a trusted name, but its core checkout business is barely growing.",
+        "url": "https://www.fool.com/coverage/better-buy/2026/12/04/paypal-vs-visa-which-stock-is-a-better-buy-for-2027/"
+      },
+      {
+        "title": "Anthropic Is Set to Join the Nasdaq-100. Here's What It Means for the Stock. Anthropic's entry into the Nasdaq-100 means index funds will soon have to buy its shares.",
+        "url": "https://www.fool.com/investing/2026/12/04/anthropic-is-set-to-join-the-nasdaq-100-here-s-what-it-means-for-the-stock/"
+      },
+      {
+        "title": "Kimberly-Clark Is Down 32% From Its Peak. Here's How Much $10,000 Invested Pays in Dividends Now. The consumer brands giant is making some changes, but its dividend has an excellent yield.",
+        "url": "https://www.fool.com/investing/2026/12/04/kimberly-clark-is-down-32-from-its-peak-here-s-how-much-usd10-000-invested-pays-in-dividends-now/"
+      },
+      {
+        "title": "How Many Shares of Ford Do You Need to Generate $5,000 in Annual Dividends? Ford offers investors an attractive dividend yield.",
+        "url": "https://www.fool.com/investing/2026/12/04/how-many-shares-ford-stock-need-generate-usd5000-dividends/"
+      },
+      {
+        "title": "Innodata vs. SoundHound AI: Which Stock Is a Better Buy for 2027? Innodata's data engineering services and SoundHound AI's voice technology face very different financial profiles, with one generating cash while the other burns it.",
+        "url": "https://www.fool.com/coverage/better-buy/2026/12/04/innodata-vs-soundhound-ai-which-stock-is-a-better-buy-for-2027/"
+      },
+      {
+        "title": "Is Nike Stock a Bargain or a Trap Heading Into 2027? Nike just gave investors a five-year scorecard. Whether the stock is cheap depends on one line of it.",
+        "url": "https://www.fool.com/investing/2026/12/04/is-nike-stock-a-bargain-or-a-trap-heading-into-2027/"
       },
       {
         "title": "The Motley Fool Team",
         "url": "https://www.fool.com/author/20646/"
       },
       {
-        "title": "PennyMac: 3 Key Takeaways for Long-Term Investors Dividend cuts are funding a bet that credit investments will outpace the servicing business it's exiting.",
-        "url": "https://www.fool.com/earnings/takeaways/2026/12/03/pennymac-3-key-takeaways-for-long-term-investors/"
+        "title": "Shell: 3 Key Takeaways for Long-Term Investors Portfolio restructuring and operational integration are positioning Shell to sustain returns across commodity cycles.",
+        "url": "https://www.fool.com/earnings/takeaways/2026/12/04/shell-3-key-takeaways-for-long-term-investors/"
       },
       {
-        "title": "With the World's Biggest Tech Stocks Down as Much as 57%, Here's What the Most Popular Market Indicators Are Signaling Fear gauges reset in record time while valuation gauges barely moved. That gap is the signal.",
-        "url": "https://www.fool.com/investing/2026/12/03/with-the-world-s-biggest-tech-stocks-down-as-much-as-57-here-s-what-the-most-popular-market-indicators-are-signaling/"
+        "title": "Elon Musk Just Said This Product Could Make Up 80% of Tesla’s Revenue Elon Musk put a rough number on how much of Tesla's future could hinge on a product yet to launch.",
+        "url": "https://www.fool.com/investing/2026/12/04/elon-musk-just-said-this-product-could-make-up-80-of-tesla-s-revenue/"
       },
       {
-        "title": "Bitcoin's Plunge on Quantum Fears Is a Warning, Not a Reason to Sell Bitcoin fell to a two-year low on Dec. 3 after warnings that advances in artificial intelligence could weaken the codes behind digital money.",
-        "url": "https://www.fool.com/investing/2026/12/03/bitcoin-plunge-on-quantum-fears-is-warning-not-reason-to-sell/"
+        "title": "Did you buy SpaceX and Anthropic as Broken IPOs? Congrats. SpaceX needed about a month to slip below its IPO price, while Anthropic needed four trading days. Both have bounced back, and the payoff depended on when you bought.",
+        "url": "https://www.fool.com/investing/2026/12/04/did-you-buy-spacex-and-anthropic-as-broken-ipos-congrats/"
       },
       {
-        "title": "Westinghouse Is Heading for an IPO. Here’s What Cameco Shareholders Should Watch Before It Prices. Cameco doesn't control Westinghouse, but management makes clear that it is an important part of the company's business plan.",
-        "url": "https://www.fool.com/investing/2026/12/03/westinghouse-is-heading-for-an-ipo-heres-what-cameco-shareholders-should-watch-before-it-prices/"
+        "title": "Should You Buy Micron Stock Before It Reports Earnings on Dec. 17? Micron's stock looks cheap after a steep fall. The next earnings report could show whether that low price is a bargain or a fair warning.",
+        "url": "https://www.fool.com/investing/2026/12/04/should-you-buy-micron-stock-before-it-reports-earnings-on-dec-17/"
       },
       {
-        "title": "Is SoundHound AI Stock a Buy Near a 52-Week Low? The voice AI company has a strong platform and bold 2027 targets, but its recent numbers say patience is the better move.",
-        "url": "https://www.fool.com/investing/2026/12/03/is-soundhound-ai-stock-a-buy-near-a-52-week-low/"
+        "title": "Celsius vs. Wendy's: Which Stock Is a Better Buy for 2027? Celsius' Pepsi partnership fuels rapid growth, while Wendy's franchise model keeps its operations capital-light. The verdict depends on which trade-off suits your portfolio.",
+        "url": "https://www.fool.com/coverage/better-buy/2026/12/04/celsius-vs-wendys-which-stock-is-a-better-buy-for-2027/"
       },
       {
-        "title": "Asure: 3 Key Takeaways for Long-Term Investors Higher-margin ASO services are multiplying per-client revenue, positioning Asure to sustain profitability as it scales.",
-        "url": "https://www.fool.com/earnings/takeaways/2026/12/03/asure-3-key-takeaways-for-long-term-investors/"
+        "title": "2 AI Infrastructure Stocks That Could Help Make You a Fortune Shares of chipmaker Cerebras and neocloud CoreWeave are down substantially in 2026, but there are reasons for long-term investors to be optimistic.",
+        "url": "https://www.fool.com/investing/2026/12/04/2-ai-infrastructure-stocks-that-could-help-make-you-a-fortune/"
       },
       {
-        "title": "Should You Buy Tesla Stock Before a Possible SpaceX Merger? A merger premium sounds like easy money for Tesla shareholders. But there’s a catch.",
-        "url": "https://www.fool.com/investing/2026/12/03/should-you-buy-tesla-stock-before-a-possible-spacex-merger/"
+        "title": "What Bitcoin Needs for a 2027 Rebound Bitcoin has fallen nearly 50% from its October 2025 peak. Here's the case for a rebound next year.",
+        "url": "https://www.fool.com/investing/2026/12/04/what-bitcoin-needs-for-a-2027-rebound/"
       },
       {
-        "title": "3 Quantum Computing Stocks That Could Help Make You a Millionaire Quantum computing stocks swing wildly on little news, but behind the volatility, three small companies are posting real contract wins.",
-        "url": "https://www.fool.com/investing/2026/12/03/3-quantum-computing-stocks-that-could-help-make-you-a-millionaire/"
+        "title": "Mondelez: 3 Key Takeaways for Long-Term Investors Volume growth and margin relief are offsetting consumer caution, but inflation still threatens North American earnings momentum.",
+        "url": "https://www.fool.com/earnings/takeaways/2026/12/04/mondelez-3-key-takeaways-for-long-term-investors/"
       },
       {
-        "title": "Insperity: 3 Key Takeaways for Long-Term Investors Pricing discipline is restoring profitability, but the path forward hinges on whether Insperity can reignite growth without sacrificing margins.",
-        "url": "https://www.fool.com/earnings/takeaways/2026/12/03/insperity-3-key-takeaways-for-long-term-investors/"
+        "title": "Here Are the 4 ETFs I'm Holding for Decades, Even if a Recession Is Coming Each fund screens for durable businesses in a different way. Here's what they do, how they overlap, and how they can work together.",
+        "url": "https://www.fool.com/investing/2026/12/04/4-etfs-holding-for-decades-even-if-recession-coming/"
       },
       {
-        "title": "Should You Buy SpaceX Stock in December? SpaceX's AI business is growing at a pace few companies have ever managed.",
-        "url": "https://www.fool.com/investing/2026/12/03/should-you-buy-spacex-stock-in-december/"
-      },
-      {
-        "title": "CNX Resources: 3 Key Takeaways for Long-Term Investors Management's shift to deeper Utica reserves by 2030 signals a long-term bet beyond current market pressures.",
-        "url": "https://www.fool.com/earnings/takeaways/2026/12/03/cnx-resources-3-key-takeaways-for-long-term-investors/"
-      },
-      {
-        "title": "Meta Stock Could Post Only Its 3rd Full-Year Loss as a Public Company. History Says What Came Next. Both rebounds came in years when the social media giant's capital spending stopped surging.",
-        "url": "https://www.fool.com/investing/2026/12/03/meta-stock-could-post-only-its-3rd-full-year-loss-as-a-public-company-history-says-what-came-next/"
-      },
-      {
-        "title": "Ambev: 3 Key Takeaways for Long-Term Investors Revenue growth outpaced inflation in Brazil while commodity pressures mounted, showing how pricing discipline and operational efficiency can work in tandem.",
-        "url": "https://www.fool.com/earnings/takeaways/2026/12/03/ambev-3-key-takeaways-for-long-term-investors/"
-      },
-      {
-        "title": "nVent Electric: 3 Key Takeaways for Long-Term Investors Pricing discipline and manufacturing expansion are insulating the company from $60 million in cost pressures while backlog hits $2.6 billion.",
-        "url": "https://www.fool.com/earnings/takeaways/2026/12/03/nvent-electric-3-key-takeaways-for-long-term-investors/"
-      },
-      {
-        "title": "Everything Investors Need to Know About Compass Pathways Before the FDA Decides on COMP360 in early 2027. Compass is well positioned ahead of a potential FDA approval.",
-        "url": "https://www.fool.com/investing/2026/12/03/everything-investors-need-to-know-about-compass-pathways-before-the-fda-decides-on-comp360-in-early-2027/"
+        "title": "Wall Street Is Moving to 23-Hour Trading. Why Patient Investors Can Shrug. Nasdaq and NYSE Arca add an overnight session on Dec. 6. Here is what it changes, and what it leaves alone.",
+        "url": "https://www.fool.com/investing/2026/12/04/wall-street-is-moving-to-23-hour-trading-why-patient-investors-can-shrug/"
       }
     ],
-    "collected": "2026-12-04T06:09:46+00:00"
+    "collected": "2026-12-04T15:07:20+00:00"
   },
   "Finviz": {
-    "checked": "2026-12-04T06:09:46+00:00",
+    "checked": "2026-12-04T15:07:20+00:00",
     "status": "Available",
     "rows": [
       {
-        "title": "Stocks drop as AI jitters return, bitcoin extends fall on encryption fear",
-        "url": "https://www.reuters.com/world/china/global-markets-global-markets-2026-12-04/"
+        "title": "Nvidia’s stock slides as report says the company may miss its 10-Q filing deadline",
+        "url": "https://www.marketwatch.com/story/nvidias-stock-slides-as-report-says-the-company-may-miss-its-10-q-filing-deadline-2075860f"
       },
       {
-        "title": "Stocks Slump on AI Revenue Concerns, Bonds Rise: Markets Wrap",
+        "title": "US economy unexpectedly loses jobs in November; unemployment rate falls to 4.0%",
+        "url": "https://www.reuters.com/world/us/us-economy-unexpectedly-shed-jobs-november-unemployment-rate-falls-40-2026-12-04/"
+      },
+      {
+        "title": "Stocks Slide, Treasuries Climb on Weak Jobs Data: Markets Wrap",
         "url": "https://www.bloomberg.com/news/articles/2026-12-03/stock-market-today-dow-s-p-live-updates"
       },
       {
-        "title": "Citigroup sees further gains for European equities despite uncertain outlook",
-        "url": "https://www.reuters.com/business/citigroup-sees-further-gains-european-equities-despite-uncertain-outlook-2026-12-04/"
+        "title": "Stock Market Today: OpenAI Slowdown Sparks Tech Slide, Yields Slip After Jobs Report",
+        "url": "https://www.wsj.com/livecoverage/stock-market-today-jobs-report-12-04-2026"
       },
       {
-        "title": "From AI jitters to crypto nerves",
-        "url": "https://www.reuters.com/markets/europe/global-markets-view-europe-2026-12-04/"
+        "title": "S&P 500 falls after Nvidia shares drop, report of lackluster growth at OpenAI",
+        "url": "https://www.cnbc.com/2026/12/03/stock-market-today-live-updates.html"
       },
       {
-        "title": "Top Chinese golf courses shut abruptly in 'biggest scale' crackdown",
-        "url": "https://www.cnbc.com/2026/12/04/china-golf-course-shutdown.html"
+        "title": "Dow opens higher, S&P 500 and Nasdaq fall as investors digest a weak jobs report",
+        "url": "https://www.marketwatch.com/bulletins/redirect/go?g=995ff8a6-d61c-4540-bddd-2ee0b0b6515b&mod=mw_rss_bulletins"
       },
       {
-        "title": "Bitcoin at two-year low over AI encryption fears",
-        "url": "https://www.bbc.co.uk/news/articles/cw5y12262y5no?at_medium=RSS&at_campaign=rss"
+        "title": "India's Swara Baby Products' $86 million IPO gets bids for only 66% shares on final day",
+        "url": "https://www.reuters.com/world/india/indias-swara-baby-products-86-million-ipo-gets-bids-only-66-shares-final-day-2026-12-04/"
       },
       {
-        "title": "Yen Risks Further Slide as Payrolls Loom After US-Japan Talks",
-        "url": "https://www.bloomberg.com/news/articles/2026-12-04/yen-risks-further-slide-as-payrolls-loom-after-us-japan-talks"
+        "title": "US unexpectedly sheds 6,000 jobs in November",
+        "url": "https://www.bbc.co.uk/news/articles/c5y4jgzp8n3mo?at_medium=RSS&at_campaign=rss"
       },
       {
-        "title": "Bottled sparkling water recalled nationwide over laceration hazard",
-        "url": "https://foxbusiness.com/economy/bottled-sparkling-water-recalled-nationwide-over-laceration-hazard"
+        "title": "FTSE 100 Hits Record as Defensive Market Extends Outperformance",
+        "url": "https://www.bloomberg.com/news/articles/2026-12-04/european-stocks-fall-as-openai-slowdown-hits-tech-sentiment"
       },
       {
-        "title": "Anthropic is getting fast-tracked into the Nasdaq-100 just weeks after its IPO",
-        "url": "https://www.marketwatch.com/bulletins/redirect/go?g=ba674d37-05c3-4ee6-bbad-6610a7c47dc9&mod=mw_rss_bulletins"
+        "title": "You’re About to Make Your Last Mortgage Payment. Now What?",
+        "url": "https://www.nytimes.com/2026/12/04/your-money/paying-off-mortgage.html"
       },
       {
-        "title": "KKR-backed InCred Holdings seeks $1 billion valuation in India IPO",
-        "url": "https://www.reuters.com/legal/transactional/kkr-backed-incred-holdings-seeks-1-billion-valuation-india-ipo-2026-12-04/"
+        "title": "Despite Lackluster Job Gains, Fed Remains Focused on Inflation",
+        "url": "https://www.nytimes.com/2026/12/04/business/economy/jobs-report-fed-inflation.html"
       },
       {
-        "title": "Sparkling water brand recalls glass bottles over potential cut hazard",
-        "url": "https://www.foxbusiness.com/video/6409243848112"
+        "title": "Nvidia CEO Jensen Huang testifies publicly before Senate Banking Committee",
+        "url": "https://www.foxbusiness.com/video/6409227012112"
       },
       {
-        "title": "Nvidia Investors Ignore Huang Senate Drama With Earnings Booming",
-        "url": "https://www.bloomberg.com/news/articles/2026-12-04/nvidia-investors-ignore-huang-senate-drama-with-earnings-booming"
+        "title": "Treasuries Rally as Traders Pare Fed-Hike Bets on Weak Jobs Data",
+        "url": "https://www.bloomberg.com/news/articles/2026-12-04/treasuries-rise-after-weak-jobs-report-pares-fed-rate-hike-bets"
       },
       {
-        "title": "Buffett Kept Activists at Bay. Now Berkshire’s Board Is Bracing for New Threats.",
-        "url": "https://www.wsj.com/articles/warren-buffett-greg-abel-board-activist-investors-d57d937f?mod=rss_markets_main"
+        "title": "Jobs report: U.S.employment sees first decline in four months",
+        "url": "https://www.marketwatch.com/bulletins/redirect/go?g=4edea666-90a4-45b8-b081-b94ebd6c9a37&mod=mw_rss_bulletins"
       },
       {
-        "title": "Indian shares set to open higher ahead of the expected RBI rate hike",
-        "url": "https://www.reuters.com/world/india/indian-shares-set-open-higher-ahead-expected-rbi-rate-hike-2026-12-04/"
+        "title": "US lost jobs last month as unemployment ticked down",
+        "url": "https://finance.yahoo.com/economy/article/the-us-lost-jobs-last-month-unemployment-ticked-down-133629425html-140949325.html"
       },
       {
-        "title": "Oil inches up after more than 2% drop, investors eye Middle East disruptions",
-        "url": "https://www.reuters.com/business/energy/oil-inches-up-after-more-than-2-drop-investors-eye-middle-east-disruptions-2026-12-04/"
+        "title": "Brookfield Nears Deal for Stake in Gulf Eyewear Retailer Eyewa",
+        "url": "https://www.bloomberg.com/news/articles/2026-12-04/brookfield-nears-deal-for-stake-in-gulf-eyewear-retailer-eyewa"
       },
       {
-        "title": "Number of billionaires hits record high, report says",
-        "url": "https://www.bbc.co.uk/news/articles/cm742wxl49p1o?at_medium=RSS&at_campaign=rss"
+        "title": "Malaysia Says Some Palm Oil Mills Halted as Storage Runs Out",
+        "url": "https://www.bloomberg.com/news/articles/2026-12-04/malaysia-says-some-palm-oil-mills-halted-as-storage-runs-out"
       },
       {
-        "title": "Philippine Inflation Cools to 7.4% as Fuel, Food Costs Ease",
-        "url": "https://www.bloomberg.com/news/articles/2026-12-04/philippine-inflation-eases-to-7-4-on-rate-hikes-oil-retreat"
+        "title": "The all-important November jobs report is moments away",
+        "url": "https://www.marketwatch.com/bulletins/redirect/go?g=ef9786b9-7000-453b-a3c9-2fd0739e548f&mod=mw_rss_bulletins"
       },
       {
-        "title": "Korean Stocks Fall From Cusp of Bull Market as AI Trade Wavers",
-        "url": "https://www.bloomberg.com/news/articles/2026-12-04/korean-stocks-rise-20-in-seven-sessions-as-chipmakers-climb"
+        "title": "Colombia Woos Investors Then Proposes to Hit Them With 40% Tax",
+        "url": "https://www.bloomberg.com/news/articles/2026-12-04/colombia-woos-investors-then-proposes-to-hit-them-with-40-tax"
       },
       {
-        "title": "Traders Eye Jobs Data as Test for Rate Volatility And Fed Path",
-        "url": "https://www.bloomberg.com/news/articles/2026-12-04/traders-eye-jobs-data-as-test-for-rate-volatility-and-fed-path"
+        "title": "Congress Isn’t Done With Jensen Huang",
+        "url": "https://www.nytimes.com/2026/12/04/business/dealbook/congress-nvidia-huang-testimony.html"
       },
       {
-        "title": "Why people see totally different social media comments",
-        "url": "https://www.bbc.co.uk/news/articles/cwn70dlxn31vo?at_medium=RSS&at_campaign=rss"
+        "title": "Designer Paul Smith pledges estate to foundation",
+        "url": "https://www.bbc.co.uk/news/articles/crx20wvxpkk0o?at_medium=RSS&at_campaign=rss"
       },
       {
-        "title": "Three pairs of scissors? How to win at Secret Santa gifting",
-        "url": "https://www.bbc.co.uk/news/articles/c8e39xwq0q35o?at_medium=RSS&at_campaign=rss"
+        "title": "Economic calendar: November's jobs, earnings reports are in focus",
+        "url": "https://www.marketwatch.com/bulletins/redirect/go?g=8e12ee55-7d0b-46bd-8409-2c761effde37&mod=mw_rss_bulletins"
       },
       {
-        "title": "Cantor-Backed BGC Alerts Singapore Police Over Unusual Trades",
-        "url": "https://www.bloomberg.com/news/articles/2026-12-04/cantor-backed-bgc-alerts-singapore-police-over-unusual-trades"
+        "title": "Stocks Slip on OpenAI Revenue Worries, Payrolls Estimates Miss",
+        "url": "https://www.bloomberg.com/news/articles/2026-12-04/futures-slip-on-openai-revenue-worries-looming-us-jobs-report"
       },
       {
-        "title": "Nvidia CEO Jensen Huang Grilled at Senate Hearing",
-        "url": "https://www.wsj.com/livecoverage/jensen-huang-senate-hearing-12-03-2026"
+        "title": "US money market fund inflows hit a 6-1/2-year high on expectations of Fed rate hikes",
+        "url": "https://www.reuters.com/business/us-money-market-fund-inflows-hit-6-12-year-high-expectations-fed-rate-hikes-2026-12-04/"
       },
       {
-        "title": "Crypto’s Crisis of Faith Deepens as AI Threatens to Crack Code",
-        "url": "https://www.bloomberg.com/news/articles/2026-12-03/crypto-s-crisis-of-faith-deepens-as-ai-threatens-to-crack-code"
-      },
-      {
-        "title": "What Schwab’s Liz Ann Sonders sees for stock returns in 2027",
-        "url": "https://www.marketwatch.com/bulletins/redirect/go?g=d41da138-a9b0-4846-ac82-8043f0d50922&mod=mw_rss_bulletins"
+        "title": "FTSE 100 hits all-time high as defensive stocks cushion AI-led global tech rout",
+        "url": "https://www.reuters.com/world/uk/ftse-100-hits-all-time-high-defensive-stocks-cushion-ai-led-global-tech-rout-2026-12-04/"
       }
     ],
-    "collected": "2026-12-04T06:09:46+00:00"
+    "collected": "2026-12-04T15:07:20+00:00"
   },
   "Stocktwits": {
-    "checked": "2026-12-04T06:09:46+00:00",
+    "checked": "2026-12-04T15:07:20+00:00",
     "status": "Available",
     "rows": [
       {
+        "title": "HUM Stock Upgraded To ‘Buy’ At Argus — Analyst Sees Stronger EPS Growth Through 2028",
+        "url": "https://stocktwits.com/news-articles/markets/equity/hum-stock-upgraded-to-buy-at-argus-analyst-sees-stronger-eps-growth-through-2028/cN546rzR9sE"
+      },
+      {
+        "title": "SK Hynix Unit Solidigm Reportedly Scraps $45B New York Chip Factory Plan After Earlier Regulatory Hurdles",
+        "url": "https://stocktwits.com/news-articles/markets/equity/sk-hynix-unit-solidigm-reportedly-scraps-45-b-new-york-chip-factory-plan-after-earlier-regulatory-hurdles/cN54CmrR9s3"
+      },
+      {
+        "title": "Surprise Jobs Report Won’t Change December Fed Rate Outlook, Says Former Fed Vice Chair Roger Ferguson",
+        "url": "https://stocktwits.com/news-articles/markets/equity/surprise-jobs-report-won-t-change-december-fed-rate-outlook-says-former-fed-vice-chair-roger-ferguson/cN54CPlR9s5"
+      },
+      {
+        "title": "Tesla Receives Boost Ahead Of EU Vote After French Transport Minister Backs FSD – ‘These Technologies Can Help Make Our Roads Safer’",
+        "url": "https://stocktwits.com/news-articles/markets/equity/tesla-receives-boost-ahead-of-eu-vote-after-french-transport-minister-backs-fsd/cN54zBzR9sc"
+      },
+      {
+        "title": "Fed Expected To Raise Rates In December And Early 2027, Says OECD – Sees US Inflation Returning To Target In 2028",
+        "url": "https://stocktwits.com/news-articles/markets/equity/fed-expected-to-raise-rates-in-december-and-early-2027-says-oecd-sees-us-inflation-returning-to-target-in-2028/cN54UILR9rC"
+      },
+      {
+        "title": "Rivian’s R2 SUV Demand Drives Morgan Stanley Upgrade – Analyst Raises FY2027 R2 Delivery Estimate By 50%",
+        "url": "https://stocktwits.com/news-articles/markets/equity/rivian-r2-suv-demand-drives-morgan-stanley-upgrade-analyst-raises-fy-2027-r2-delivery-estimate-by-50/cN54DBDR9rz"
+      },
+      {
+        "title": "KR Stock Edges Higher In Premarket As Analysts Split On Kroger’s Recovery — Wells Fargo And Stifel Revise Price Targets",
+        "url": "https://stocktwits.com/news-articles/markets/equity/kr-stock-edges-higher-in-premarket-as-analysts-split-on-kroger-s-recovery-wells-fargo-and-stifel-revise-price-targets/cN54DGjR9ry"
+      },
+      {
+        "title": "Elon Musk Says There’s 'No Immediate Risk’ From Quantum Threat: Michael Saylor Calls It 'Guerrilla Marketing' For Anthropic, Cloudflare",
+        "url": "https://stocktwits.com/news-articles/markets/equity/elon-musk-says-ai-encryption-threat-poses-no-immediate-risk-michael-saylor-samson-mow-also-push-back-on-bitcoin-quantum-panic/cN54wxBR9rU"
+      },
+      {
+        "title": "SentinelOne Stock Eyes Feb 2024 High After Q3 Beat — CEO Says Firm On Track For Record Net New ARR In FY27",
+        "url": "https://stocktwits.com/news-articles/markets/equity/sentinel-one-stock-eyes-feb-2024-high-after-q3-beat-ceo-says-firm-on-track-for-record-net-new-arr-in-fy-27/cN54w7aR9rv"
+      },
+      {
+        "title": "Tesla’s Model 3 Was The Highest-Registered Car In The UK In November – But Chinese Automakers Keep Pressure On",
+        "url": "https://stocktwits.com/news-articles/markets/equity/tesla-model-3-was-the-highest-registered-car-in-the-uk-in-november-but-chinese-automakers-keep-pressure-on/cN54wEwR9rH"
+      },
+      {
+        "title": "VSXY Stock Edges Higher Premarket As UBS Turns Bullish On Victoria’s Secret — Here’s What Investors Need To Know",
+        "url": "https://stocktwits.com/news-articles/markets/equity/vsxy-stock-edges-higher-premarket-as-ubs-turns-bullish-on-victoria-s-secret-here-s-what-investors-need-to-know/cN54HJaR9ru"
+      },
+      {
+        "title": "Bitcoin Nears $50K, Hits Over 2-Year Low As Quantum Fears, Metaplanet Sale Plan Trigger $3B In Liquidations",
+        "url": "https://stocktwits.com/news-articles/markets/cryptocurrency/bitcoin-price-50k-quantum-fears-metaplanet-btc-sale-liquidations/cN54H2xR9rM"
+      },
+      {
+        "title": "Ed Yardeni Says S&P 500, Nasdaq Correction Bottomed On November 20, Sees Earnings Growing As Economy Expands",
+        "url": "https://stocktwits.com/news-articles/markets/equity/ed-yardeni-says-sp-500-nasdaq-correction-bottomed-on-november-20-sees-earnings-growing-as-economy-expands/cN54uOjR9rq"
+      },
+      {
+        "title": "Stock Futures Slide As AI Fears Rattle Tech — NVDA, S, AMZN In Focus, While Jobs Data Looms",
+        "url": "https://stocktwits.com/news-articles/markets/equity/stock-futures-slide-as-ai-fears-rattle-tech-stocks-nvda-s-amzn-in-focus-while-jobs-data-looms/cN54txXR9rp"
+      },
+      {
+        "title": "Wall Street Wrap: Goldman, Scotiabank See Bargains In MU And META Stocks While TMUS Faces A Starlink Reckoning",
+        "url": "https://stocktwits.com/news-articles/markets/equity/wall-street-wrap-goldman-scotiabank-see-bargains-in-mu-and-meta-stocks-while-tmus-faces-a-starlink-reckoning/cN54sU0R9rF"
+      },
+      {
+        "title": "Jensen Huang’s Grilling By Congress, AI Encryption Warning And Salesforce Results Kept Investors Busy",
+        "url": "https://stocktwits.com/news-articles/markets/equity/jensen-huang-s-grilling-by-congress-ai-encryption-warning-and-salesforce-results-kept-investors-busy/cN54r5LR9rn"
+      },
+      {
+        "title": "M, KR, DG Stocks Head For Red Week: Turnaround Playbooks Put To Test As Store Closures, Rural Expansion Take Center Stage Entering 2027",
+        "url": "https://stocktwits.com/news-articles/markets/equity/m-kr-dg-stocks-turnaround-playbooks-store-closures-rural-expansion-take-center-stage-entering-2027/cN54pw6R9rm"
+      },
+      {
+        "title": "Neocloud Stocks Emerge From Bloodbath In December — Have AI Cloud Fears Eased?",
+        "url": "https://stocktwits.com/news-articles/markets/equity/neocloud-stocks-emerge-from-bloodbath-in-december-have-ai-cloud-fears-eased/cN54ponR9rl"
+      },
+      {
+        "title": "Amazon Reportedly Eyes Samsung And SKHY For Trainium4 — Analyst Sees TSMC Moment In Memory’s Next Downturn",
+        "url": "https://stocktwits.com/news-articles/markets/equity/amazon-reportedly-eyes-samsung-and-skhy-for-trainium4-analyst-sees-tsmc-moment-in-memory-s-next-downturn/cN548nFR9rS"
+      },
+      {
+        "title": "NVDA Stock Tumbles Overnight: Morningstar Says Nvidia’s November Selloff Sent Shockwaves Through ETFs",
+        "url": "https://stocktwits.com/news-articles/markets/equity/nvda-stock-tumbles-overnight-morningstar-says-nvidia-november-selloff-sent-shockwaves-through-et-fs/cN548Q9R9rK"
+      },
+      {
+        "title": "Passport Portfolio: Wall Street Weathers Nvidia Fallout This Week As Korean Stocks Lead Asian Peers Amid AI Frenzy",
+        "url": "https://stocktwits.com/news-articles/markets/equity/spy-qqq-dia-asian-markets-south-korea-leads-ai-frenzy/cN54nVtR9r0"
+      },
+      {
+        "title": "DOCU Stock Rises Overnight: CEO Touts DocuSign As The Agreement Infrastructure For ‘Enterprise AI Agents’",
+        "url": "https://stocktwits.com/news-articles/markets/equity/docu-stock-rises-overnight-ceo-touts-docu-sign-as-the-agreement-infrastructure-for-enterprise-ai-agents/cN54VYRR9rh"
+      },
+      {
+        "title": "NVDA, CRWV, ORCL, AMD, AVGO Stocks Plunge After Report Says OpenAI Trails Internal Sales Target",
+        "url": "https://stocktwits.com/news-articles/markets/equity/nvda-crwv-orcl-amd-avgo-stocks-plunge-after-report-says-open-ai-trails-internal-sales-target/cN54V1bR9rW"
+      },
+      {
+        "title": "WULF Stock Slumps 4% Overnight: Anthropic Partner TeraWulf Reportedly Looks To Raise $5B In Bonds",
+        "url": "https://stocktwits.com/news-articles/markets/equity/wulf-stock-slumps-4-overnight-anthropic-partner-tera-wulf-reportedly-looks-to-raise-5-b-in-bonds/cN54V0CR9rg"
+      },
+      {
         "title": "Cathie Wood's ARK Invest Buys Stake In CRCL, COIN Stocks Amid Crypto Selloff, Offloads Technology Stocks For A Second Day",
         "url": "https://stocktwits.com/news-articles/markets/equity/cathie-wood-s-ark-invest-buys-stake-in-crcl-coin-stocks-amid-crypto-selloff-offloads-technology-stocks-for-a-second-day/cN54ZKnR9rQ"
-      },
-      {
-        "title": "SpaceX’s Week Brings An Nvidia Orbital Computer And Tesla Merger Talks — But RKLB, FLY And ASTS Leave It In The Dust",
-        "url": "https://stocktwits.com/news-articles/markets/equity/spacex-week-nvidia-orbital-computer-tesla-merger-talks-rklb-fly-asts-leave-it-in-dust/cN54ZeMR9re"
-      },
-      {
-        "title": "Anthropic To Join Nasdaq-100 — Here’s How It Stacks Up Against Market Giants",
-        "url": "https://stocktwits.com/news-articles/markets/equity/anthropic-to-join-nasdaq-100-here-s-how-it-stacks-up-against-market-giants/cN54mF1R9rI"
-      },
-      {
-        "title": "SLS Stock Slips Overnight As 3 Directors Disclose Planned Share Sales — Bulls Bet A Second AML Drug Can Steal The Show At ASH",
-        "url": "https://stocktwits.com/news-articles/markets/equity/sls-stock-3-directors-share-sales-bulls-bet-second-aml-drug-steal-show-ash/cN54llOR9r4"
-      },
-      {
-        "title": "Dow, S&P 500, Nasdaq Futures Slip Amid Cybersecurity Risks Ahead Of Key Jobs Report: QQQ, SPY, MU, SNDK In Focus",
-        "url": "https://stocktwits.com/news-articles/markets/equity/dow-s-and-p-500-nasdaq-futures-slip-amid-cybersecurity-risks-ahead-of-key-jobs-report-qqq-spy-mu-sndk-in-focus/cN54lQAR9rE"
-      },
-      {
-        "title": "DASH Stock On Track For First Annual Loss In 3 Years: Hackers Use AI Tools To Steal DoorDash Customer Data",
-        "url": "https://stocktwits.com/news-articles/markets/equity/doordash-ai-cyberattack-customer-data-breach-dash-stock/cN54l5BR9r3"
-      },
-      {
-        "title": "GameStop’s Ryan Cohen Slams eBay For Halting Game Archive Auction At $100M: ‘We Find It Neither Credible Nor Attractive’",
-        "url": "https://stocktwits.com/news-articles/markets/equity/gamestop-ebay-100-million-game-informer-vault-auction-ryan-cohen/cN54SRMR9A6"
-      },
-      {
-        "title": "IBM Shares Rip As Tech Giants Back Post-Quantum Security Acceleration: Analyst Calls It A ‘Real Moment For IBM’",
-        "url": "https://stocktwits.com/news-articles/markets/equity/ibm-shares-rip-as-tech-giants-back-post-quantum-security-acceleration-analyst-calls-it-a-real-moment-for-ibm/cN541CbR9AC"
-      },
-      {
-        "title": "Michael Burry Can’t Find A Price To Buy Oracle, Calls It A Potential ‘WorldCom’ — MSFT Tops His Cloud Picks Ahead Of AMZN, META, GOOG",
-        "url": "https://stocktwits.com/news-articles/markets/equity/michael-burry-cant-find-price-buy-oracle-potential-worldcom-msft-tops-cloud-picks-amzn-meta-goog/cN540uNR9Az"
-      },
-      {
-        "title": "Gold, Silver Prices Rebound Amid Bitcoin Crash: Peter Schiff Says 'Markets Are Finally Acting Rationally Again'",
-        "url": "https://stocktwits.com/news-articles/markets/equity/gold-silver-prices-rebound-amid-bitcoin-crash-peter-schiff-says-markets-are-finally-acting-rationally-again/cN5407lR9AH"
-      },
-      {
-        "title": "After Losing Nearly A Third In Value This Year, PATH Tumbles More On Soft Forecast – Retail Turns Bullish",
-        "url": "https://stocktwits.com/news-articles/markets/equity/after-losing-nearly-a-third-in-value-this-year-path-tumbles-more-on-soft-forecast-retail-turns-bullish/cN540dbR9Au"
-      },
-      {
-        "title": "FUN Stock Rises Overnight: Six Flags Entertainment Director Buys $4M Worth Of Shares Amid Weak Park Attendance",
-        "url": "https://stocktwits.com/news-articles/markets/equity/fun-stock-six-flags-entertainment-dirctor-insider-buy-weak-park-attendance/cN54LYjR9AM"
-      },
-      {
-        "title": "Elon Musk Eyes 95% Of Tesla Revenue From Optimus And Cybercab — But A SpaceX Merger Could Cost Investors, Analyst Warns",
-        "url": "https://stocktwits.com/news-articles/markets/equity/elon-musk-tesla-revenue-optimus-cybercab-spacex-merger-cost-investors-analyst/cN54LNbR9At"
-      },
-      {
-        "title": "Bitcoin Selloff Sparks Quantum Fears, But MSTR, ASST, COIN Stocks Recover Overnight – Crypto Bulls Say ‘No Need To Panic’",
-        "url": "https://stocktwits.com/news-articles/markets/cryptocurrency/bitcoin-selloff-sparks-quantum-fears-but-mstr-asst-coin-stocks-recover-overnight/cN54L7YR9As"
-      },
-      {
-        "title": "No Rush On Tesla Cybercab Sales Until Remote Tools Are Ready To Get It Out Of Jams, Says Elon Musk",
-        "url": "https://stocktwits.com/news-articles/markets/equity/no-rush-on-tesla-cybercab-sales-until-remote-tools-are-ready-to-get-it-out-of-jams-says-elon-musk/cN5d38aR9AA"
-      },
-      {
-        "title": "Nvidia Reportedly Rolls Out Fast-Vesting Stock Grants To Prevent Talent Drain Amid Huang Scandal",
-        "url": "https://stocktwits.com/news-articles/markets/equity/nvidia-reportedly-rolls-out-fast-vesting-stock-grants-to-prevent-talent-drain-amid-huang-scandal/cN5d31yR9Aq"
-      },
-      {
-        "title": "S&P 500, Nasdaq End Higher As Investors Digest Jensen Huang’s Public Testimony —  NVDA, COIN, AI, TSLA In Focus",
-        "url": "https://stocktwits.com/news-articles/markets/equity/s-and-p-500-nasdaq-end-higher-as-investors-digest-jensen-huang-s-public-testimony-nvda-coin-ai-tsla-in-focus/cN5ddSUR9Ap"
-      },
-      {
-        "title": "Waymo Reportedly Eyes $140B Valuation In Employee Tender Talks Amid Rising Competition, Regulatory Scrutiny",
-        "url": "https://stocktwits.com/news-articles/markets/equity/waymo-reportedly-eyes-140-b-valuation-in-employee-tender-talks-amid-rising-competition-regulatory-scrutiny/cN5d5IUR9AY"
-      },
-      {
-        "title": "TSLA-SPCX Merger Talks: No Agreement Yet, Says Tesla Board Chair",
-        "url": "https://stocktwits.com/news-articles/markets/equity/tsla-spcx-merger-talks-no-agreement-yet-says-tesla-board-chair/cN5d2twR9Ao"
-      },
-      {
-        "title": "CoreWeave’s $4.3B Loan Offering Is Getting Enough Takers, Helping Reduce Its Financing Cost",
-        "url": "https://stocktwits.com/news-articles/markets/equity/core-weave-s-4-3-b-loan-offering-is-getting-enough-takers-helping-reduce-its-financing-cost/cN5dcVGR9A8"
-      },
-      {
-        "title": "AI Stock Sees Worst Day On Record On Withdrawing FY27 Outlook, But Dan Ives Sees ‘The Logic In The Move’",
-        "url": "https://stocktwits.com/news-articles/markets/equity/ai-stock-sees-worst-day-on-record-on-withdrawing-fy-27-outlook-but-dan-ives-sees-the-logic-in-the-move/cN5dcGmR9AF"
-      },
-      {
-        "title": "Tesla Is Ripping Up Service Centers To Make Way For The Cybercab: Report",
-        "url": "https://stocktwits.com/news-articles/markets/equity/tesla-is-ripping-up-service-centers-to-make-way-for-the-cybercab-report/cN5dbZNR9An"
-      },
-      {
-        "title": "Coinbase CEO Sounds 'Code Red' Alarm To Fast-Track Post-Quantum Security",
-        "url": "https://stocktwits.com/news-articles/markets/equity/coinbase-ceo-sounds-code-red-alarm-to-fast-track-post-quantum-security/cN556PaR9AV"
-      },
-      {
-        "title": "Dan Ives Remains Cautious On VFS Stock, Says VinFast Adding EV Capacity Before Proving Economics",
-        "url": "https://stocktwits.com/news-articles/markets/equity/dan-ives-remains-cautious-on-vfs-stock-says-vin-fast-adding-ev-capacity-before-proving-economics/cN55CW3R9AN"
-      },
-      {
-        "title": "Jensen Huang Says JD Vance Called Once, Trump Called Him Twice, But He Didn’t Know Officials Owned NVDA Stock",
-        "url": "https://stocktwits.com/news-articles/markets/equity/jensen-huang-says-jd-vance-called-once-trump-called-him-twice-but-he-didn-t-know-officials-owned-nvda-stock/cN55ygbR9AZ"
       }
     ],
-    "collected": "2026-12-04T06:09:46+00:00"
+    "collected": "2026-12-04T15:07:20+00:00"
   }
 }
