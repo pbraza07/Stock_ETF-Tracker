@@ -1,7 +1,11 @@
 """Directional technical score on completed OHLCV bars."""
+from datetime import datetime, timedelta, timezone
 from math import isfinite
 from statistics import mean, pstdev
-from trade_signals import closed_bars, ema
+from trade_signals import FRAMES, closed_bars, ema
+from zoneinfo import ZoneInfo
+
+SCORE_FRAMES = (*FRAMES, "1W", "1Mo")
 
 WEIGHTS = {'RSI':15, 'MACD':20, 'EMA 20/50/200':15, 'Relative volume':15,
            'Bollinger Bands':10, 'Support and resistance':10, 'ADX':10, 'Stochastic RSI':5}
@@ -16,7 +20,39 @@ def wilder(values):
     return result
 
 def scorecard(raw, source, minutes, now):
-    bars = closed_bars(raw, source, minutes, now, ohlcv=True)[-400:]
+    return score_bars(closed_bars(raw, source, minutes, now, ohlcv=True))
+
+
+def long_scorecard(raw, frame, now):
+    zone = ZoneInfo(raw['meta']['exchangeTimezoneName'])
+    periods = {}
+    if frame == '1W':
+        for stamp, high, low, close, volume in closed_bars(raw, 1440, 1440, now, ohlcv=True):
+            day = datetime.fromtimestamp(stamp, zone).date()
+            end = day + timedelta(days=7-day.weekday())
+            bucket = periods.setdefault(end, [])
+            bucket.append((high, low, close, volume))
+    else:
+        quote = raw['indicators']['quote'][0]
+        for stamp, high, low, close, volume in zip(raw.get('timestamp', []), quote['high'],
+                                                  quote['low'], quote['close'], quote['volume']):
+            if not (high and low and close and 0 < low <= high and close > 0):
+                continue
+            month = datetime.fromtimestamp(stamp, timezone.utc).date().replace(day=1)
+            end = (month + timedelta(days=32)).replace(day=1)
+            periods.setdefault(end, []).append((high, low, close, volume))
+    bars = []
+    for end, bucket in sorted(periods.items()):
+        stamp = int(datetime.combine(end, datetime.min.time(), zone).timestamp())
+        if stamp <= now:
+            highs, lows, closes, volumes = zip(*bucket)
+            volume = sum(volumes) if all(v is not None for v in volumes) else None
+            bars.append((stamp, max(highs), min(lows), closes[-1], volume))
+    return score_bars(bars)
+
+
+def score_bars(bars):
+    bars = bars[-400:]
     if len(bars)<200:
         return None
     stamps,high,low,close,volume = zip(*bars)

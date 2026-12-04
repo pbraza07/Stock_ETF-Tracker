@@ -14,6 +14,9 @@ from urllib.request import urlopen
 from urllib.error import HTTPError
 from threading import Lock
 
+from technical_score import SCORE_FRAMES
+from trade_signals import FRAMES
+
 FEED='https://raw.githubusercontent.com/pbraza07/Stock_ETF-Tracker/rankfolio-signals/'
 DB=os.getenv('RF_DEVICE_DB','/tmp/rankfolio-devices.sqlite3')
 LOCK=Lock()
@@ -33,8 +36,6 @@ def db():
     con.execute('create index if not exists technical_delivery_day on technical_delivery(device,symbol,day)')
     return con
 
-SCORE_FRAMES=('5M','15M','30M','1H','4H','1D')
-
 GRADE_ALERT_MODES=('neutralBuy','any','buy','sell')
 
 
@@ -47,7 +48,7 @@ def grade_label(score):
 def technical_notification(event, subscription):
     if event.get('kind')!='technical':
         return None
-    selected=subscription.get('scoreFrames',SCORE_FRAMES)
+    selected=subscription.get('scoreFrames',tuple(FRAMES))
     before,after=event['before'],event['after']
     prior_frames=[f for f in selected if f in before]
     current_frames=[f for f in selected if f in after]
@@ -72,7 +73,7 @@ def technical_notification(event, subscription):
                 marketDay=datetime.fromtimestamp(event['time'],MARKET_ZONE).date().isoformat())
 
 def subscribe(sub,enabled):
-    frames=sub.get('scoreFrames',SCORE_FRAMES)
+    frames=sub.get('scoreFrames',tuple(FRAMES))
     if not isinstance(frames,(list,tuple)) or not frames or any(f not in SCORE_FRAMES for f in frames):
         raise ValueError('Invalid score timeframes')
     allow_multiple=sub.get('allowMultipleDaily',False)

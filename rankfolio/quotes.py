@@ -13,7 +13,7 @@ from urllib.request import Request,urlopen
 from urllib.parse import quote as encode_symbol, urlencode
 from zoneinfo import ZoneInfo
 
-from technical_score import scorecard
+from technical_score import long_scorecard, scorecard
 from trade_signals import FRAMES, analyze, closed_bars
 import push_registry as push
 from trading_ranges import trading_ranges
@@ -182,8 +182,16 @@ class Handler(BaseHTTPRequestHandler):
                         if width==source:
                             payload[frame]=analyze(closed_bars(raw,source,minutes,now),minutes,now)
                             payload[frame]['scorecard']=scorecard(raw,source,minutes,now)
+                    if source==1440:
+                        payload['1W']={'scorecard':long_scorecard(raw,'1W',now)}
                 except (OSError,ValueError,KeyError,TypeError,IndexError):
                     continue
+            if payload:
+                try:
+                    monthly=chart(match[1],'1mo','max',int(now//86400))
+                    payload['1Mo']={'scorecard':long_scorecard(monthly,'1Mo',now)}
+                except (OSError,ValueError,KeyError,TypeError,IndexError):
+                    pass
             status=200 if payload else 503
         elif match:=re.fullmatch(r'/futures/(ES|YM|NQ)',self.path):
             try:
