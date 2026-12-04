@@ -197,10 +197,11 @@ function cardSignal(record){
 }
 const signalFeed='https://raw.githubusercontent.com/pbraza07/Stock_ETF-Tracker/rankfolio-signals/';
 const scoreWeights={'RSI':15,'MACD':20,'EMA 20/50/200':15,'Relative volume':15,'Bollinger Bands':10,'Support and resistance':10,'ADX':10,'Stochastic RSI':5};
+const gradeFrames=[...frameNames,'1W','1Mo'];
 let scoreFrames=frameNames.slice(), publishedScores={};
 try{
  const stored=JSON.parse(localStorage.getItem('rf-score-frames')||'[]');
- const valid=frameNames.filter(f=>stored.includes(f));
+ const valid=gradeFrames.filter(f=>stored.includes(f));
  if(valid.length)scoreFrames=valid;
 }catch{}
 function scoreGrade(score){
@@ -369,7 +370,7 @@ function alertFrequencySettings(){
  return '<fieldset class="scoreSettings"><legend>Signal notifications</legend><label>Alert me for <select id="gradeAlertMode">'+options+'</select></label><label><input type="checkbox" id="multipleDailyAlerts" '+(allowMultipleDaily?'checked':'')+'> Allow multiple signals per stock per day</label><p class="small">When unchecked, this device receives up to one qualifying alert per stock per Eastern Time day.</p></fieldset>';
 }
 function scoreSettings(){
- return '<fieldset class="scoreSettings"><legend>Technical grade timeframes</legend><button id="allScoreFrames">Select all</button> '+frameNames.map(f=>'<label><input type="checkbox" data-score-frame="'+f+'" '+(scoreFrames.includes(f)?'checked':'')+'> '+f+'</label>').join('')+'<p class="small">Select one or more. Grades use the average of the selected timeframes.</p></fieldset>';
+ return '<fieldset class="scoreSettings"><legend>Technical grade timeframes</legend><button id="allScoreFrames">Select all</button> '+gradeFrames.map(f=>'<label><input type="checkbox" data-score-frame="'+f+'" '+(scoreFrames.includes(f)?'checked':'')+'> '+f+'</label>').join('')+'<p class="small">Select one or more. Grades use the average of the selected timeframes with enough history. Weekly and monthly grades use completed periods.</p></fieldset>';
 }
 function postDevice(action,subscription){
  return fetch(data.api+'/push/'+action,{method:'POST',headers:{'Content-Type':'application/json'},
@@ -470,7 +471,7 @@ function drawSignalDetail(){
  const marks=Array.from(new Map([...frame?.signals||[],...archived].map(e=>[e.time,e])).values()).sort((a,b)=>a.time-b.time);
  const historicPoints=archived.map(e=>[e.time,e.price]);
  const history=archived.length?'<details><summary>Signal history ('+archived.length+')</summary>'+archived.slice().reverse().map(e=>'<p>'+esc(chartTime(e.time)+' · '+e.side+' · '+money(e.price)+' · score '+e.score+'% · '+e.indicators.join(' + '))+'</p>').join('')+'</details>':'';
- const status=monitorStatus?'Last scan '+chartTime(monitorStatus.finished)+' · '+monitorStatus.complete+'/'+monitorStatus.universe+' stocks with all six timeframes.':'Awaiting published scan status.';
+ const status=monitorStatus?'Last scan '+chartTime(monitorStatus.finished)+' · '+monitorStatus.complete+'/'+monitorStatus.universe+' stocks scored across all '+(monitorStatus.scoreFrames||6)+' timeframes.':'Awaiting published scan status.';
  host.innerHTML='<h3>Trade signals</h3>'+badges(record)+'<button id="alertToggle" aria-pressed="'+alertsEnabled+'">'+(alertsEnabled?'Disable':'Enable')+' device notifications</button><button id="testSignal">Test notification</button><p class="small">'+esc(pushMessage||status)+'</p>'+history+(archived.length?'<section class="historicSignals">'+chartLine(historicPoints,1,archived,'Archived trigger prices · '+signalFrame)+'</section>':'')+'<div class="ranges">'+frameNames.map(f=>'<button data-frame="'+f+'" aria-pressed="'+(f===signalFrame)+'">'+f+'</button>').join('')+'</div>';
  const historical=host.querySelector('.historicSignals');if(historical)enableChartScrub(historical,historicPoints,archived);
  if(!frame?.points?.length){host.insertAdjacentHTML('beforeend','<p>'+esc(frame?.state||(record===undefined?'Checking signals…':'Signal data unavailable'))+'</p>');return}
@@ -516,7 +517,7 @@ setInterval(scheduleSignalScan,15000);
 $('listPane').querySelector('.scroll').addEventListener('scroll',scheduleSignalScan,{passive:true});
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
- if(b.id==='allScoreFrames'){scoreFrames=frameNames.slice();saveScoreFrames();renderMonitor()}
+ if(b.id==='allScoreFrames'){scoreFrames=gradeFrames.slice();saveScoreFrames();renderMonitor()}
  if(b.id==='refreshMonitor')refreshMonitor();
  if(b.dataset.frame){signalFrame=b.dataset.frame;drawSignalDetail()}
  if(b.id==='alertToggle'||b.id==='testSignal'){

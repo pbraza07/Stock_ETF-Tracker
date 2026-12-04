@@ -10,7 +10,7 @@ from pathlib import Path
 from threading import Event
 from urllib.error import HTTPError
 from quotes import chart
-from technical_score import scorecard
+from technical_score import SCORE_FRAMES, long_scorecard, scorecard
 from trade_signals import FRAMES, closed_bars, analyze
 
 STATE=Path(os.getenv('RF_STATE','signal-data'))
@@ -18,7 +18,7 @@ SOURCES=[(5,'5m','60d'),(60,'60m','2y'),(1440,'1d','10y')]
 
 STOP=Event()
 
-def scan(symbol):
+def scan(symbol, previous_monthly=None):
     if STOP.is_set():return symbol,-1,[],{}
     now=time.time()
     events=[]
@@ -32,15 +32,27 @@ def scan(symbol):
                 if width!=source:continue
                 result=analyze(closed_bars(raw,width,mins,now),mins,now)
                 scores[frame]=scorecard(raw,width,mins,now)
-                if result['state']=='Ready':frames+=1
+                if scores[frame]:frames+=1
                 for e in result['signals']:
                     events.append(dict(e,symbol=symbol,frame=frame,score=e['rate'],
                                        id=f"{symbol}/{frame}/{e['side']}/{e['time']}"))
+            if source==1440:
+                scores['1W']=long_scorecard(raw,'1W',now)
         except HTTPError as exc:
             if exc.code==429:
                 STOP.set()
                 break
         except (OSError,ValueError,KeyError,TypeError,IndexError):pass
+    month_start=datetime.fromtimestamp(now, ZoneInfo('America/New_York')).replace(day=1,hour=0,minute=0,second=0,microsecond=0)
+    if previous_monthly and previous_monthly['time']>=month_start.timestamp():
+        scores['1Mo']=previous_monthly
+    elif not STOP.is_set():
+        try:
+            monthly=chart(symbol,'1mo','max',int(now//86400))
+            scores['1Mo']=long_scorecard(monthly,'1Mo',now)
+        except (OSError,ValueError,KeyError,TypeError,IndexError):
+            pass
+    frames+=sum(bool(scores.get(frame)) for frame in ('1W','1Mo'))
     return symbol,frames,events,scores
 
 def grade_change(symbol, previous, current, now):
@@ -82,8 +94,9 @@ def main():
     score_file=STATE/'scorecards.json'
     score_index=json.loads(score_file.read_text()) if score_file.exists() else {}
     score_index={s:score_index[s] for s in symbols if s in score_index}
+    monthly_scores=[score_index.get(symbol,{}).get('1Mo') for symbol in symbols]
     with ThreadPoolExecutor(max_workers=6) as pool:
-        for symbol,frames,events,scores in pool.map(scan,symbols):
+        for symbol,frames,events,scores in pool.map(scan,symbols,monthly_scores):
             if scores:
                 previous_scores=score_index.setdefault(symbol,{})
                 event=grade_change(symbol,previous_scores,scores,int(time.time()))
@@ -95,7 +108,7 @@ def main():
                 status['deferred']+=1
                 continue
             status['cursor']=symbol
-            if frames==6:status['complete']+=1
+            if frames==len(SCORE_FRAMES):status['complete']+=1
             elif frames:status['partial']+=1
             else:status['failed'].append(symbol)
             file=STATE/(symbol+'.json')
@@ -115,7 +128,7 @@ def main():
             if datetime.fromtimestamp(event['time'],zone).date().isoformat()==day:
                 counts[event['side']]+=1
     score_file.write_text(json.dumps(score_index,separators=(',',':')))
-    status.update(finished=int(time.time()), signalDate=day, signals=counts, rateLimited=STOP.is_set())
+    status.update(scoreFrames=len(SCORE_FRAMES), finished=int(time.time()), signalDate=day, signals=counts, rateLimited=STOP.is_set())
     status['lastSuccess']=status['finished'] if status['complete']+status['partial'] else previous.get('lastSuccess')
     status['sessions']=[[int(cal.session_open(d).timestamp()),int(cal.session_close(d).timestamp())]
                         for d in cal.sessions_in_range(now.date(),now.date()+pd.Timedelta(days=10))]
