@@ -1,7 +1,9 @@
 """Directional technical score on completed OHLCV bars."""
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 from math import isfinite
 from statistics import mean, pstdev
+from price_history import download
 from trade_signals import FRAMES, closed_bars, ema
 from zoneinfo import ZoneInfo
 
@@ -21,6 +23,13 @@ def wilder(values):
 
 def scorecard(raw, source, minutes, now):
     return score_bars(closed_bars(raw, source, minutes, now, ohlcv=True))
+
+
+@lru_cache(maxsize=256)
+def monthly_history(symbol, day):
+    end = day * 86400
+    start = end - 30 * 366 * 86400
+    return download(symbol, None, '1mo', bounds=(start, end))
 
 
 def long_scorecard(raw, frame, now):

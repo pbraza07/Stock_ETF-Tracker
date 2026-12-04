@@ -10,7 +10,7 @@ from pathlib import Path
 from threading import Event
 from urllib.error import HTTPError
 from quotes import chart
-from technical_score import SCORE_FRAMES, long_scorecard, scorecard
+from technical_score import SCORE_FRAMES, long_scorecard, monthly_history, scorecard
 from trade_signals import FRAMES, closed_bars, analyze
 
 STATE=Path(os.getenv('RF_STATE','signal-data'))
@@ -48,7 +48,7 @@ def scan(symbol, previous_monthly=None):
         scores['1Mo']=previous_monthly
     elif not STOP.is_set():
         try:
-            monthly=chart(symbol,'1mo','max',int(now//86400))
+            monthly=monthly_history(symbol,int(now//86400))
             scores['1Mo']=long_scorecard(monthly,'1Mo',now)
         except (OSError,ValueError,KeyError,TypeError,IndexError):
             pass
