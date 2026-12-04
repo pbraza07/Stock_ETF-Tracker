@@ -3207,9 +3207,13 @@
     {
       "date": "2026-10-01",
       "value": 0.0
+    },
+    {
+      "date": "2026-11-01",
+      "value": -0.03
     }
   ],
-  "retrieved_at": "2026-12-04T07:59:33.095455+00:00",
+  "retrieved_at": "2026-12-04T20:56:14.956453+00:00",
   "source": "https://api.stlouisfed.org/fred/series/observations",
   "key": "SAHMREALTIME"
 }
