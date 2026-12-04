@@ -13,7 +13,7 @@ from urllib.request import Request,urlopen
 from urllib.parse import quote as encode_symbol, urlencode
 from zoneinfo import ZoneInfo
 
-from technical_score import long_scorecard, scorecard
+from technical_score import long_scorecard, monthly_history, scorecard
 from trade_signals import FRAMES, analyze, closed_bars
 import push_registry as push
 from trading_ranges import trading_ranges
@@ -188,7 +188,7 @@ class Handler(BaseHTTPRequestHandler):
                     continue
             if payload:
                 try:
-                    monthly=chart(match[1],'1mo','max',int(now//86400))
+                    monthly=monthly_history(match[1],int(now//86400))
                     payload['1Mo']={'scorecard':long_scorecard(monthly,'1Mo',now)}
                 except (OSError,ValueError,KeyError,TypeError,IndexError):
                     pass
