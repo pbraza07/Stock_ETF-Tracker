@@ -66,6 +66,9 @@ def compile_history(runs):
 def publish_history(data, out):
     runs = [leader_runs(), model_runs(data/'top12_recession_history.json','Recession'),
             model_runs(data/'top12_max_profit_history.json','Max Profit')]
+    latest = []
     for mode, sequence in enumerate(runs):
         result = compile_history(sequence)
         (out/f'changes-{mode}.json').write_text(json.dumps(result,separators=(',',':')))
+        latest.append(result['last'])
+    return latest

@@ -1,4 +1,6 @@
 """Publish only RankFolio public assets and MarketScope stock research fields."""
+from datetime import datetime
+from zoneinfo import ZoneInfo
 import json
 import math
 import os
@@ -66,7 +68,8 @@ groups = [leaders]
 dates = [str(date.date())]
 scores = pd.read_csv(DATA / 'rankfolio_sector_scores.csv', dtype={'Maximum Drawdown Trough': 'string'}).set_index('Symbol')
 years = sorted(c for c in snapshot if c.isdigit() and len(c) == 4)
-monthly = load_monthly(stocks, years, remote=False)['returns']
+stock_monthly = load_monthly(stocks, years, remote=False)
+monthly = stock_monthly['returns']
 for row in snapshot[snapshot.Type.eq('Stock')].to_dict('records'):
     symbol = row['Symbol']
     score = scores.loc[symbol] if symbol in scores.index else {}
@@ -115,7 +118,8 @@ for symbol, instrument in {**stocks, **funds}.items():
 
 holdings_dir = OUT / 'funds'
 holdings_dir.mkdir(exist_ok=True)
-for symbol, info in fund_data(funds).items():
+fund_profiles = fund_data(funds)
+for symbol, info in fund_profiles.items():
     instrument = funds[symbol]
     instrument['name'] = instrument['sector']  # The ETF dataset stores its full fund name in Sector.
     primary = info.get('yahoo', {})
@@ -130,7 +134,8 @@ for symbol, info in fund_data(funds).items():
     if sectors:
         instrument['topSector'] = max(sectors, key=lambda sector: sector[1])
     (holdings_dir / (symbol + '.json')).write_text(json.dumps(info, ensure_ascii=False, allow_nan=False, separators=(',', ':')))
-fund_returns = load_monthly(funds, years, remote=False)['returns']
+fund_monthly = load_monthly(funds, years, remote=False)
+fund_returns = fund_monthly['returns']
 for symbol, fund in funds.items():
     observations = pd.Series(fund_returns[symbol], dtype=float).sort_index()
     if len(observations) >= 12:
@@ -142,7 +147,7 @@ for symbol, stock in stocks.items():
     stock['earnings'] = earnings.get(ISSUER.get(symbol, symbol), {})
 meta = json.loads((DATA / 'snapshot_metadata.json').read_text())
 publish_prices({**stocks, **funds}, OUT)
-publish_history(DATA, OUT)
+change_updates = publish_history(DATA, OUT)
 from quotes import FUTURES, future_quote
 from futures_history import publish as publish_futures_history
 futures = json.loads(Path(__file__).with_name('futures_seed.json').read_text())
@@ -154,8 +159,35 @@ for root in FUTURES:
     except (OSError, ValueError, KeyError, TypeError, IndexError):
         pass
 publish_futures_history(futures, OUT)
+def latest_date(values):
+    return max((value for value in values if isinstance(value, str) and value), default=None)
+
+
+def latest_analyst_stamp(field):
+    dates = []
+    for stock in stocks.values():
+        try:
+            stamp = datetime.strptime(stock[field].rsplit(' ', 1)[0], '%b %d, %Y %I:%M:%S %p')
+        except ValueError:
+            continue
+        dates.append(stamp.replace(tzinfo=ZoneInfo('America/New_York')))
+    return max(dates).isoformat() if dates else None
+
+
+data_updates = {
+    'snapshot': meta['updated_at_et'],
+    'rankings': dates,
+    'changes': change_updates,
+    'catalog': catalog.get('asOf'),
+    'drawdownInputs': latest_date([*stock_monthly['observation_dates'].values(), *fund_monthly['observation_dates'].values()]),
+    'analystRatings': latest_analyst_stamp('ratingDate'),
+    'priceTargets': latest_analyst_stamp('targetDate'),
+    'earnings': latest_date(row.get('checked') for row in earnings.values()),
+    'company': latest_date(row.get('checked') for row in cnn_facts.values()),
+    'holdings': latest_date(row.get('date') for row in fund_profiles.values() if row.get('holdings')),
+}
 payload = dict(futures=futures,cagrYear=end_year,stocks=stocks,funds=funds,groups=groups,dates=dates,updated=meta['updated_at_display_et'],
-               api=os.environ.get('RANKFOLIO_QUOTE_URL','').rstrip('/'))
+               dataUpdates=data_updates, api=os.environ.get('RANKFOLIO_QUOTE_URL','').rstrip('/'))
 (OUT/'etf-catalog.json').write_text(json.dumps(catalog, ensure_ascii=False, allow_nan=False, separators=(',', ':')))
 print('RankFolio USD ETF catalog:', len(catalog['rows']))
 (OUT/'market.json').write_text(json.dumps(payload,allow_nan=False,separators=(',',':')))

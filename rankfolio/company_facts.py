@@ -1,7 +1,7 @@
 """Read company facts from the About section of CNN Business stock quotes."""
 
 import concurrent.futures
-from datetime import datetime
+from datetime import datetime, timezone
 from html import unescape
 import json
 from pathlib import Path
@@ -99,7 +99,7 @@ def facts(symbol):
             with urlopen(request, timeout=9) as response:
                 result = parse_facts(symbol, response.read(8_000_000).decode(errors='replace'), url)
             if result:
-                return result
+                return {**result, 'checked': datetime.now(timezone.utc).isoformat()}
         except (OSError, ValueError):
             continue
     return {}

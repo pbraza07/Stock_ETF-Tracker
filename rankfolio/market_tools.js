@@ -1,6 +1,6 @@
 /* Currency converter and stock signal panels. */
 let fxOpen=false, fxBase='USD', fxTarget='BRL', fxRange='1D', fxAmount='1', fxRevision=0;
-let fxDaily, fxRate, fxCodes=['USD','BRL','EUR'];
+let fxDaily, fxRate, fxUpdate, fxCodes=['USD','BRL','EUR'];
 const fxPanel=document.createElement('section');
 $('cards').before(fxPanel);
 fxPanel.hidden=true;
@@ -149,6 +149,7 @@ async function showFx(refreshOnly=false){
    const points=yearly?q.points.filter(([time])=>new Date(time*1000).getUTCFullYear()===Number(fxRange)):q.points;
    if(!(q.rate>0))throw Error();
    fxRate=q.rate;converted();
+   if(q.time)fxUpdate={time:q.time,pair:fxBase+' / '+fxTarget};
    $('fxStamp').textContent='1 '+fxBase+' = '+q.rate.toLocaleString(undefined,{maximumSignificantDigits:7})+' '+fxTarget+' · '+new Date(q.time*1000).toLocaleString()+' · Quotes may be delayed';
    const values=points.map(point=>point[1]);
    const low=Math.min(...values),high=Math.max(...values);
@@ -157,15 +158,18 @@ async function showFx(refreshOnly=false){
    enableChartScrub($('fxGraph'),points);
  }catch{if(current())$('fxGraph').textContent='Price history unavailable for this pair and period.'}
 }
-async function enterFx(){
- showFx();
+async function refreshFxReference(){
  try{
    const response=await fetch('https://open.er-api.com/v6/latest/USD',{signal:AbortSignal.timeout(10000)});
    if(!response.ok)throw Error();
    const daily=await response.json();
    if(!daily.rates?.USD)throw Error();
    fxDaily=daily;fxCodes=Object.keys(daily.rates).filter(c=>/^[A-Z]{3}$/.test(c)).sort();
- }catch{fxCodes=Intl.supportedValuesOf?.('currency')||fxCodes}
+ }catch{if(!fxDaily)fxCodes=Intl.supportedValuesOf?.('currency')||fxCodes}
+}
+async function enterFx(){
+ showFx();
+ await refreshFxReference();
  if(fxOpen)showFx();
 }
 fxPanel.onclick=e=>{
@@ -427,6 +431,47 @@ settingsPanel.addEventListener('change',event=>{
  saveScoreFrames();
 });
 const etDay=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',dateStyle:'short'});
+function newestUpdate(values){
+ return values.filter(v=>v&&Number.isFinite(new Date(v).getTime()))
+   .reduce((latest,v)=>!latest||new Date(v)>new Date(latest)?v:latest,null);
+}
+function renderDataUpdates(){
+ const stamps=data.dataUpdates||{};
+ const stocks=Object.entries(data.stocks), funds=Object.entries(data.funds);
+ const instruments=[...stocks,...funds];
+ const loadedQuote=entries=>Math.max(0,...entries.map(([symbol])=>quotes.get(symbol)?.value.time||0));
+ const latestHistory=entries=>newestUpdate(entries.map(([,item])=>item.settled?.trade));
+ const histories=Object.values(data.futures);
+ const rows=[
+   ['Market snapshot',stamps.snapshot,'Snapshot created'],
+   ...modelNames.map((name,i)=>[name,(stamps.rankings||data.dates)[i],'Ranking data as of']),
+   ['Ranking change history',newestUpdate(stamps.changes||[]),'Newest recorded observation'],
+   ['Stock quotes',loadedQuote(stocks),'Newest quote loaded on this device'],
+   ['ETF quotes',loadedQuote(funds),'Newest quote loaded on this device'],
+   ['Stock charts & price history',latestHistory(stocks),'Latest completed session'],
+   ['ETF charts & price history',latestHistory(funds),'Latest completed session'],
+   ['Weekly trading ranges',newestUpdate(instruments.map(([symbol,item])=>(quotes.get(symbol)?.value.weeklyRanges||item.weeklyRanges)?.through)),'Prices through'],
+   ['Annual returns & CAGR',data.cagrYear ? String(data.cagrYear) : null,'Latest completed year'],
+   ['Historical drawdown inputs',stamps.drawdownInputs,'Latest monthly observation through'],
+   ['Analyst ratings',stamps.analystRatings,'Most recent rating update'],
+   ['Analyst price targets',stamps.priceTargets,'Most recent target update'],
+   ['Company profiles & reported earnings growth',stamps.company,'Most recent successful profile check'],
+   ['Earnings calendar',stamps.earnings,'Most recent calendar check'],
+   ['Dividends, distributions & yield inputs',newestUpdate(instruments.map(([,item])=>item.dividend?.trailingAsOf)),'Latest trailing payout data through'],
+   ['ETF catalog',stamps.catalog,'Catalog published'],
+   ['ETF holdings & allocations',stamps.holdings,'Latest dated holdings snapshot'],
+   ['Futures quotes',Math.max(0,...histories.map(item=>item.time||0)),'Newest contract quote'],
+   ['Futures price history',newestUpdate(histories.map(item=>item.history?.trade)),'Latest completed session'],
+   ['Currency quotes & charts',fxUpdate?.time,fxUpdate?'Latest quote checked for '+fxUpdate.pair:'Awaiting a currency quote'],
+   ['Currency reference rates',fxDaily?.time_last_update_unix,'Provider’s daily update'],
+   ['Technical grades & trade signals',monitorStatus?.lastSuccess,'Latest successful market scan'],
+ ];
+ const format=value=>!value?'Unavailable':typeof value==='number'?changeTime.format(value*1000):
+   /^\d{4}$/.test(value)?value:/^\d{4}-\d{2}-\d{2}$/.test(value)?rankingDate(value):changeTime.format(new Date(value));
+ return '<section class="dataUpdates" aria-labelledby="dataUpdatesHeading"><h2 id="dataUpdatesHeading">Data Updates</h2>'+
+   '<p class="small">Latest available dates by dataset. Individual symbols can have older data. Times are Eastern.</p><dl>'+
+   rows.map(([label,stamp,basis])=>'<div><dt>'+esc(label)+'<small>'+esc(basis)+'</small></dt><dd>'+esc(format(stamp))+'</dd></div>').join('')+'</dl></section>';
+}
 function renderMonitor(){
  if(!settingsOpen)return;
  const scan=monitorStatus, now=Date.now()/1000;
@@ -441,11 +486,25 @@ function renderMonitor(){
  const today=scan?.signalDate&&etDay.format(new Date(scan.signalDate+'T12:00:00Z'))===etDay.format(new Date());
  const stamp=t=>t?chartTime(t):'—';
  const tile=(label,value,tone='')=>'<div class="tile '+tone+'"><span>'+label+'</span><strong>'+esc(value??'—')+'</strong></div>';
- settingsPanel.innerHTML=scoreSettings()+alertFrequencySettings()+'<h2>Signal Engine Monitor</h2><div class="monitorTiles">'+tile('Engine status',state)+tile('Stocks monitored',scan?count+' / '+scan.universe:'—')+tile('BUY signals today',today?scan.signals?.BUY:null,'gain')+tile('SELL signals today',today?scan.signals?.SELL:null,'loss')+tile('Last successful scan',stamp(scan?.lastSuccess||(count?scan.finished:null)))+tile('Next scheduled scan',stamp(next))+'</div><p class="small">Scans scheduled every 15 minutes during market hours. The scheduler can run late.</p><dl class="monitorChecks"><dt>Market data, last scan</dt><dd>'+(!scan?'Awaiting scan':scan.rateLimited?'Rate limited':count===scan.universe&&scan.complete===scan.universe?'Connected':count?'Partial coverage':'Unavailable')+'</dd><dt>Notification service</dt><dd>'+(pushStatus?.configured?'Configured':pushStatus===false?'Unavailable':'Checking')+'</dd><dt>Failed notifications</dt><dd>'+esc(pushStatus?.failed??'—')+'</dd></dl><p class="small">Delivery failures in the last 24 hours recorded by the current service instance.</p><div class="monitorActions"><button id="alertToggle" aria-pressed="'+alertsEnabled+'">'+(alertsEnabled?'Disable':'Enable')+' device notifications</button><button id="testSignal">Send test notification</button><a class="monitorRun" href="https://github.com/pbraza07/Stock_ETF-Tracker/actions/workflows/rankfolio_monitor.yml" target="_blank" rel="noopener">Run scanner now ↗</a><button id="refreshMonitor">Refresh</button></div><p class="small">On GitHub, select Run workflow while signed into an account with repository access.</p><p role="status">'+esc(pushMessage)+'</p>';
+ settingsPanel.innerHTML=scoreSettings()+alertFrequencySettings()+'<h2>Signal Engine Monitor</h2><div class="monitorTiles">'+tile('Engine status',state)+tile('Stocks monitored',scan?count+' / '+scan.universe:'—')+tile('BUY signals today',today?scan.signals?.BUY:null,'gain')+tile('SELL signals today',today?scan.signals?.SELL:null,'loss')+tile('Last successful scan',stamp(scan?.lastSuccess||(count?scan.finished:null)))+tile('Next scheduled scan',stamp(next))+'</div><p class="small">Scans scheduled every 15 minutes during market hours. The scheduler can run late.</p><dl class="monitorChecks"><dt>Market data, last scan</dt><dd>'+(!scan?'Awaiting scan':scan.rateLimited?'Rate limited':count===scan.universe&&scan.complete===scan.universe?'Connected':count?'Partial coverage':'Unavailable')+'</dd><dt>Notification service</dt><dd>'+(pushStatus?.configured?'Configured':pushStatus===false?'Unavailable':'Checking')+'</dd><dt>Failed notifications</dt><dd>'+esc(pushStatus?.failed??'—')+'</dd></dl><p class="small">Delivery failures in the last 24 hours recorded by the current service instance.</p><div class="monitorActions"><button id="alertToggle" aria-pressed="'+alertsEnabled+'">'+(alertsEnabled?'Disable':'Enable')+' device notifications</button><button id="testSignal">Send test notification</button><a class="monitorRun" href="https://github.com/pbraza07/Stock_ETF-Tracker/actions/workflows/rankfolio_monitor.yml" target="_blank" rel="noopener">Run scanner now ↗</a><button id="refreshMonitor">Refresh</button></div><p class="small">On GitHub, select Run workflow while signed into an account with repository access.</p><p role="status">'+esc(pushMessage)+'</p>'+renderDataUpdates();
 }
-let monitorRequest=0;
+let monitorRequest=0, lastReferenceCheck=0;
 async function refreshMonitor(){
  const request=++monitorRequest;
+ if(Date.now()-lastReferenceCheck>=300000){
+   lastReferenceCheck=Date.now();
+   const [base,target]=fxBase===fxTarget?['USD','BRL']:[fxBase,fxTarget];
+   const pair=base+' / '+target;
+   Promise.allSettled([refreshFxReference(),fetch(data.api+'/fx/'+base+'/'+target+'/1D',{signal:AbortSignal.timeout(18000)})
+     .then(r=>r.ok?r.json():null).then(q=>{
+       if(q?.time&&(!fxUpdate||fxUpdate.pair===pair||!fxOpen))fxUpdate={time:q.time,pair};
+     })]).then(()=>{
+     if(!settingsOpen)return;
+     const panel=settingsPanel.querySelector('.dataUpdates');
+     panel?.insertAdjacentHTML('afterend',renderDataUpdates());
+     panel?.remove();
+   });
+ }
  const get=async(url)=>{const response=await fetch(url,{signal:AbortSignal.timeout(20000)});if(!response.ok)throw Error();return response.json()};
  const [scan,push]=await Promise.allSettled([get(signalFeed+'status.json?v='+Math.floor(Date.now()/60000)),get(data.api+'/push/status')]);
  if(request!==monitorRequest)return;
@@ -455,7 +514,7 @@ async function refreshMonitor(){
 }
 function openMonitor(){
  $('heading').textContent='Settings';
- $('stamp').textContent='Signal monitoring and device notifications';
+ $('stamp').textContent='Signal monitoring, device notifications and data updates';
  $('more').hidden=true;
  document.querySelectorAll('[data-nav]').forEach(b=>b.setAttribute('aria-current',b.dataset.nav==='settings'?'page':'false'));
  renderMonitor();
