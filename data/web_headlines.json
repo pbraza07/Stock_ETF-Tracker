@@ -1,7 +1,7 @@
 {
   "Yahoo Finance": {
-    "checked": "2026-12-05T04:31:02+00:00",
-    "status": "Available",
+    "checked": "2026-12-05T14:32:29+00:00",
+    "status": "No readable headlines",
     "rows": [
       {
         "title": "Ted Lieu Presses DOJ Over Secret Legal Memo Behind Trump's Acceptance of $400 Million Qatar Jet: 'Why Are You Hiding This...' (UPDATED)",
@@ -11,21 +11,29 @@
     "collected": "2026-12-05T04:31:02+00:00"
   },
   "MarketWatch": {
-    "checked": "2026-12-05T04:31:02+00:00",
+    "checked": "2026-12-05T14:32:29+00:00",
     "status": "HTTP 401",
     "rows": [],
     "collected": null
   },
   "Google Finance": {
-    "checked": "2026-12-05T04:31:02+00:00",
+    "checked": "2026-12-05T14:32:29+00:00",
     "status": "Page unavailable",
     "rows": [],
     "collected": null
   },
   "StockAnalysis.com": {
-    "checked": "2026-12-05T04:31:02+00:00",
+    "checked": "2026-12-05T14:32:29+00:00",
     "status": "Available",
     "rows": [
+      {
+        "title": "Cheniere Energy and Roivant Sciences to join the S&P 500 on December 21, replacing Alexandria and Mosaic",
+        "url": "https://stockanalysis.com/news/cheniere-roivant-join-sp-500/"
+      },
+      {
+        "title": "Jensen Huang said he did not know or could not recall more than 200 times in his House interview, transcript shows",
+        "url": "https://stockanalysis.com/news/huang-transcript-did-not-recall-200-times/"
+      },
       {
         "title": "Nvidia delays its 10-Q and reports material weaknesses in its financial controls, citing the Huang investigation",
         "url": "https://stockanalysis.com/news/nvidia-delays-10-q-material-weaknesses/"
@@ -117,20 +125,12 @@
       {
         "title": "Mortgage applications fall 3.6% even as the 30-year rate eases to 7.28%",
         "url": "https://stockanalysis.com/news/mortgage-applications-fall-fourth-week-november-2026/"
-      },
-      {
-        "title": "Duffy says L3Harris won't hand over logs from the November 13 ground stop and asks for an inspector general probe",
-        "url": "https://stockanalysis.com/news/l3harris-ground-stop-logs-duffy-inspector-general/"
-      },
-      {
-        "title": "Nvidia A800 chips trained the AI of a Chinese satellite firm the US sanctioned for helping Iran target US forces",
-        "url": "https://stockanalysis.com/news/nvidia-chips-trained-chinese-satellite-ai-iran/"
       }
     ],
-    "collected": "2026-12-05T04:31:02+00:00"
+    "collected": "2026-12-05T14:32:29+00:00"
   },
   "MarketBeat": {
-    "checked": "2026-12-05T04:31:02+00:00",
+    "checked": "2026-12-05T14:32:29+00:00",
     "status": "HTTP 403",
     "rows": [
       {
@@ -237,112 +237,180 @@
     "collected": "2026-11-19T21:06:46+00:00"
   },
   "The Motley Fool": {
-    "checked": "2026-12-05T04:31:02+00:00",
+    "checked": "2026-12-05T14:32:29+00:00",
     "status": "Available",
     "rows": [
       {
-        "title": "OpenAI Is Missing Its Growth Target. That Could Be Terrible News for Oracle Stock.",
-        "url": "https://www.fool.com/investing/2026/12/04/openai-is-missing-its-growth-target-that-could-be-terrible-news-for-oracle-stock/"
+        "title": "Amazon Just Launched a Frontier AI Model That Runs Entirely on Its Own Chips. Here's What That Means For Nvidia Investors.",
+        "url": "https://www.fool.com/investing/2026/12/05/amazon-just-launched-a-frontier-ai-model-that-runs-entirely-on-its-own-chips-here-s-what-that-means-for-nvidia-investors/"
       },
       {
-        "title": "Nvidia Is Reportedly Set To Miss Today's Deadline for a Key Financial Filing. Here's What That Means After Jensen Huang's Congressional Grilling Nvidia is expected to miss its 10-Q deadline a day after Jensen Huang's brutal Senate hearing.",
-        "url": "https://www.fool.com/investing/2026/12/04/nvidia-is-reportedly-set-to-miss-today-s-deadline-for-a-key-financial-filing-here-s-what-that-means-after-jensen-huang-s-congressional-grilling/"
+        "title": "Here's What a $10,000 Investment in Sandisk (SNDK) Stock -- Which Recently Split 8 for 1 -- Could Be Worth in 2027, 2030, and 2035 The stock has quadrupled over the past year and still doesn't seem overvalued.",
+        "url": "https://www.fool.com/investing/2026/12/05/here-s-what-a-usd10-000-investment-in-sandisk-sndk-stock-which-recently-split-8-for-1-could-be-worth-in-2027-2030-and-2035/"
       },
       {
-        "title": "Jensen Huang's Credibility Problem Could Weigh on Nvidia Stock. Senators from both parties doubted the Nvidia CEO under oath, and the board that brought him back now has to deal with it.",
-        "url": "https://www.fool.com/investing/2026/12/04/jensen-huang-credibility-problem-could-weigh-on-nvidia-stock/"
+        "title": "The Best Stock for the Quantum Encryption Scare Might Be 115 Years Old IBM helped create the new encryption standards, and it sells the help companies will need to adopt them.",
+        "url": "https://www.fool.com/investing/2026/12/05/the-best-stock-for-the-quantum-encryption-scare-might-be-115-years-old/"
       },
       {
-        "title": "Tesla's Chair Just Said No SpaceX Deal Has Been Reached. History Says It's Pretty Clear Which Stock Wins If One Is. What happens if they merge?",
-        "url": "https://www.fool.com/investing/2026/12/04/spacex-and-tesla-could-soon-merge-and-history-says-it-s-obvious-what-comes-next/"
+        "title": "Where Could Rocket Lab Stock Be in 5 Years? Start With the Business It Already Has. The five-year case starts with launches and spacecraft contracts Rocket Lab can already sell.",
+        "url": "https://www.fool.com/investing/2026/12/05/where-could-rocket-lab-stock-be-in-5-years-start-with-the-business-it-already-has/"
       },
       {
-        "title": "Is Broadcom Stock a Buy After OpenAI Reportedly Fell Short of Its Sales Target? The chip designer's plan for next year leans much less on OpenAI than its plan for fiscal 2028 does.",
-        "url": "https://www.fool.com/investing/2026/12/04/is-broadcom-stock-a-buy-after-openai-reportedly-fell-short-of-its-sales-target/"
+        "title": "Marvell Stock Has Shed More Than $140 Billion Since June. What Went Wrong? Record sales did not stop the slide. Here is where the lost value came from, and what to watch next.",
+        "url": "https://www.fool.com/investing/2026/12/05/marvell-stock-has-shed-more-than-usd140-billion-since-june-what-went-wrong/"
       },
       {
-        "title": "Here's Why Ulta Beauty Stock Popped on Friday The cosmetics leader is attracting more customers with a broader product lineup.",
-        "url": "https://www.fool.com/investing/2026/12/04/here-is-why-ulta-beauty-stock-popped-on-friday/"
+        "title": "CME vs. Mastercard: Which Financial Stock Is a Better Buy for 2027? Mastercard's four-party network and CME's derivatives marketplace pull in very different directions, and their numbers tell a split story worth weighing before 2027.",
+        "url": "https://www.fool.com/coverage/better-buy/2026/12/05/cme-vs-mastercard-which-financial-stock-is-a-better-buy-for-2027/"
       },
       {
-        "title": "Gas Turbines Are Sold Out. That’s Bloom Energy’s Opening, and Its Biggest Risk. Bloom Energy lets AI data centers get power without a grid connection, but there's a risk in that opportunity.",
-        "url": "https://www.fool.com/investing/2026/12/04/gas-turbines-are-sold-out-thats-bloom-energys-opening-and-its-biggest-risk/"
+        "title": "Democrats Will Officially Retake the House and Senate in 4 Weeks -- but There's an Even Bigger Winner of This Transition Congressional Democrats aren’t the only group that’ll be cheering come Jan. 3.",
+        "url": "https://www.fool.com/investing/2026/12/05/democrats-will-officially-retake-house-senate-in-4-weeks-theres-even-bigger-winner-of-this-transition/"
       },
       {
-        "title": "What Would It Take for NuScale Power Stock to Double in 2027? The nuclear energy stock has fallen more than 80% from its 52-week high. That leaves a lot of upside potential, provided this happens.",
-        "url": "https://www.fool.com/investing/2026/12/04/what-would-it-take-for-nuscale-power-stock-to-double-in-2027/"
+        "title": "This Is the Age When the Average Social Security Benefit Is Highest When does the average Social Security benefit peak?",
+        "url": "https://www.fool.com/retirement/2026/12/05/this-is-the-age-when-the-average-social-security-benefit-is-highest/"
       },
       {
-        "title": "The Founder Who Turned a Bulletproof Banking Door Into a 140 Million Customer Empire — And Now He’s Coming for the U.S. Motley Fool talks with David Velez, founder and CEO of Nu Holdings.",
-        "url": "https://www.fool.com/investing/2026/12/04/the-founder-who-turned-a-bulletproof-banking-door-into-a-140-million-customer-empire-and-now-he-s-coming-for-the-u-s/"
+        "title": "With a Month Left in 2026, Here Are 3 Major Social Security Changes to Know Heading Into 2027 Knowing these annual updates can help you avoid financial surprises in the new year.",
+        "url": "https://www.fool.com/retirement/2026/12/05/with-a-month-left-in-2026-here-are-3-major-social-security-changes-to-know-heading-into-2027/"
       },
       {
-        "title": "The $25,000 Social Security Income Limit That Could Cost You Social Security retirees who go over this limit could end up losing part of their benefits.",
-        "url": "https://www.fool.com/retirement/2026/12/04/the-25000-social-security-income-limit-that-could-cost-you/"
+        "title": "A Once-in-a-Decade Opportunity: 1 S&P 500 Dividend Stock Down 68% to Buy in 2027 The animal health leader trades at a low multiple while new drugs wait for approval. The company's 2.7% dividend yield pays you to wait.",
+        "url": "https://www.fool.com/investing/2026/12/05/once-decade-opportunity-s-p-500-dividend-stock-down-68-to-buy-2027/"
       },
       {
-        "title": "The Motley Fool Team",
-        "url": "https://www.fool.com/author/20646/"
+        "title": "Can Brookfield Renewable Partners Stock Set You Up for Life Over the Next 15 Years? Brookfield Renewable Partners is showing both revenue and dividend growth, a rare combination.",
+        "url": "https://www.fool.com/investing/2026/12/05/can-brookfield-renewable-partners-stock-set-you-up-for-life-over-the-next-15-years/"
       },
       {
-        "title": "ChargePoint: 3 Key Takeaways for Long-Term Investors Share sales, not just cost cuts, helped fund this quarter's cash, and the margin fix the story depends on now is still unproven.",
-        "url": "https://www.fool.com/earnings/takeaways/2026/12/04/chargepoint-3-key-takeaways-for-long-term-investors/"
+        "title": "3 Tips to Boost Your Retirement Savings in 2027 With the right approach, your savings could soar.",
+        "url": "https://www.fool.com/retirement/2026/12/05/3-tips-to-boost-your-retirement-savings-in-2027/"
       },
       {
-        "title": "1 Reason IonQ Could Be the Best Quantum Computing Stock to Buy Before 2027 Sales are soaring, but the industry scoreboard might soon change.",
-        "url": "https://www.fool.com/investing/2026/12/04/1-reason-ionq-could-be-the-best-quantum-computing-stock-to-buy-before-2027/"
+        "title": "NuScale Power Is Valued at $1.7 Billion but Holds $1.9 Billion in Cash. Here's Why That Isn't a \"Buy\" Signal. The nuclear reactor designer raised most of its cash by selling stock this year. A partner deal could send a big piece of it out the door.",
+        "url": "https://www.fool.com/investing/2026/12/05/nuscale-power-valued-usd1-7-billion-but-holds-usd1-9-billion-in-cash-why-that-isnt-buy-signal/"
       },
       {
-        "title": "Warren Buffett Bet 65% of His Savings on 1 Stock at Age 20. Here's What It Became. The size of Buffett's first big bet gets all the attention. The move he regretted came a year later.",
-        "url": "https://www.fool.com/investing/2026/12/04/warren-buffett-bet-65-of-his-savings-on-1-stock-at-age-20-here-s-what-it-became/"
+        "title": "How to Know If You Have Enough to Retire in 2028 — A Simple Framework It all boils down to two key questions: How much income will you need, and how will you get it?",
+        "url": "https://www.fool.com/retirement/2026/12/05/how-to-know-if-you-have-enough-to-retire-in-2028-a-simple-framework/"
       },
       {
-        "title": "Is a Japan-Style Downturn Possible in the U.S.? The Japanese stock market crashed in 1990 and didn’t exceed its previous peak until 2024. Could such a long-term bear market happen in the U.S.?",
-        "url": "https://www.fool.com/investing/2026/12/04/is-a-japan-style-downturn-possible-in-the-us/"
+        "title": "This Power Producer Sells Electricity Straight to AI Data Centers. Here’s the Catch. Vistra stock popped amid booming electricity demand, but regulatory scrutiny has weighed on the stock in 2026.",
+        "url": "https://www.fool.com/investing/2026/12/05/this-power-producer-sells-electricity-straight-to-ai-data-centers-heres-the-catch/"
       },
       {
-        "title": "Micron vs. Taiwan Semiconductor: The Capex Supercycle Is Big Enough for Both. Here’s the Better Buy. Micron and Taiwan Semiconductor are both cashing in on the AI-building boom, but only one gets paid the same way, no matter where memory prices go.",
-        "url": "https://www.fool.com/investing/2026/12/04/micron-vs-taiwan-semiconductor-the-capex-supercycle-is-big-enough-for-both-here-s-the-better-buy/"
+        "title": "Taiwan Semiconductor Has No Real Rival, and That's Why It's a No-Brainer Buy When rivals cannot match a chipmaker's capabilities, customers pay what it asks.",
+        "url": "https://www.fool.com/investing/2026/12/05/taiwan-semiconductor-tsmc-stock-no-real-rival-why-no-brainer-buy/"
       },
       {
-        "title": "Musk Says Taxi Life Is Hard. That's Exactly Why Cybercab Might Work. Tesla's two-seat robotaxi is built for punishing work. The question is, what each car earns after the cleanups and rescues?",
-        "url": "https://www.fool.com/investing/2026/12/04/musk-says-taxi-life-is-hard-that-s-exactly-why-cybercab-might-work/"
+        "title": "With the Exception of SpaceX, Space Stocks Are Cheap Again. I'm Buying This One in 2027. SpaceX isn't the only game in space town -- and not all space stocks are as expensive as SpaceX.",
+        "url": "https://www.fool.com/investing/2026/12/05/spacex-space-stocks-are-cheap-again-i-m-buying-this-one-in-2027/"
       },
       {
-        "title": "ASML Can't Build Enough Machines. Is the Stock Still Worth Holding? Even after expanding production capacity, ASML can't keep up with demand.",
-        "url": "https://www.fool.com/investing/2026/12/04/asml-can-t-build-enough-machines-is-the-stock-still-worth-holding/"
+        "title": "3 Reasons Microsoft Could Be a Millionaire-Maker Stock -- and 1 Reason It Might Not AI agents, Azure, and Copilot could give Microsoft several paths to long-term gains, but competition and heavy AI spending are risks to weigh.",
+        "url": "https://www.fool.com/investing/2026/12/05/3-reasons-stock-could-be-a-millionaire-maker-stock-and-1-reason-it-might-not/"
       },
       {
-        "title": "Could $25,000 Invested in Anthropic Help You Retire Early? Claude has gone from clever chatbot to the AI coworker that big companies keep paying more for.",
-        "url": "https://www.fool.com/investing/2026/12/04/could-25-000-invested-in-anthropic-help-you-retire-early/"
+        "title": "Cathie Wood of Ark Invest Is Selling Nvidia and Loading Up on Crypto Stocks. Here's What to Buy Right Now. Find out why Ark Invest doubled down on Circle, Coinbase, and Block.",
+        "url": "https://www.fool.com/investing/2026/12/05/cathie-wood-of-ark-invest-is-selling-nvidia-and-loading-up-on-crypto-stocks-heres-what-to-buy-right-now/"
       },
       {
-        "title": "ServiceTitan: 3 Key Takeaways for Long-Term Investors Its operating margin widened nearly 5 points to 13.5%, but heavy internal software spending makes the sustainability of that leverage the question to watch.",
-        "url": "https://www.fool.com/earnings/takeaways/2026/12/04/servicetitan-3-key-takeaways-for-long-term-investors/"
-      },
-      {
-        "title": "Warren Buffett Said He Didn't Understand Tech. Here's How Apple Became Berkshire Hathaway's Biggest Winner of All Time. Buffett learned to see Apple as a business whose customers he could understand.",
-        "url": "https://www.fool.com/investing/2026/12/04/warren-buffett-said-he-didn-t-understand-tech-here-s-how-apple-became-berkshire-hathaway-s-biggest-winner-of-all-time/"
-      },
-      {
-        "title": "Warren Buffett Paid $25 Million for His Favorite Investment of All Time. It Wasn't a Stock. A candy company that barely grew its volume sent Berkshire more than $1 billion in profit. Here's what its numbers can teach you about patience.",
-        "url": "https://www.fool.com/investing/2026/12/04/warren-buffett-paid-usd25-million-for-his-favorite-investment-of-all-time-it-wasn-t-a-stock/"
-      },
-      {
-        "title": "Is IonQ the Best Quantum Computing Stock to Hold for 10 Years? IonQ generates far more revenue than its competitors.",
-        "url": "https://www.fool.com/investing/2026/12/04/is-ionq-the-best-quantum-computing-stock-to-hold-for-10-years/"
-      },
-      {
-        "title": "2 Key Takeaways From Nvidia CEO Jensen Huang's Latest All-Hands Meeting Nvidia CEO Jensen Huang just made some clear predictions about the future.",
-        "url": "https://www.fool.com/investing/2026/12/04/2-key-takeaways-from-nvidia-ceo-jensen-huang-s-latest-all-hands-meeting/"
+        "title": "Warren Buffett's Best Advice for a Market Correction Buffett's most quoted line says to buy when others are scared. His own 2008 purchases show what that rule does and does not promise.",
+        "url": "https://www.fool.com/investing/2026/12/05/warren-buffett-best-advice-for-market-correction/"
       }
     ],
-    "collected": "2026-12-05T04:31:02+00:00"
+    "collected": "2026-12-05T14:32:29+00:00"
   },
   "Finviz": {
-    "checked": "2026-12-05T04:31:02+00:00",
+    "checked": "2026-12-05T14:32:29+00:00",
     "status": "Available",
     "rows": [
+      {
+        "title": "Trump just signed a law to speed up energy projects. What it means for customers and businesses",
+        "url": "https://www.cnbc.com/2026/12/05/baaja-permitting-law-energy-data-centers.html"
+      },
+      {
+        "title": "Huang's $1T Nvidia comeback rally is mostly gone — exit odds surge to 40%",
+        "url": "https://finance.yahoo.com/markets/article/nvidia-stock-erases-most-of-jensen-huang-return-gains-as-polymarket-exit-odds-hit-40-122745137.html"
+      },
+      {
+        "title": "Guess which financial-news website was Warren Buffett’s favorite",
+        "url": "https://www.marketwatch.com/bulletins/redirect/go?g=a88fc5fa-5832-4173-9539-b9b172ee3fc8&mod=mw_rss_bulletins"
+      },
+      {
+        "title": "Washington wants Jensen Huang out at Nvidia — and Wall Street is betting he survives",
+        "url": "https://www.marketwatch.com/story/washington-wants-jensen-huang-out-at-nvidia-and-wall-street-is-betting-he-survives-48f80176"
+      },
+      {
+        "title": "Skydance Has a New Co-C.E.O. Some Call Him the Terminator.",
+        "url": "https://www.nytimes.com/2026/12/05/business/media/ynon-kreiz-skydance.html"
+      },
+      {
+        "title": "M.L.B. Is in Another Painful Lockout. This Time Wall Street Is a Player.",
+        "url": "https://www.nytimes.com/2026/12/05/business/dealbook/mlb-lockout-owners.html"
+      },
+      {
+        "title": "Bank of America Investors Privately Question CEO’s Future",
+        "url": "https://www.wsj.com/finance/investing/bank-of-america-investors-privately-question-ceos-future-3749ccc0?mod=rss_markets_main"
+      },
+      {
+        "title": "Wall St Week Ahead: Fed interest rate outlook set to test US stocks' fragile rebound",
+        "url": "https://www.reuters.com/business/finance/wall-st-week-ahead-fed-interest-rate-outlook-set-test-us-stock-markets-rebound-2026-12-04/"
+      },
+      {
+        "title": "Keeping the UK’s Lights On Is Getting Harder and Costlier",
+        "url": "https://www.bloomberg.com/news/articles/2026-12-05/keeping-the-uk-s-lights-on-is-getting-harder-and-costlier"
+      },
+      {
+        "title": "Philippines Central Bank Says May Raise Benchmark Rate Further",
+        "url": "https://www.bloomberg.com/news/articles/2026-12-05/philippines-central-bank-says-may-raise-benchmark-rate-further"
+      },
+      {
+        "title": "Uncrustables Announced a Possible Shortage. Cue Panic.",
+        "url": "https://www.nytimes.com/2026/12/05/business/uncrustables-smuckers-shortage.html"
+      },
+      {
+        "title": "New Caps on Some Private Medicare Plans Shut Out Older Americans",
+        "url": "https://www.nytimes.com/2026/12/05/business/medicare-advantage-caps-enrollment.html"
+      },
+      {
+        "title": "Grand Theft Auto VI Has Made the PlayStation 5 ‘Sold Out Everywhere’",
+        "url": "https://www.nytimes.com/2026/12/05/business/ps5-gta-6-sony-buyers.html"
+      },
+      {
+        "title": "Investors Ditched Bullish European Stocks Call and Got Burned",
+        "url": "https://www.bloomberg.com/news/articles/2026-12-05/investors-ditched-bullish-european-stocks-call-and-got-burned"
+      },
+      {
+        "title": "Saudi Arabia Cuts All Oil Prices to Asia for January 2027",
+        "url": "https://www.bloomberg.com/news/articles/2026-12-05/saudi-arabia-cuts-all-oil-prices-to-asia-for-january-2027"
+      },
+      {
+        "title": "Five Takeaways From Jensen Huang’s Closed-Door Congressional Testimony",
+        "url": "https://www.nytimes.com/2026/12/05/us/jensen-huang-house-transcript-takeaways.html"
+      },
+      {
+        "title": "Oil Firm With Indian Roots Is Quietly Building a Nigerian Empire",
+        "url": "https://www.bloomberg.com/news/articles/2026-12-05/oil-firm-with-indian-roots-is-quietly-building-a-nigerian-empire"
+      },
+      {
+        "title": "Sympathy and Indignation in China After Huang’s Grilling in Congress",
+        "url": "https://www.nytimes.com/2026/12/05/world/asia/sympathy-china-huang-congress.html"
+      },
+      {
+        "title": "Meta's Muse Charm hits the market",
+        "url": "https://www.foxbusiness.com/video/6409274908112"
+      },
+      {
+        "title": "Cash-Strapped SpiceJet to Suspend Flights for Six Days",
+        "url": "https://www.bloomberg.com/news/articles/2026-12-05/cash-strapped-spicejet-to-suspend-flights-for-six-days"
+      },
+      {
+        "title": "BofA’s Kiremidjian Sees Miami Finance Growth Filling New Towers",
+        "url": "https://www.bloomberg.com/news/articles/2026-12-05/bofa-s-kiremidjian-sees-miami-finance-growth-filling-new-towers"
+      },
       {
         "title": "House panels release Jensen Huang transcript after committees cite 138 'do not recall' remarks",
         "url": "https://foxbusiness.com/politics/house-panels-release-jensen-huang-transcript-committees-cite-138-do-not-recall-remarks"
@@ -352,104 +420,48 @@
         "url": "https://foxbusiness.com/economy/us-jobs-report-november-2026"
       },
       {
+        "title": "China Highway Tunnel Fire Kills 26 in Fujian, CCTV Reports",
+        "url": "https://www.bloomberg.com/news/articles/2026-12-05/china-highway-tunnel-fire-kills-22-in-fujian-province-cctv-says"
+      },
+      {
         "title": "Bank of America Investors Privately Ask if It’s Time for Brian Moynihan to Go",
         "url": "https://www.wsj.com/finance/banking/bank-of-america-ceo-brian-moynihan-92863ef5?mod=rss_markets_main"
-      },
-      {
-        "title": "Lessons From Years of Conversation With Warren Buffett",
-        "url": "https://www.wsj.com/finance/investing/lessons-from-years-of-conversation-with-warren-buffett-4837a326?mod=rss_markets_main"
-      },
-      {
-        "title": "Nvidia’s stock falls further as 10-Q filing is delayed due to ‘material weaknesses’ in its protocols",
-        "url": "https://www.marketwatch.com/story/nvidias-stock-slides-as-report-says-the-company-may-miss-its-10-q-filing-deadline-2075860f"
-      },
-      {
-        "title": "A succession plan is ‘good governance’: Arm CEO amid Nvidia controversy",
-        "url": "https://www.foxbusiness.com/video/6409285176112"
-      },
-      {
-        "title": "Arm CEO responds to reports he was considered as potential successor to Nvidia’s Jensen Huang",
-        "url": "https://www.foxbusiness.com/video/6409292705112"
-      },
-      {
-        "title": "Jensen Huang said ‘I do not recall’ more than 100 times in House testimony",
-        "url": "https://www.marketwatch.com/bulletins/redirect/go?g=2e745b4e-481a-48eb-8519-6f9fa8139bdb&mod=mw_rss_bulletins"
-      },
-      {
-        "title": "Nvidia Shares Lead Renewed Slide in Tech Stocks",
-        "url": "https://www.wsj.com/livecoverage/stock-market-today-jobs-report-12-04-2026"
-      },
-      {
-        "title": "What Jensen Huang's transcript shows about chips, China and Megaspeed",
-        "url": "https://finance.yahoo.com/markets/article/jensen-huang-said-i-do-not-recall-138-times-in-nvidia-spy-probe-testimony-002608945.html"
-      },
-      {
-        "title": "Insurgents in Pakistan Attack Vast Mining Project, Taking Hostages, Authorities Say",
-        "url": "https://www.nytimes.com/2026/12/04/world/asia/insurgents-pakistan-balochistan-attack-mine.html"
-      },
-      {
-        "title": "Trading stocks almost all day long: What to know about new 'overnight' session",
-        "url": "https://www.marketwatch.com/bulletins/redirect/go?g=a985b2c5-0464-4292-bc58-9711240ce642&mod=mw_rss_bulletins"
-      },
-      {
-        "title": "The S&P 500 is adding these stocks from the energy and healthcare sectors",
-        "url": "https://www.marketwatch.com/bulletins/redirect/go?g=b4809975-f47d-45ff-9b15-4bf71829aa61&mod=mw_rss_bulletins"
-      },
-      {
-        "title": "Nvidia flags a safeguards breakdown while pushing back its report",
-        "url": "https://finance.yahoo.com/technology/article/nvidia-delays-10-q-report-after-revealing-a-breakdown-in-internal-safeguards-what-else-dont-investors-know-232919684.html"
-      },
-      {
-        "title": "Mike Rowe reveals which trade he'd learn amid skilled labor shortage",
-        "url": "https://foxbusiness.com/media/mike-rowe-highlights-trade-he-would-learn-right-now-amid-skilled-jobs-demand"
-      },
-      {
-        "title": "We need to look at this through the lens of protecting our national security: Sen Marsha Blackburn",
-        "url": "https://www.foxbusiness.com/video/6409289949112"
-      },
-      {
-        "title": "Wall Street records sharp drop as Nvidia sparks fresh AI worries",
-        "url": "https://www.reuters.com/business/wall-st-futures-retreat-openai-report-rekindles-ai-concerns-2026-12-04/"
-      },
-      {
-        "title": "Nvidia’s stock falls further as 10-Q filing is delayed",
-        "url": "https://www.marketwatch.com/bulletins/redirect/go?g=e1aa941f-1997-46bf-a383-ed815d8e6fc0&mod=mw_rss_bulletins"
-      },
-      {
-        "title": "Nvidias stock falls further as 10-Q filing delayed, citing ‘material weakneses'",
-        "url": "https://www.marketwatch.com/bulletins/redirect/go?g=189f21c1-9adb-46f8-84f0-9dbcccbc1694&mod=mw_rss_bulletins"
-      },
-      {
-        "title": "FTSE 100 Hits Record as Defensive Market Extends Outperformance",
-        "url": "https://www.bloomberg.com/news/articles/2026-12-04/european-stocks-fall-as-openai-slowdown-hits-tech-sentiment"
-      },
-      {
-        "title": "Nvidia officially delays quarterly filing, citing CEO's affairs with employees",
-        "url": "https://finance.yahoo.com/technology/article/nvidia-delays-quarterly-filing-citing-ceo-jensen-huangs-affairs-with-employees-222314847.html"
-      },
-      {
-        "title": "Nvidia Delays Quarterly Report Due to Material Weaknesses in Internal Controls",
-        "url": "https://www.wsj.com/finance/regulation/nvidia-delays-quarterly-report-due-to-material-weaknesses-in-internal-controls-4543b645?mod=rss_markets_main"
-      },
-      {
-        "title": "Wall Street’s Jensen Huang Comeback Party Is Running on Fumes",
-        "url": "https://www.wsj.com/finance/stocks/wall-streets-jensen-huang-comeback-party-is-running-on-fumes-e608a361?mod=rss_markets_main"
-      },
-      {
-        "title": "Nvidia Delays SEC Report, Adding New Dimension to Huang Scandal",
-        "url": "https://www.bloomberg.com/news/articles/2026-12-04/nvidia-to-delay-sec-report-in-wake-of-jensen-huang-scandal"
-      },
-      {
-        "title": "Bitcoin Plunge Puts Trump Media’s $200 Million Loan in Focus",
-        "url": "https://www.bloomberg.com/news/articles/2026-12-04/bitcoin-plunge-puts-trump-media-s-200-million-loan-in-focus"
       }
     ],
-    "collected": "2026-12-05T04:31:02+00:00"
+    "collected": "2026-12-05T14:32:29+00:00"
   },
   "Stocktwits": {
-    "checked": "2026-12-05T04:31:02+00:00",
+    "checked": "2026-12-05T14:32:29+00:00",
     "status": "Available",
     "rows": [
+      {
+        "title": "Jensen Huang's Senate Testimony, Elon Musk's Bitcoin Quantum Take, Warren Buffett Tributes: Mag7 Voices This Week",
+        "url": "https://stocktwits.com/news-articles/markets/equity/jensen-huang-senate-testimony-elon-musk-bitcoin-quantum-take-warren-buffett-tributes/cN5BcAHR9su"
+      },
+      {
+        "title": "Nvidia Is Facing A 'Category Five Storm,' Says Dan Ives — But He Sees A Buying Opportunity",
+        "url": "https://stocktwits.com/news-articles/markets/equity/nvidia-facing-category-five-storm-dan-ives-but-sees-buying-opportunity/cN5Jz59R9st"
+      },
+      {
+        "title": "Steve Eisman Warns OpenAI Growth Stalling Could Trigger A $2 Trillion Reckoning For The AI Trade",
+        "url": "https://stocktwits.com/news-articles/markets/equity/steve-eisman-warns-openai-growth-stalling-trigger-2-trillion-reckoning-ai-trade/cN5JxzlR9ss"
+      },
+      {
+        "title": "Trump Admin Reportedly Insists TSMC’s Arizona Investment Is Now At $365B Despite Denial From Chipmaker",
+        "url": "https://stocktwits.com/news-articles/markets/equity/trump-insists-tsmc-arizona-investment-365b-despite-denial/cN5JvkHR9sr"
+      },
+      {
+        "title": "Jensen Huang Says He Communicates With Trump, Howard Lutnick As His Two Primary White House Contacts",
+        "url": "https://stocktwits.com/news-articles/markets/equity/jensen-huang-reveals-communicates-with-trump-howard-lutnick/cN5Ju9BR9sA"
+      },
+      {
+        "title": "Trump Warns Staying Top Economy Will Be ‘Very Hard’ If US Does Not Win ‘Super Intelligence’",
+        "url": "https://stocktwits.com/news-articles/markets/equity/trump-warns-us-top-economy-very-hard-super-intelligence/cN5Jss1R9sq"
+      },
+      {
+        "title": "Jensen Huang Reveals Nvidia’s New Chip-Tracking Technology Is Monitoring 100K GPUs Amid China Smuggling Concerns",
+        "url": "https://stocktwits.com/news-articles/markets/equity/jensen-huang-reveals-nvidia-chip-tracking-tech-china-smuggling-concerns/cN5JANKR9sp"
+      },
       {
         "title": "Cathie Wood-Led ARK Invest Sells PLTR, AMZN, SHOP, NET Stocks — But Loads Up On This Biotech Company Working On CRISPR Tech",
         "url": "https://stocktwits.com/news-articles/markets/equity/cathie-wood-ark-invest-sells-pltr-amzn-shop-net-buys-beam/cN5JpPIR9sY"
@@ -521,36 +533,8 @@
       {
         "title": "DOCU Stock Eyes Biggest One-Day Gain In Two Years, Raised Outlook Sparks Wave Of Analyst Target Hikes",
         "url": "https://stocktwits.com/news-articles/markets/equity/docu-stock-eyes-biggest-one-day-gain-in-two-years-raised-outlook-sparks-wave-of-analyst-target-hikes/cN5I2ERR9sg"
-      },
-      {
-        "title": "NVDA Stock Drops On Another 10-Q Delay: ‘No Explanation Will Make It Look Good,’ Says Futurum Chief Analyst",
-        "url": "https://stocktwits.com/news-articles/markets/equity/nvda-stock-drops-on-another-10-q-delay-no-explanation-will-make-it-look-good-says-futurum-chief-analyst/cN5I2dlR9sX"
-      },
-      {
-        "title": "Starmind Could Help SPCX Stock Double In Value, Says Bernstein – Firm Sees SpaceX Revenue At $792B In 2031",
-        "url": "https://stocktwits.com/news-articles/markets/equity/starmind-could-help-spcx-stock-double-in-value-says-bernstein-firm-sees-space-x-revenue-at-792-b-in-2031/cN5ITZjR9sQ"
-      },
-      {
-        "title": "Morgan Stanley Upgrades Ford To ‘Overweight,’ Cites Underappreciated Ford Energy Upside",
-        "url": "https://stocktwits.com/news-articles/markets/equity/morgan-stanley-upgrades-ford-to-overweight-cites-underappreciated-ford-energy-upside/cN5ITIqR9sf"
-      },
-      {
-        "title": "Kevin Hassett Says November Jobs Report Doesn’t Signal Weakness: It’s 'What Full Employment Looks Like'",
-        "url": "https://stocktwits.com/news-articles/markets/equity/kevin-hassett-says-november-jobs-report-doesn-t-signal-weakness-it-s-what-full-employment-looks-like/cN5ITdeR9sO"
-      },
-      {
-        "title": "UBS Sees Opportunities In Cybersecurity, AI Companies, But Says Valuations Warrant Selectivity",
-        "url": "https://stocktwits.com/news-articles/markets/equity/ubs-sees-opportunities-in-cybersecurity-ai-companies-but-says-valuations-warrant-selectivity/cN5IG6DR9sJ"
-      },
-      {
-        "title": "Archer Aviation To Cut 20% Of Workforce After Acquiring Boeing’s Units – Firm Eyes Up To $190M In Annual Savings",
-        "url": "https://stocktwits.com/news-articles/markets/equity/archer-aviation-to-cut-20-of-workforce-after-acquiring-boeing-units-190m-annual-savings/cN5IGBER9sI"
-      },
-      {
-        "title": "Trump Sees ‘Nothing Criminal’ In Jensen Huang’s Testimony, Wants Nvidia Hearings To End",
-        "url": "https://stocktwits.com/news-articles/markets/equity/trump-sees-nothing-criminal-in-jensen-huang-testimony-wants-nvidia-hearings-to-end/cN5IGdtR9s4"
       }
     ],
-    "collected": "2026-12-05T04:31:02+00:00"
+    "collected": "2026-12-05T14:32:29+00:00"
   }
 }
