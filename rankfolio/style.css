@@ -123,3 +123,9 @@ nav button[data-nav="etf-watch"] span:last-child{max-width:9ch}
 .gradeHistoryControls input,.gradeHistoryControls select{width:100%;min-height:42px;padding:7px 9px;border:1px solid #b5cbca;border-radius:8px;background:white;color:inherit}
 
 button.gradeHistoryTile:hover{background:#f3faf9;border-color:#75aaa4}
+
+.monitorTiles button.tile{font:inherit;color:inherit}
+.monitorTiles button.gain{color:#115e49}
+.monitorTiles button.loss{color:#942d3c}
+.monitorTiles button.tile:hover{border-color:currentColor}
+.dailySignalDialog .gradeHistoryTile span,.dailySignalDialog .gradeHistoryTile small{grid-column:1/-1}

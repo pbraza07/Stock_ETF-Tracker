@@ -768,20 +768,20 @@ document.addEventListener('click',e=>{
  if(b.id==='back'&&gradeHistoryStock){
    if(history.state?.fromGradeHistory){history.back();return}
    const stock=gradeHistoryStock;
-   history.replaceState(null,'',gradeHistoryHash+(gradeHistorySlot===null?'':'/'+gradeHistorySlot));
-   openGradeHistoryLink();update();
+   history.replaceState(null,'',dailySignalSide?'#daily-signals/'+dailySignalSide:gradeHistoryHash+(gradeHistorySlot===null?'':'/'+gradeHistorySlot));
+   openSettingsLink();update();
    settingsPanel.querySelector('[data-grade-stock="'+CSS.escape(stock)+'"]')?.focus({preventScroll:true});return;
  }
  if(b.id==='back'){closeDetail();$('listPane').querySelector('.active .open')?.focus({preventScroll:true});return}
  if(b.hasAttribute('data-etfs')){etfsOpen=true;watch=false;changesOpen=false;watchFuture=false;closeDetail();limit=18;$('search').value='';$('sector').selectedIndex=0;update();return}
  if('mode' in b.dataset){if(etfsOpen)watch=false;etfsOpen=false;mode=Number(b.dataset.mode);limit=18;update()}
  if(b.id==='retryHistory'){failedHistory.delete(mode);renderHistory();return}
- if(b.dataset.nav){etfsOpen=b.dataset.nav==='etf-watch';settingsOpen=b.dataset.nav==='settings';gradeHistoryStock=null;if(settingsOpen){settingsView='settings';gradeHistorySlot=null}fxOpen=b.dataset.nav==='fx';watchFuture=false;futuresOpen=b.dataset.nav==='futures';changesOpen=b.dataset.nav==='changes';watch=b.dataset.nav==='watch'||etfsOpen;closeDetail();$('listPane').querySelector('.scroll').scrollTop=0;limit=18;$('search').value='';$('sector').selectedIndex=0;update()}
+ if(b.dataset.nav){etfsOpen=b.dataset.nav==='etf-watch';settingsOpen=b.dataset.nav==='settings';gradeHistoryStock=dailySignalSide=null;if(settingsOpen){settingsView='settings';gradeHistorySlot=null}fxOpen=b.dataset.nav==='fx';watchFuture=false;futuresOpen=b.dataset.nav==='futures';changesOpen=b.dataset.nav==='changes';watch=b.dataset.nav==='watch'||etfsOpen;closeDetail();$('listPane').querySelector('.scroll').scrollTop=0;limit=18;$('search').value='';$('sector').selectedIndex=0;update()}
  if(b.id==='more'){limit+=24;update()}
 });
 window.addEventListener('popstate',()=>{
  const previousStock=gradeHistoryStock;
- if(data&&openGradeHistoryLink()){
+ if(data&&openSettingsLink()){
    update();
    if(gradeHistoryStock)$('back').focus({preventScroll:true});
    else if(previousStock)settingsPanel.querySelector('[data-grade-stock="'+CSS.escape(previousStock)+'"]')?.focus({preventScroll:true});
@@ -790,4 +790,4 @@ window.addEventListener('popstate',()=>{
  document.body.classList.toggle('detail-open',!!location.hash);detail();
 });
 for(const [id,event] of [['search','input'],['sector','change']])$(id).addEventListener(event,()=>{limit=18;update()});
-fetch('market.json').then(r=>{if(!r.ok)throw Error();return r.json()}).then(payload=>{data=payload;openGradeHistoryLink();update();syncAlertFrames()}).catch(()=>{$('stamp').textContent='Rankings could not load. Reload to try again.'});
+fetch('market.json').then(r=>{if(!r.ok)throw Error();return r.json()}).then(payload=>{data=payload;openSettingsLink();update();syncAlertFrames()}).catch(()=>{$('stamp').textContent='Rankings could not load. Reload to try again.'});

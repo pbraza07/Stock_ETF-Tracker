@@ -93,7 +93,7 @@ def main():
     status={'cursor':after,'deferred':0,'started':int(now.timestamp()),'universe':len(symbols),'complete':0,'partial':0,'failed':[]}
     day=now.tz_convert('America/New_York').date().isoformat()
     zone=ZoneInfo('America/New_York')
-    counts={'BUY':0,'SELL':0}
+    daily_signals={'BUY':[],'SELL':[]}
     recent=[]
     score_file=STATE/'scorecards.json'
     score_index=json.loads(score_file.read_text()) if score_file.exists() else {}
@@ -130,9 +130,14 @@ def main():
         if file.stem in ('recent','status','scorecards'):continue
         for event in json.loads(file.read_text()):
             if datetime.fromtimestamp(event['time'],zone).date().isoformat()==day:
-                counts[event['side']]+=1
+                daily_signals[event['side']].append({
+                    'symbol':event.get('symbol') or file.stem,
+                    'time':event['time'],
+                    'frame':event.get('frame'),
+                })
     score_file.write_text(json.dumps(score_index,separators=(',',':')))
-    status.update(digestSlot=slot, hasBaseline=bool(previous.get('lastSuccess')), scoreFrames=len(SCORE_FRAMES), finished=int(time.time()), signalDate=day, signals=counts, rateLimited=STOP.is_set())
+    counts={side:len(events) for side,events in daily_signals.items()}
+    status.update(digestSlot=slot, hasBaseline=bool(previous.get('lastSuccess')), scoreFrames=len(SCORE_FRAMES), finished=int(time.time()), signalDate=day, signals=counts, dailySignals=daily_signals, rateLimited=STOP.is_set())
     status['lastSuccess']=status['finished'] if status['complete']+status['partial'] else previous.get('lastSuccess')
     status['sessions']=[[int(cal.session_open(d).timestamp()),int(cal.session_close(d).timestamp())]
                         for d in cal.sessions_in_range(now.date(),now.date()+pd.Timedelta(days=10))]

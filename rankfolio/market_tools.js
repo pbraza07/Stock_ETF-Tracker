@@ -489,16 +489,33 @@ function renderDataUpdates(){
 }
 const gradeHistoryHash='#technical-grade-changes';
 let settingsView='settings', gradeHistorySlot=null, gradeHistoryStock=null, gradeHistoryEvents, gradeHistoryRequest, gradeHistoryError=false;
-function openGradeHistoryLink(){
+let dailySignalSide=null;
+const dailySignalDialog=document.createElement('dialog');
+dailySignalDialog.className='strategyDialog dailySignalDialog';
+dailySignalDialog.setAttribute('aria-labelledby','dailySignalTitle');
+dailySignalDialog.innerHTML='<form method="dialog"><button class="strategyClose" aria-label="Close signals">×</button></form><h2 id="dailySignalTitle"></h2><div id="dailySignalRows"></div>';
+document.body.append(dailySignalDialog);
+dailySignalDialog.addEventListener('close',()=>{
+ if(!dailySignalSide||gradeHistoryStock)return;
+ const side=dailySignalSide;
+ dailySignalSide=null;
+ history.replaceState(null,'',location.pathname+location.search);
+ settingsPanel.querySelector('[data-daily-signal="'+side+'"]')?.focus({preventScroll:true});
+});
+function openSettingsLink(){
  const match=location.hash.match(/^#technical-grade-changes(?:\/(\d+))?(?:\/stock\/([^/]+))?$/);
- if(!match)return false;
+ const daily=location.hash.match(/^#daily-signals\/(BUY|SELL)(?:\/stock\/([^/]+))?$/);
+ if(!match&&!daily)return false;
+ dailySignalSide=daily?.[1]||null;
  settingsOpen=true;
- settingsView='gradeHistory';
- gradeHistorySlot=match[1]?Number(match[1]):null;
+ settingsView=daily?'settings':'gradeHistory';
+ gradeHistorySlot=match?.[1]?Number(match[1]):null;
  etfsOpen=watch=changesOpen=fxOpen=futuresOpen=watchFuture=false;
- const symbol=match[2]?new URLSearchParams('stock='+match[2]).get('stock'):null;
+ const encoded=(daily||match)[2];
+ const symbol=encoded?new URLSearchParams('stock='+encoded).get('stock'):null;
  gradeHistoryStock=symbol&&Object.hasOwn(data.stocks,symbol)?symbol:null;
  if(gradeHistoryStock){selected=gradeHistoryStock;companyView='overview'}
+ if((gradeHistoryStock||!dailySignalSide)&&dailySignalDialog.open)dailySignalDialog.close();
  document.body.classList.toggle('detail-open',Boolean(gradeHistoryStock));
  return true;
 }
@@ -611,6 +628,32 @@ function loadGradeHistory(){
    .finally(()=>{gradeHistoryRequest=null;if(settingsOpen&&settingsView==='gradeHistory')renderGradeHistoryResults()});
  return gradeHistoryRequest;
 }
+function scanIsToday(scan){
+ return scan?.signalDate&&etDay.format(new Date(scan.signalDate+'T12:00:00Z'))===etDay.format(new Date());
+}
+function renderDailySignals(scan){
+ const side=dailySignalSide;
+ if(!side||gradeHistoryStock)return;
+ const events=scanIsToday(scan)?scan.dailySignals?.[side]:[];
+ const byStock=new Map();
+ for(const event of [...(events||[])].sort((a,b)=>b.time-a.time)){
+   if(!byStock.has(event.symbol))byStock.set(event.symbol,[]);
+   byStock.get(event.symbol).push(event);
+ }
+ dailySignalDialog.querySelector('#dailySignalTitle').textContent=side+' signals today';
+ const html=[...byStock].map(([symbol,signals])=>{
+   const supported=Object.hasOwn(data.stocks,symbol);
+   const heading='<strong>'+esc(symbol)+'</strong><span>'+esc(supported?name(symbol):'Stock details unavailable')+'</span>';
+   const info=signals.map(({time,frame})=>'<small>'+esc(changeTime.format(time*1000)+(frame?' · '+frame:''))+'</small>').join('');
+   return '<li>'+(supported?'<button type="button" class="gradeHistoryTile" data-daily-stock="'+esc(symbol)+'">'+heading+info+'</button>':
+     '<div class="gradeHistoryTile">'+heading+info+'</div>')+'</li>';
+ }).join('');
+ const rows=dailySignalDialog.querySelector('#dailySignalRows');
+ const content=html?'<ul class="gradeHistoryList">'+html+'</ul>':'<p role="status">'+(!scan?'Loading scan results…':events===undefined?
+   'Stock details haven’t been published for this scan.':'No '+side.toLowerCase()+' signals today.')+'</p>';
+ if(rows.dataset.rendered!==content){rows.innerHTML=content;rows.dataset.rendered=content}
+ if(!dailySignalDialog.open)dailySignalDialog.showModal();
+}
 function renderMonitor(){
  if(!settingsOpen)return;
  if(settingsView==='gradeHistory'){renderGradeHistory();return}
@@ -623,10 +666,13 @@ function renderMonitor(){
    .find((slot,i)=>slot<=sessions[i][1]+grace);
  const count=scan?scan.complete+scan.partial:null;
  const state=!scan?'Awaiting scan data':!marketOpen&&sessions.length?'Outside market hours':now-scan.finished>interval+grace?'Scan delayed':count?'Recent scan completed':'Scan could not get data';
- const today=scan?.signalDate&&etDay.format(new Date(scan.signalDate+'T12:00:00Z'))===etDay.format(new Date());
+ const today=scanIsToday(scan);
  const stamp=t=>t?chartTime(t):'—';
  const tile=(label,value,tone='')=>'<div class="tile '+tone+'"><span>'+label+'</span><strong>'+esc(value??'—')+'</strong></div>';
- settingsPanel.innerHTML=settingsTabs()+scoreSettings()+alertFrequencySettings()+'<h2>Signal Engine Monitor</h2><div class="monitorTiles">'+tile('Engine status',state)+tile('Stocks monitored',scan?count+' / '+scan.universe:'—')+tile('BUY signals today',today?scan.signals?.BUY:null,'gain')+tile('SELL signals today',today?scan.signals?.SELL:null,'loss')+tile('Last successful scan',stamp(scan?.lastSuccess||(count?scan.finished:null)))+tile('Next scheduled scan',stamp(next))+'</div><p class="small">Scans scheduled every 30 minutes during market hours. Automatic runs can arrive late.</p><dl class="monitorChecks"><dt>Market data, last scan</dt><dd>'+(!scan?'Awaiting scan':scan.rateLimited?'Rate limited':count===scan.universe&&scan.complete===scan.universe?'Connected':count?'Partial coverage':'Unavailable')+'</dd><dt>Notification service</dt><dd>'+(pushStatus?.configured?'Configured':pushStatus===false?'Unavailable':'Checking')+'</dd><dt>Failed notifications</dt><dd>'+esc(pushStatus?.failed??'—')+'</dd></dl><p class="small">Delivery failures in the last 24 hours recorded by the current service instance.</p><div class="monitorActions"><button id="alertToggle" aria-pressed="'+alertsEnabled+'">'+(alertsEnabled?'Disable':'Enable')+' device notifications</button><button id="testSignal">Send test notification</button><a class="monitorRun" href="https://github.com/pbraza07/Stock_ETF-Tracker/actions/workflows/rankfolio_monitor.yml" target="_blank" rel="noopener">Run scanner now ↗</a><button id="refreshMonitor">Refresh</button></div><p class="small">On GitHub, select Run workflow while signed into an account with repository access.</p><p role="status">'+esc(pushMessage)+'</p>'+renderDataUpdates();
+ const signalTile=(side,tone)=>'<button type="button" class="tile '+tone+'" data-daily-signal="'+side+'" aria-haspopup="dialog"><span>'+
+   side+' signals today</span><strong>'+esc(scan?(today?scan.signals?.[side]??0:0):'—')+'</strong></button>';
+ settingsPanel.innerHTML=settingsTabs()+scoreSettings()+alertFrequencySettings()+'<h2>Signal Engine Monitor</h2><div class="monitorTiles">'+tile('Engine status',state)+tile('Stocks monitored',scan?count+' / '+scan.universe:'—')+signalTile('BUY','gain')+signalTile('SELL','loss')+tile('Last successful scan',stamp(scan?.lastSuccess||(count?scan.finished:null)))+tile('Next scheduled scan',stamp(next))+'</div><p class="small">Scans scheduled every 30 minutes during market hours. Automatic runs can arrive late.</p><dl class="monitorChecks"><dt>Market data, last scan</dt><dd>'+(!scan?'Awaiting scan':scan.rateLimited?'Rate limited':count===scan.universe&&scan.complete===scan.universe?'Connected':count?'Partial coverage':'Unavailable')+'</dd><dt>Notification service</dt><dd>'+(pushStatus?.configured?'Configured':pushStatus===false?'Unavailable':'Checking')+'</dd><dt>Failed notifications</dt><dd>'+esc(pushStatus?.failed??'—')+'</dd></dl><p class="small">Delivery failures in the last 24 hours recorded by the current service instance.</p><div class="monitorActions"><button id="alertToggle" aria-pressed="'+alertsEnabled+'">'+(alertsEnabled?'Disable':'Enable')+' device notifications</button><button id="testSignal">Send test notification</button><a class="monitorRun" href="https://github.com/pbraza07/Stock_ETF-Tracker/actions/workflows/rankfolio_monitor.yml" target="_blank" rel="noopener">Run scanner now ↗</a><button id="refreshMonitor">Refresh</button></div><p class="small">On GitHub, select Run workflow while signed into an account with repository access.</p><p role="status">'+esc(pushMessage)+'</p>'+renderDataUpdates();
+ renderDailySignals(scan);
 }
 async function loadUpdateJSON(url){
  const response=await fetch(url,{signal:AbortSignal.timeout(18000),cache:'no-cache'});
@@ -738,14 +784,22 @@ $('listPane').querySelector('.scroll').addEventListener('scroll',scheduleSignalS
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
  if(b.id==='allScoreFrames'){scoreFrames=gradeFrames.slice();saveScoreFrames();renderMonitor()}
- if(b.dataset.gradeStock){
+ if(b.dataset.dailySignal){
+   history.replaceState(null,'','#daily-signals/'+b.dataset.dailySignal);
+   openSettingsLink();
+   renderDailySignals(monitorStatus);
+   return;
+ }
+ if(b.dataset.dailyStock||b.dataset.gradeStock){
    const slot=gradeHistorySlot===null?'':'/'+gradeHistorySlot;
-   history.pushState({fromGradeHistory:true},'',gradeHistoryHash+slot+'/stock/'+encodeURIComponent(b.dataset.gradeStock));
-   openGradeHistoryLink();
+   const path=b.dataset.dailyStock?'#daily-signals/'+dailySignalSide:gradeHistoryHash+slot;
+   history.pushState({fromGradeHistory:true},'',path+'/stock/'+encodeURIComponent(b.dataset.dailyStock||b.dataset.gradeStock));
+   openSettingsLink();
    $('detailPane').querySelector('.scroll').scrollTop=0;
    update();$('back').focus({preventScroll:true});return;
  }
  if(b.dataset.settingsView){
+   dailySignalSide=null;
    if(gradeHistoryStock){gradeHistoryStock=null;document.body.classList.remove('detail-open')}
    settingsView=b.dataset.settingsView;
    gradeHistorySlot=null;
