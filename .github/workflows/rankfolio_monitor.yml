@@ -1,10 +1,12 @@
 name: RankFolio market scan
+run-name: RankFolio market scan (${{ inputs.automatic && 'automatic clock' || github.event_name }})
 on:
   workflow_dispatch:
-  workflow_run:
-    workflows: ['Archive market news', 'Refresh macro snapshots', 'Refresh MarketScope universe, snapshot and actual monthly rankings (v5.11.62)']
-    types: [completed]
-    branches: [main]
+    inputs:
+      automatic:
+        description: Started by the market clock
+        type: boolean
+        default: false
   schedule:
     - cron: '7,37 13-21 * * 1-5'
     # Retry the same half-hour if its earlier scheduled run did not complete.
@@ -20,7 +22,6 @@ concurrency:
   cancel-in-progress: false
 jobs:
   scan:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.event == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:
@@ -40,6 +41,8 @@ jobs:
             git -C signal-data rm -rf --ignore-unmatch .
           fi
       - run: python rankfolio/scan_market.py
+        env:
+          RANKFOLIO_AUTOMATIC: ${{ inputs.automatic }}
       - name: Persist events
         run: |
           cd signal-data

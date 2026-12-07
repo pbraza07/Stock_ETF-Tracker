@@ -75,7 +75,7 @@ def main():
     now=pd.Timestamp.now(tz='UTC').floor('min')
     cal=xc.get_calendar('XNYS')
     # Include a final pass for the closing bar.
-    manual_scan=os.getenv('GITHUB_EVENT_NAME')=='workflow_dispatch'
+    manual_scan=os.getenv('GITHUB_EVENT_NAME')=='workflow_dispatch' and os.getenv('RANKFOLIO_AUTOMATIC')!='true'
     market_session=any(cal.is_open_on_minute(now-pd.Timedelta(minutes=n)) for n in (0,1,10))
     if not manual_scan and not market_session:
         print('Exchange closed');return
