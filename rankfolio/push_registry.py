@@ -77,12 +77,13 @@ def subscribe(sub,enabled):
     if not isinstance(frames,(list,tuple)) or not frames or any(f not in SCORE_FRAMES for f in frames):
         raise ValueError('Invalid score timeframes')
     allow_multiple=sub.get('allowMultipleDaily',False)
-    if not isinstance(allow_multiple,bool):
+    no_changes=sub.get('notifyNoChanges',False)
+    if not isinstance(allow_multiple,bool) or not isinstance(no_changes,bool):
         raise ValueError('Invalid daily alert preference')
     mode=sub.get('gradeAlertMode','neutralBuy')
     if mode not in GRADE_ALERT_MODES:
         raise ValueError('Invalid technical grade alert mode')
-    sub=dict(sub,gradeAlertMode=mode,scoreFrames=[f for f in SCORE_FRAMES if f in frames],allowMultipleDaily=allow_multiple)
+    sub=dict(sub,gradeAlertMode=mode,scoreFrames=[f for f in SCORE_FRAMES if f in frames],allowMultipleDaily=allow_multiple,notifyNoChanges=no_changes)
     endpoint=sub['endpoint']
     url=urlsplit(endpoint)
     if url.scheme!='https' or url.port not in (443,None) or url.username or url.password or len(endpoint)>3000:
@@ -133,13 +134,61 @@ def status():
         count=con.execute('select count(*) from push_failures where ts>=?',(time.time()-86400,)).fetchone()[0]
     return dict(configured=True, failed=count)
 
-def checkpoint(blob,events=None):
+def send_grade_digest(ident, subscription, registered, events, scan):
+    slot, finished = scan.get('digestSlot'), scan.get('finished', 0)
+    if slot is None or scan.get('lastSuccess') != finished or finished < registered or time.time()-finished > 1800:
+        return
+    day = scan['signalDate']
+    digest_id = f'technical-digest/{slot}'
+    with db() as con:
+        if con.execute('select 1 from delivery where device=? and event=?',(ident,digest_id)).fetchone():
+            return
+        sent = con.execute('select event,symbol from technical_delivery where device=? and day=?',
+                           (ident,day)).fetchall()
+    event_ids = {event for event,_ in sent}
+    symbols = {symbol for _,symbol in sent}
+    allow_multiple = subscription.get('allowMultipleDaily',False)
+    messages = []
+    for event in sorted(events, key=lambda e:e['time']):
+        if not max(registered,(slot-1)*1800) <= event['time'] <= finished:
+            continue
+        message = technical_notification(event,subscription)
+        if not message or message['marketDay'] != day or message['id'] in event_ids:
+            continue
+        if not allow_multiple and message['symbol'] in symbols:
+            continue
+        messages.append(message)
+        event_ids.add(message['id'])
+        symbols.add(message['symbol'])
+    if not messages and (not subscription.get('notifyNoChanges') or not scan.get('hasBaseline') or
+                         scan.get('rateLimited') or scan.get('deferred')):
+        return
+    end = datetime.fromtimestamp(finished, MARKET_ZONE).strftime('%-I:%M %p ET')
+    frames = ', '.join(subscription.get('scoreFrames',tuple(FRAMES)))
+    if messages:
+        transitions = '\n'.join(message['title'] for message in messages[:4])
+        if len(messages)>4:
+            transitions += f'\n+{len(messages)-4} more'
+        title = f'RankFolio · {len(messages)} grade change' + ('s' if len(messages)!=1 else '')
+        body = f'{end} · {frames}\n{transitions}'
+    else:
+        title = 'RankFolio · No grade changes'
+        body = f'{end} · {frames}\nNo changes matched your settings among scanned stocks.'
+    code = deliver(ident,subscription,dict(id=digest_id,title=title,body=body))
+    if code < 300 and messages:
+        with db() as con:
+            con.executemany('insert or ignore into technical_delivery values(?,?,?,?,?)',
+                           [(ident,m['id'],m['symbol'],day,time.time()) for m in messages])
+
+
+def checkpoint(blob,events=None,scan=None):
     with LOCK:
         if blob:
             restored=crypto('open',blob)
             rows=restored if isinstance(restored,list) else restored['devices']
             with db() as con:
                 if isinstance(restored,dict):
+                    con.executemany('insert or ignore into delivery values(?,?,?)',restored.get('digests',[]))
                     con.executemany('insert or ignore into technical_delivery values(?,?,?,?,?)',restored['technicalDelivery'])
                 con.executemany('insert into devices values(?,?,?,?) on conflict(id) do update set value=excluded.value,updated=excluded.updated,enabled=excluded.enabled where excluded.updated>devices.updated',rows)
         with db() as con:
@@ -158,10 +207,14 @@ def checkpoint(blob,events=None):
             for ident,sub,registered,enabled in rows:
                 if not enabled:continue
                 subscription=json.loads(sub)
+                if scan is not None:
+                    send_grade_digest(ident,subscription,registered,events,scan)
+                    continue
                 for e in events:
                     if e['time']<max(registered,time.time()-900):continue
                     msg=technical_notification(e,subscription)
                     if msg:deliver(ident,subscription,msg)
         with db() as con:
             return crypto('seal',dict(devices=con.execute('select * from devices').fetchall(),
+                                      digests=con.execute("select * from delivery where event like 'technical-digest/%'").fetchall(),
                                       technicalDelivery=con.execute('select * from technical_delivery').fetchall()))
