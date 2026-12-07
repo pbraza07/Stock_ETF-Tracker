@@ -488,18 +488,21 @@ function renderDataUpdates(){
    rows.map(([label,stamp,basis])=>'<div><dt>'+esc(label)+'<small>'+esc(basis)+'</small></dt><dd>'+esc(format(stamp))+'</dd></div>').join('')+'</dl></section>';
 }
 const gradeHistoryHash='#technical-grade-changes';
-let settingsView='settings', gradeHistorySlot=null, gradeHistoryEvents, gradeHistoryRequest, gradeHistoryError=false;
+let settingsView='settings', gradeHistorySlot=null, gradeHistoryStock=null, gradeHistoryEvents, gradeHistoryRequest, gradeHistoryError=false;
 function openGradeHistoryLink(){
- const match=location.hash.match(/^#technical-grade-changes(?:\/(\d+))?$/);
+ const match=location.hash.match(/^#technical-grade-changes(?:\/(\d+))?(?:\/stock\/([^/]+))?$/);
  if(!match)return false;
  settingsOpen=true;
  settingsView='gradeHistory';
  gradeHistorySlot=match[1]?Number(match[1]):null;
  etfsOpen=watch=changesOpen=fxOpen=futuresOpen=watchFuture=false;
- document.body.classList.remove('detail-open');
+ const symbol=match[2]?new URLSearchParams('stock='+match[2]).get('stock'):null;
+ gradeHistoryStock=symbol&&Object.hasOwn(data.stocks,symbol)?symbol:null;
+ if(gradeHistoryStock){selected=gradeHistoryStock;companyView='overview'}
+ document.body.classList.toggle('detail-open',Boolean(gradeHistoryStock));
  return true;
 }
-function gradeHistoryChanges(events){
+function gradeHistoryChanges(events,slot=gradeHistorySlot){
  const seen=new Set();
  return events.slice().sort((a,b)=>a.time-b.time).flatMap(event=>{
    if(event.kind!=='technical'||!event.before||!event.after||!Number.isFinite(event.time))return [];
@@ -511,7 +514,7 @@ function gradeHistoryChanges(events){
    const [from]=scoreGrade(oldScore),[to,tone]=scoreGrade(newScore);
    if(from===to||(gradeAlertMode==='neutralBuy'&&(oldScore<31||oldScore>69||newScore<70))||
      (gradeAlertMode==='buy'&&newScore<70)||(gradeAlertMode==='sell'&&newScore>30))return [];
-   if(gradeHistorySlot!==null&&(event.time<(gradeHistorySlot-1)*1800||event.time>=(gradeHistorySlot+1)*1800))return [];
+   if(slot!==null&&(event.time<(slot-1)*1800||event.time>=(slot+1)*1800))return [];
    const key=allowMultipleDaily?event.id:event.symbol+'/'+etDay.format(event.time*1000);
    if(seen.has(key))return [];
    seen.add(key);
@@ -546,13 +549,27 @@ function renderGradeHistoryResults(){
  if(!target)return;
  const changes=gradeHistoryEvents?gradeHistoryChanges(gradeHistoryEvents):[];
  const rows=gradeHistoryResults(changes,gradeHistoryQuery,gradeHistorySort,symbol=>data.stocks[symbol]?name(symbol):'');
- const list=rows.map(({event,oldScore,newScore,from,to,tone,frames})=>
-   '<li><strong>'+esc(event.symbol)+'</strong><time datetime="'+new Date(event.time*1000).toISOString()+'">'+esc(changeTime.format(event.time*1000))+
-   '</time><span>'+esc(from)+' '+oldScore+' → <b class="'+tone+'">'+esc(to)+' '+newScore+'</b></span><small>'+esc(frames.join(', '))+'</small></li>').join('');
+ const list=rows.map(({event,oldScore,newScore,from,to,tone,frames})=>{
+   const details='<strong>'+esc(event.symbol)+'</strong><time datetime="'+new Date(event.time*1000).toISOString()+'">'+esc(changeTime.format(event.time*1000))+
+     '</time><span>'+esc(from)+' '+oldScore+' → <b class="'+tone+'">'+esc(to)+' '+newScore+'</b></span><small>'+esc(frames.join(', '))+'</small>';
+   return '<li>'+(Object.hasOwn(data.stocks,event.symbol)?'<button type="button" class="gradeHistoryTile" data-grade-stock="'+esc(event.symbol)+
+     '" aria-label="Open '+esc(event.symbol)+' stock details">'+details+'</button>':'<div class="gradeHistoryTile">'+details+'</div>')+'</li>';
+ }).join('');
+ const summary=settingsPanel.querySelector('#gradeScanSummary');
+ if(summary&&monitorStatus?.finished){
+   const scan=monitorStatus;
+   const stocks=scan.complete+scan.partial;
+   const matched=!gradeHistoryError&&gradeHistoryEvents?new Set(gradeHistoryChanges(gradeHistoryEvents,null).filter(({event})=>
+     event.time>=scan.started&&event.time<=scan.finished).map(({event})=>event.symbol)).size:null;
+   summary.textContent='Latest scan · '+changeTime.format(scan.finished*1000)+' · '+stocks+' of '+scan.universe+
+     ' stocks scored'+(matched===null?'':' · '+matched+' '+(matched===1?'stock':'stocks')+' with grade changes matching your alert settings');
+ }
  const fallback=gradeHistoryError?'Grade change history could not load.':!gradeHistoryEvents?'Loading technical grade changes…':
    previousGradeOptions.includes(gradeHistorySort)?'No matching changes from '+gradeHistorySort+'.':
    gradeHistoryQuery.trim()&&changes.length?'No matching stocks.':'No changes match your settings for this period.';
+ const activeTile=target.contains(document.activeElement)?document.activeElement.dataset.gradeStock:null;
  target.innerHTML=list?'<ul class="gradeHistoryList">'+list+'</ul>':'<p role="status">'+esc(fallback)+'</p>';
+ if(activeTile)target.querySelector('[data-grade-stock="'+CSS.escape(activeTile)+'"]')?.focus({preventScroll:true});
 }
 function renderGradeHistory(){
  const range=gradeHistorySlot!==null?
@@ -566,7 +583,7 @@ function renderGradeHistory(){
    '</optgroup></select></label></div>';
  settingsPanel.innerHTML=settingsTabs()+'<h2>Technical Grade Changes</h2><p class="small">'+
    esc(gradeAlertModes[gradeAlertMode]+' · '+scoreFrames.join(', '))+
-   '</p><p class="small">Recent scan results filtered by your current settings. The scanner retains about 24 hours of changes.</p>'+range+controls+
+   '</p><p class="small" id="gradeScanSummary"></p><p class="small">Recent scan results filtered by your current settings. The scanner retains about 24 hours of changes.</p>'+range+controls+
    '<div class="monitorActions"><button id="refreshGradeHistory">Refresh changes</button></div><div id="gradeHistoryResults"></div>';
  renderGradeHistoryResults();
 }
@@ -582,9 +599,15 @@ settingsPanel.addEventListener('change',event=>{
 });
 function loadGradeHistory(){
  if(gradeHistoryRequest)return gradeHistoryRequest;
- gradeHistoryRequest=loadUpdateJSON(signalFeed+'recent.json?v='+Math.floor(Date.now()/60000))
-   .then(events=>{if(!Array.isArray(events))throw Error();gradeHistoryEvents=events;gradeHistoryError=false})
-   .catch(()=>{gradeHistoryError=true})
+ const version='?v='+Math.floor(Date.now()/60000);
+ gradeHistoryRequest=Promise.allSettled([
+   loadUpdateJSON(signalFeed+'recent.json'+version),
+   loadUpdateJSON(signalFeed+'status.json'+version),
+ ]).then(([events,scan])=>{
+   gradeHistoryError=events.status!=='fulfilled'||!Array.isArray(events.value);
+   if(!gradeHistoryError)gradeHistoryEvents=events.value;
+   if(scan.status==='fulfilled'&&scan.value.finished>=(monitorStatus?.finished||0))monitorStatus=scan.value;
+ })
    .finally(()=>{gradeHistoryRequest=null;if(settingsOpen&&settingsView==='gradeHistory')renderGradeHistoryResults()});
  return gradeHistoryRequest;
 }
@@ -703,7 +726,7 @@ function scheduleSignalScan(){
  clearTimeout(signalTimer);
  signalTimer=setTimeout(()=>{
    if(document.hidden||!data?.api)return;
-   const scope=new Set([...(fxOpen||changesOpen||settingsOpen?[]:visibleSymbols()),...(alertsEnabled?saved:[])]);
+   const scope=new Set([...(fxOpen||changesOpen||(settingsOpen&&!gradeHistoryStock)?[]:visibleSymbols()),...(alertsEnabled?saved:[])]);
    for(const s of scope){
      if(signalPending.size>=2)break;
      if(data.stocks[s]&&!signalPending.has(s)&&Date.now()-(signalCache.get(s)?.time||0)>120000)refreshSignals(s);
@@ -715,11 +738,19 @@ $('listPane').querySelector('.scroll').addEventListener('scroll',scheduleSignalS
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
  if(b.id==='allScoreFrames'){scoreFrames=gradeFrames.slice();saveScoreFrames();renderMonitor()}
+ if(b.dataset.gradeStock){
+   const slot=gradeHistorySlot===null?'':'/'+gradeHistorySlot;
+   history.pushState({fromGradeHistory:true},'',gradeHistoryHash+slot+'/stock/'+encodeURIComponent(b.dataset.gradeStock));
+   openGradeHistoryLink();
+   $('detailPane').querySelector('.scroll').scrollTop=0;
+   update();$('back').focus({preventScroll:true});return;
+ }
  if(b.dataset.settingsView){
+   if(gradeHistoryStock){gradeHistoryStock=null;document.body.classList.remove('detail-open')}
    settingsView=b.dataset.settingsView;
    gradeHistorySlot=null;
    history.replaceState(null,'',location.pathname+location.search+(settingsView==='gradeHistory'?gradeHistoryHash:''));
-   openMonitor();
+   update();
    settingsPanel.querySelector('[data-settings-view="'+settingsView+'"]')?.focus();
  }
  if(b.id==='showAllGradeHistory'){
