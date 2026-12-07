@@ -487,8 +487,68 @@ function renderDataUpdates(){
    '<p class="small">Quotes are checked about every two minutes while this tab is open and can be delayed. Published dates advance when a new dataset or scan is available. Times are Eastern.</p><dl>'+
    rows.map(([label,stamp,basis])=>'<div><dt>'+esc(label)+'<small>'+esc(basis)+'</small></dt><dd>'+esc(format(stamp))+'</dd></div>').join('')+'</dl></section>';
 }
+const gradeHistoryHash='#technical-grade-changes';
+let settingsView='settings', gradeHistorySlot=null, gradeHistoryEvents, gradeHistoryRequest, gradeHistoryError=false;
+function openGradeHistoryLink(){
+ const match=location.hash.match(/^#technical-grade-changes(?:\/(\d+))?$/);
+ if(!match)return false;
+ settingsOpen=true;
+ settingsView='gradeHistory';
+ gradeHistorySlot=match[1]?Number(match[1]):null;
+ etfsOpen=watch=changesOpen=fxOpen=futuresOpen=watchFuture=false;
+ document.body.classList.remove('detail-open');
+ return true;
+}
+function gradeHistoryChanges(events){
+ const seen=new Set();
+ return events.slice().sort((a,b)=>a.time-b.time).flatMap(event=>{
+   if(event.kind!=='technical'||!event.before||!event.after||!Number.isFinite(event.time))return [];
+   const prior=scoreFrames.filter(f=>Number.isFinite(event.before[f]));
+   const current=scoreFrames.filter(f=>Number.isFinite(event.after[f]));
+   if(!current.length||prior.join()!==current.join())return [];
+   const oldScore=technicalScore(prior.map(f=>[f,{score:event.before[f]}]));
+   const newScore=technicalScore(current.map(f=>[f,{score:event.after[f]}]));
+   const [from]=scoreGrade(oldScore),[to,tone]=scoreGrade(newScore);
+   if(from===to||(gradeAlertMode==='neutralBuy'&&(oldScore<31||oldScore>69||newScore<70))||
+     (gradeAlertMode==='buy'&&newScore<70)||(gradeAlertMode==='sell'&&newScore>30))return [];
+   if(gradeHistorySlot!==null&&(event.time<(gradeHistorySlot-1)*1800||event.time>=(gradeHistorySlot+1)*1800))return [];
+   const key=allowMultipleDaily?event.id:event.symbol+'/'+etDay.format(event.time*1000);
+   if(seen.has(key))return [];
+   seen.add(key);
+   return [{event,oldScore,newScore,from,to,tone,frames:current}];
+ }).reverse();
+}
+function settingsTabs(){
+ return '<div class="companyTabs" role="group" aria-label="Settings views">'+
+   [['settings','Settings'],['gradeHistory','Technical Grade Changes']].map(([id,label])=>
+     '<button data-settings-view="'+id+'" aria-pressed="'+(settingsView===id)+'">'+label+'</button>').join('')+'</div>';
+}
+function renderGradeHistory(){
+ const rows=gradeHistoryEvents?gradeHistoryChanges(gradeHistoryEvents):[];
+ const range=gradeHistorySlot!==null?
+   '<p class="small">Scan window around '+esc(changeTime.format(gradeHistorySlot*1800000))+
+   '</p><button id="showAllGradeHistory">Show all recent changes</button>':'';
+ const list=rows.map(({event,oldScore,newScore,from,to,tone,frames})=>
+   '<li><strong>'+esc(event.symbol)+'</strong><time datetime="'+new Date(event.time*1000).toISOString()+'">'+esc(changeTime.format(event.time*1000))+
+   '</time><span>'+esc(from)+' '+oldScore+' → <b class="'+tone+'">'+esc(to)+' '+newScore+'</b></span><small>'+esc(frames.join(', '))+'</small></li>').join('');
+ const fallback=gradeHistoryError?'Grade change history could not load.':gradeHistoryEvents?'No changes match your settings for this period.':'Loading technical grade changes…';
+ settingsPanel.innerHTML=settingsTabs()+'<h2>Technical Grade Changes</h2><p class="small">'+
+   esc(gradeAlertModes[gradeAlertMode]+' · '+scoreFrames.join(', '))+
+   '</p><p class="small">Recent scan results filtered by your current settings. The scanner retains about 24 hours of changes.</p>'+range+
+   '<div class="monitorActions"><button id="refreshGradeHistory">Refresh changes</button></div>'+
+   (list?'<ul class="gradeHistoryList">'+list+'</ul>':'<p role="status">'+esc(fallback)+'</p>');
+}
+function loadGradeHistory(){
+ if(gradeHistoryRequest)return gradeHistoryRequest;
+ gradeHistoryRequest=loadUpdateJSON(signalFeed+'recent.json?v='+Math.floor(Date.now()/60000))
+   .then(events=>{if(!Array.isArray(events))throw Error();gradeHistoryEvents=events;gradeHistoryError=false})
+   .catch(()=>{gradeHistoryError=true})
+   .finally(()=>{gradeHistoryRequest=null;if(settingsOpen&&settingsView==='gradeHistory')renderGradeHistory()});
+ return gradeHistoryRequest;
+}
 function renderMonitor(){
  if(!settingsOpen)return;
+ if(settingsView==='gradeHistory'){renderGradeHistory();return}
  const scan=monitorStatus, now=Date.now()/1000;
  const sessions=scan?.sessions||[];
  const marketOpen=sessions.some(([start,end])=>now>=start&&now<=end);
@@ -501,7 +561,7 @@ function renderMonitor(){
  const today=scan?.signalDate&&etDay.format(new Date(scan.signalDate+'T12:00:00Z'))===etDay.format(new Date());
  const stamp=t=>t?chartTime(t):'—';
  const tile=(label,value,tone='')=>'<div class="tile '+tone+'"><span>'+label+'</span><strong>'+esc(value??'—')+'</strong></div>';
- settingsPanel.innerHTML=scoreSettings()+alertFrequencySettings()+'<h2>Signal Engine Monitor</h2><div class="monitorTiles">'+tile('Engine status',state)+tile('Stocks monitored',scan?count+' / '+scan.universe:'—')+tile('BUY signals today',today?scan.signals?.BUY:null,'gain')+tile('SELL signals today',today?scan.signals?.SELL:null,'loss')+tile('Last successful scan',stamp(scan?.lastSuccess||(count?scan.finished:null)))+tile('Next scheduled scan',stamp(next))+'</div><p class="small">Scans scheduled every 30 minutes during market hours. Automatic runs can arrive late.</p><dl class="monitorChecks"><dt>Market data, last scan</dt><dd>'+(!scan?'Awaiting scan':scan.rateLimited?'Rate limited':count===scan.universe&&scan.complete===scan.universe?'Connected':count?'Partial coverage':'Unavailable')+'</dd><dt>Notification service</dt><dd>'+(pushStatus?.configured?'Configured':pushStatus===false?'Unavailable':'Checking')+'</dd><dt>Failed notifications</dt><dd>'+esc(pushStatus?.failed??'—')+'</dd></dl><p class="small">Delivery failures in the last 24 hours recorded by the current service instance.</p><div class="monitorActions"><button id="alertToggle" aria-pressed="'+alertsEnabled+'">'+(alertsEnabled?'Disable':'Enable')+' device notifications</button><button id="testSignal">Send test notification</button><a class="monitorRun" href="https://github.com/pbraza07/Stock_ETF-Tracker/actions/workflows/rankfolio_monitor.yml" target="_blank" rel="noopener">Run scanner now ↗</a><button id="refreshMonitor">Refresh</button></div><p class="small">On GitHub, select Run workflow while signed into an account with repository access.</p><p role="status">'+esc(pushMessage)+'</p>'+renderDataUpdates();
+ settingsPanel.innerHTML=settingsTabs()+scoreSettings()+alertFrequencySettings()+'<h2>Signal Engine Monitor</h2><div class="monitorTiles">'+tile('Engine status',state)+tile('Stocks monitored',scan?count+' / '+scan.universe:'—')+tile('BUY signals today',today?scan.signals?.BUY:null,'gain')+tile('SELL signals today',today?scan.signals?.SELL:null,'loss')+tile('Last successful scan',stamp(scan?.lastSuccess||(count?scan.finished:null)))+tile('Next scheduled scan',stamp(next))+'</div><p class="small">Scans scheduled every 30 minutes during market hours. Automatic runs can arrive late.</p><dl class="monitorChecks"><dt>Market data, last scan</dt><dd>'+(!scan?'Awaiting scan':scan.rateLimited?'Rate limited':count===scan.universe&&scan.complete===scan.universe?'Connected':count?'Partial coverage':'Unavailable')+'</dd><dt>Notification service</dt><dd>'+(pushStatus?.configured?'Configured':pushStatus===false?'Unavailable':'Checking')+'</dd><dt>Failed notifications</dt><dd>'+esc(pushStatus?.failed??'—')+'</dd></dl><p class="small">Delivery failures in the last 24 hours recorded by the current service instance.</p><div class="monitorActions"><button id="alertToggle" aria-pressed="'+alertsEnabled+'">'+(alertsEnabled?'Disable':'Enable')+' device notifications</button><button id="testSignal">Send test notification</button><a class="monitorRun" href="https://github.com/pbraza07/Stock_ETF-Tracker/actions/workflows/rankfolio_monitor.yml" target="_blank" rel="noopener">Run scanner now ↗</a><button id="refreshMonitor">Refresh</button></div><p class="small">On GitHub, select Run workflow while signed into an account with repository access.</p><p role="status">'+esc(pushMessage)+'</p>'+renderDataUpdates();
 }
 async function loadUpdateJSON(url){
  const response=await fetch(url,{signal:AbortSignal.timeout(18000),cache:'no-cache'});
@@ -553,10 +613,11 @@ function openMonitor(){
  $('more').hidden=true;
  document.querySelectorAll('[data-nav]').forEach(b=>b.setAttribute('aria-current',b.dataset.nav==='settings'?'page':'false'));
  renderMonitor();
+ if(settingsView==='gradeHistory'){loadGradeHistory();return}
  syncAlertFrames(true);
  refreshMonitor();
 }
-setInterval(()=>{if(settingsOpen&&!document.hidden)refreshMonitor()},60000);
+setInterval(()=>{if(settingsOpen&&!document.hidden){if(settingsView==='gradeHistory')loadGradeHistory();else refreshMonitor()}},60000);
 
 function drawSignalDetail(){
  const host=$('signalDetail');if(!host)return;
@@ -612,6 +673,19 @@ $('listPane').querySelector('.scroll').addEventListener('scroll',scheduleSignalS
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
  if(b.id==='allScoreFrames'){scoreFrames=gradeFrames.slice();saveScoreFrames();renderMonitor()}
+ if(b.dataset.settingsView){
+   settingsView=b.dataset.settingsView;
+   gradeHistorySlot=null;
+   history.replaceState(null,'',location.pathname+location.search+(settingsView==='gradeHistory'?gradeHistoryHash:''));
+   openMonitor();
+   settingsPanel.querySelector('[data-settings-view="'+settingsView+'"]')?.focus();
+ }
+ if(b.id==='showAllGradeHistory'){
+   gradeHistorySlot=null;
+   history.replaceState(null,'',location.pathname+location.search+gradeHistoryHash);
+   renderGradeHistory();
+ }
+ if(b.id==='refreshGradeHistory')loadGradeHistory();
  if(b.id==='refreshMonitor')refreshMonitor(true);
  if(b.dataset.frame){signalFrame=b.dataset.frame;drawSignalDetail()}
  if(b.id==='alertToggle'||b.id==='testSignal'){

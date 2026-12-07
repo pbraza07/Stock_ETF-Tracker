@@ -1,3 +1,4 @@
+self.addEventListener('install',event=>event.waitUntil(self.skipWaiting()));
 self.addEventListener('push',event=>{
  event.waitUntil((async()=>{
    const msg=event.data.json();
@@ -12,5 +13,7 @@ self.addEventListener('push',event=>{
 });
 self.addEventListener('notificationclick',e=>{
  e.notification.close();
- e.waitUntil(clients.openWindow('/#'+encodeURIComponent(e.notification.data?.symbol||'')));
+ const digest=e.notification.tag.match(/^technical-digest\/(\d+)$/);
+ const target=digest?'/#technical-grade-changes/'+digest[1]:'/#'+encodeURIComponent(e.notification.data?.symbol||'');
+ e.waitUntil(clients.openWindow(target));
 });
