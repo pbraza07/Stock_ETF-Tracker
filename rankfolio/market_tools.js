@@ -363,22 +363,23 @@ async function refreshScoreIndex(){
 refreshScoreIndex();
 setInterval(()=>{if(!document.hidden)refreshScoreIndex()},300000);
 const gradeAlertModes={neutralBuy:'Neutral to Buy or Strong Buy',any:'Any technical grade change',buy:'Buy or Strong Buy only',sell:'Sell or Strong Sell only'};
-let gradeAlertMode='neutralBuy',allowMultipleDaily=false;
+let gradeAlertMode='neutralBuy',allowMultipleDaily=false,notifyNoChanges=false;
 try{
  const savedMode=localStorage.getItem('rf-grade-alert-mode');
  if(Object.hasOwn(gradeAlertModes,savedMode))gradeAlertMode=savedMode;
 }catch{}
 try{allowMultipleDaily=localStorage.getItem('rf-alert-multiple-daily')==='yes'}catch{}
+try{notifyNoChanges=localStorage.getItem('rf-alert-no-changes')==='yes'}catch{}
 function alertFrequencySettings(){
  const options=Object.entries(gradeAlertModes).map(([mode,label])=>'<option value="'+mode+'" '+(mode===gradeAlertMode?'selected':'')+'>'+label+'</option>').join('');
- return '<fieldset class="scoreSettings"><legend>Signal notifications</legend><label>Alert me for <select id="gradeAlertMode">'+options+'</select></label><label><input type="checkbox" id="multipleDailyAlerts" '+(allowMultipleDaily?'checked':'')+'> Allow multiple signals per stock per day</label><p class="small">When unchecked, this device receives up to one qualifying alert per stock per Eastern Time day.</p></fieldset>';
+ return '<fieldset class="scoreSettings"><legend>Signal notifications</legend><label>Alert me for <select id="gradeAlertMode">'+options+'</select></label><label><input type="checkbox" id="multipleDailyAlerts" '+(allowMultipleDaily?'checked':'')+'> Allow multiple signals per stock per day</label><label><input type="checkbox" id="notifyNoChanges" '+(notifyNoChanges?'checked':'')+'> Notify me when there are no matching changes</label><p class="small">One summary per 30-minute market window. Turn off multiple signals to include each stock at most once per Eastern Time day.</p></fieldset>';
 }
 function scoreSettings(){
  return '<fieldset class="scoreSettings"><legend>Technical grade timeframes</legend><button id="allScoreFrames">Select all</button> '+gradeFrames.map(f=>'<label><input type="checkbox" data-score-frame="'+f+'" '+(scoreFrames.includes(f)?'checked':'')+'> '+f+'</label>').join('')+'<p class="small">Select one or more. Grades use the average of the selected timeframes with enough history. Weekly and monthly grades use completed periods.</p></fieldset>';
 }
 function postDevice(action,subscription){
  return fetch(data.api+'/push/'+action,{method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({...subscription.toJSON(),scoreFrames,allowMultipleDaily,gradeAlertMode}),signal:AbortSignal.timeout(15000)}).then(r=>{
+   body:JSON.stringify({...subscription.toJSON(),scoreFrames,allowMultipleDaily,gradeAlertMode,notifyNoChanges}),signal:AbortSignal.timeout(15000)}).then(r=>{
    if(!r.ok){
      const error=Error(r.status===410?'Device subscription expired.':'The notification service could not complete this request.');
      error.status=r.status;
@@ -415,6 +416,12 @@ settingsPanel.addEventListener('change',event=>{
  if(input.id==='gradeAlertMode'){
    gradeAlertMode=input.value;
    try{localStorage.setItem('rf-grade-alert-mode',gradeAlertMode)}catch{}
+   syncAlertFrames(true);
+   return;
+ }
+ if(input.id==='notifyNoChanges'){
+   notifyNoChanges=input.checked;
+   try{localStorage.setItem('rf-alert-no-changes',notifyNoChanges?'yes':'no')}catch{}
    syncAlertFrames(true);
    return;
  }
@@ -485,8 +492,8 @@ function renderMonitor(){
  const scan=monitorStatus, now=Date.now()/1000;
  const sessions=scan?.sessions||[];
  const marketOpen=sessions.some(([start,end])=>now>=start&&now<=end);
- const offset=3*60; // Match the workflow's :03, :18, :33, and :48 starts.
- const interval=15*60, grace=5*60;
+ const offset=7*60; // Primary scan slots at :07 and :37.
+ const interval=30*60, grace=10*60;
  const next=sessions.map(([start])=>Math.ceil((Math.max(now,start)-offset)/interval)*interval+offset)
    .find((slot,i)=>slot<=sessions[i][1]+grace);
  const count=scan?scan.complete+scan.partial:null;
@@ -494,7 +501,7 @@ function renderMonitor(){
  const today=scan?.signalDate&&etDay.format(new Date(scan.signalDate+'T12:00:00Z'))===etDay.format(new Date());
  const stamp=t=>t?chartTime(t):'—';
  const tile=(label,value,tone='')=>'<div class="tile '+tone+'"><span>'+label+'</span><strong>'+esc(value??'—')+'</strong></div>';
- settingsPanel.innerHTML=scoreSettings()+alertFrequencySettings()+'<h2>Signal Engine Monitor</h2><div class="monitorTiles">'+tile('Engine status',state)+tile('Stocks monitored',scan?count+' / '+scan.universe:'—')+tile('BUY signals today',today?scan.signals?.BUY:null,'gain')+tile('SELL signals today',today?scan.signals?.SELL:null,'loss')+tile('Last successful scan',stamp(scan?.lastSuccess||(count?scan.finished:null)))+tile('Next scheduled scan',stamp(next))+'</div><p class="small">Scans scheduled every 15 minutes during market hours. The scheduler can run late.</p><dl class="monitorChecks"><dt>Market data, last scan</dt><dd>'+(!scan?'Awaiting scan':scan.rateLimited?'Rate limited':count===scan.universe&&scan.complete===scan.universe?'Connected':count?'Partial coverage':'Unavailable')+'</dd><dt>Notification service</dt><dd>'+(pushStatus?.configured?'Configured':pushStatus===false?'Unavailable':'Checking')+'</dd><dt>Failed notifications</dt><dd>'+esc(pushStatus?.failed??'—')+'</dd></dl><p class="small">Delivery failures in the last 24 hours recorded by the current service instance.</p><div class="monitorActions"><button id="alertToggle" aria-pressed="'+alertsEnabled+'">'+(alertsEnabled?'Disable':'Enable')+' device notifications</button><button id="testSignal">Send test notification</button><a class="monitorRun" href="https://github.com/pbraza07/Stock_ETF-Tracker/actions/workflows/rankfolio_monitor.yml" target="_blank" rel="noopener">Run scanner now ↗</a><button id="refreshMonitor">Refresh</button></div><p class="small">On GitHub, select Run workflow while signed into an account with repository access.</p><p role="status">'+esc(pushMessage)+'</p>'+renderDataUpdates();
+ settingsPanel.innerHTML=scoreSettings()+alertFrequencySettings()+'<h2>Signal Engine Monitor</h2><div class="monitorTiles">'+tile('Engine status',state)+tile('Stocks monitored',scan?count+' / '+scan.universe:'—')+tile('BUY signals today',today?scan.signals?.BUY:null,'gain')+tile('SELL signals today',today?scan.signals?.SELL:null,'loss')+tile('Last successful scan',stamp(scan?.lastSuccess||(count?scan.finished:null)))+tile('Next scheduled scan',stamp(next))+'</div><p class="small">Scans scheduled every 30 minutes during market hours. Automatic runs can arrive late.</p><dl class="monitorChecks"><dt>Market data, last scan</dt><dd>'+(!scan?'Awaiting scan':scan.rateLimited?'Rate limited':count===scan.universe&&scan.complete===scan.universe?'Connected':count?'Partial coverage':'Unavailable')+'</dd><dt>Notification service</dt><dd>'+(pushStatus?.configured?'Configured':pushStatus===false?'Unavailable':'Checking')+'</dd><dt>Failed notifications</dt><dd>'+esc(pushStatus?.failed??'—')+'</dd></dl><p class="small">Delivery failures in the last 24 hours recorded by the current service instance.</p><div class="monitorActions"><button id="alertToggle" aria-pressed="'+alertsEnabled+'">'+(alertsEnabled?'Disable':'Enable')+' device notifications</button><button id="testSignal">Send test notification</button><a class="monitorRun" href="https://github.com/pbraza07/Stock_ETF-Tracker/actions/workflows/rankfolio_monitor.yml" target="_blank" rel="noopener">Run scanner now ↗</a><button id="refreshMonitor">Refresh</button></div><p class="small">On GitHub, select Run workflow while signed into an account with repository access.</p><p role="status">'+esc(pushMessage)+'</p>'+renderDataUpdates();
 }
 async function loadUpdateJSON(url){
  const response=await fetch(url,{signal:AbortSignal.timeout(18000),cache:'no-cache'});

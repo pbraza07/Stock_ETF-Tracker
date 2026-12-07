@@ -1,8 +1,14 @@
 name: RankFolio market scan
 on:
   workflow_dispatch:
+  workflow_run:
+    workflows: ['Archive market news', 'Refresh macro snapshots', 'Refresh MarketScope universe, snapshot and actual monthly rankings (v5.11.62)']
+    types: [completed]
+    branches: [main]
   schedule:
-    - cron: '3,18,33,48 13-21 * * 1-5'
+    - cron: '7,37 13-21 * * 1-5'
+    # Retry the same half-hour if its earlier scheduled run did not complete.
+    - cron: '17,47 13-20 * * 1-5'
     # Save pending subscription changes outside regular market hours.
     - cron: '17 1,7 * * *'
 permissions:
@@ -14,6 +20,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   scan:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.event == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:

@@ -76,13 +76,17 @@ def main():
     cal=xc.get_calendar('XNYS')
     # Include a final pass for the closing bar.
     manual_scan=os.getenv('GITHUB_EVENT_NAME')=='workflow_dispatch'
-    if not manual_scan and not any(cal.is_open_on_minute(now-pd.Timedelta(minutes=n)) for n in (0,1,5)):
+    market_session=any(cal.is_open_on_minute(now-pd.Timedelta(minutes=n)) for n in (0,1,10))
+    if not manual_scan and not market_session:
         print('Exchange closed');return
     STATE.mkdir(parents=True,exist_ok=True)
     with (Path(__file__).resolve().parents[1]/'data/market_snapshot.csv').open() as f:
         symbols=sorted({r['Symbol'] for r in csv.DictReader(f) if r['Type']=='Stock'})
     last=STATE/'status.json'
     previous=json.loads(last.read_text()) if last.exists() else {}
+    slot=int(now.timestamp())//1800 if market_session else None
+    if not manual_scan and previous.get('digestSlot')==slot and previous.get('lastSuccess')==previous.get('finished') and not previous.get('rateLimited'):
+        print('This half-hour has already been scanned');return
     after=previous.get('cursor','')
     offset=next((i for i,s in enumerate(symbols) if s>after),0)
     symbols=symbols[offset:]+symbols[:offset]
@@ -128,7 +132,7 @@ def main():
             if datetime.fromtimestamp(event['time'],zone).date().isoformat()==day:
                 counts[event['side']]+=1
     score_file.write_text(json.dumps(score_index,separators=(',',':')))
-    status.update(scoreFrames=len(SCORE_FRAMES), finished=int(time.time()), signalDate=day, signals=counts, rateLimited=STOP.is_set())
+    status.update(digestSlot=slot, hasBaseline=bool(previous.get('lastSuccess')), scoreFrames=len(SCORE_FRAMES), finished=int(time.time()), signalDate=day, signals=counts, rateLimited=STOP.is_set())
     status['lastSuccess']=status['finished'] if status['complete']+status['partial'] else previous.get('lastSuccess')
     status['sessions']=[[int(cal.session_open(d).timestamp()),int(cal.session_close(d).timestamp())]
                         for d in cal.sessions_in_range(now.date(),now.date()+pd.Timedelta(days=10))]

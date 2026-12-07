@@ -127,7 +127,7 @@ class Handler(BaseHTTPRequestHandler):
                 push.crypto('worker',{'token':self.headers.get('Authorization','').removeprefix('Bearer ')})
                 request=json.loads(self.rfile.read(length))
                 if 'checkpoint' in request:
-                    return self.send_json(200,push.checkpoint(request['checkpoint'],request['events']))
+                    return self.send_json(200,push.checkpoint(request['checkpoint'],request['events'],request.get('scan')))
                 return self.send_json(200,push.checkpoint(request))
             if self.path not in ('/push/register','/push/remove','/push/test') or self.headers.get('Origin')!='https://rankfolio.onrender.com':
                 return self.send_json(403,{})

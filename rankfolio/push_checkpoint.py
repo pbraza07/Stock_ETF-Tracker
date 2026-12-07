@@ -19,7 +19,9 @@ if __name__=='__main__':
     with urlopen(auth,timeout=10) as r:token=json.load(r)['value']
     feed=Path('signal-data/recent.json')
     events=json.loads(feed.read_text()) if feed.exists() else []
-    payload=dict(checkpoint=blob,events=events[-1000:])
+    status=feed.with_name('status.json')
+    scan=json.loads(status.read_text()) if status.exists() else {}
+    payload=dict(checkpoint=blob,events=events[-1000:],scan=scan)
     req=Request('https://rankfolio-quotes.onrender.com/push/checkpoint',data=json.dumps(payload).encode(),headers={'Content-Type':'application/json','Authorization':'Bearer '+token})
     with urlopen(req,timeout=180) as res:updated=json.load(res)
     if not updated.get('sealed'):raise ValueError('Device registry checkpoint failed')
