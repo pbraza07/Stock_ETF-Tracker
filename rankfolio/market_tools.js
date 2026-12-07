@@ -523,27 +523,62 @@ function settingsTabs(){
    [['settings','Settings'],['gradeHistory','Technical Grade Changes']].map(([id,label])=>
      '<button data-settings-view="'+id+'" aria-pressed="'+(settingsView===id)+'">'+label+'</button>').join('')+'</div>';
 }
-function renderGradeHistory(){
- const rows=gradeHistoryEvents?gradeHistoryChanges(gradeHistoryEvents):[];
- const range=gradeHistorySlot!==null?
-   '<p class="small">Scan window around '+esc(changeTime.format(gradeHistorySlot*1800000))+
-   '</p><button id="showAllGradeHistory">Show all recent changes</button>':'';
+let gradeHistoryQuery='', gradeHistorySort='newest';
+const gradeHistorySorts={
+ newest:['Newest first',(a,b)=>b.event.time-a.event.time],
+ oldest:['Oldest first',(a,b)=>a.event.time-b.event.time],
+ increase:['Largest score increases',(a,b)=>(b.newScore-b.oldScore)-(a.newScore-a.oldScore)],
+ decrease:['Largest score decreases',(a,b)=>(a.newScore-a.oldScore)-(b.newScore-b.oldScore)],
+ highest:['Highest new grade',(a,b)=>b.newScore-a.newScore],
+ lowest:['Lowest new grade',(a,b)=>a.newScore-b.newScore],
+};
+function gradeHistoryResults(changes,query,order,companyName){
+ const search=query.trim().toLowerCase();
+ return changes.filter(({event})=>!search||event.symbol.toLowerCase().includes(search)||
+   companyName(event.symbol).toLowerCase().includes(search)).sort((a,b)=>
+   gradeHistorySorts[order][1](a,b)||b.event.time-a.event.time||a.event.symbol.localeCompare(b.event.symbol));
+}
+function renderGradeHistoryResults(){
+ const target=settingsPanel.querySelector('#gradeHistoryResults');
+ if(!target)return;
+ const changes=gradeHistoryEvents?gradeHistoryChanges(gradeHistoryEvents):[];
+ const rows=gradeHistoryResults(changes,gradeHistoryQuery,gradeHistorySort,symbol=>data.stocks[symbol]?name(symbol):'');
  const list=rows.map(({event,oldScore,newScore,from,to,tone,frames})=>
    '<li><strong>'+esc(event.symbol)+'</strong><time datetime="'+new Date(event.time*1000).toISOString()+'">'+esc(changeTime.format(event.time*1000))+
    '</time><span>'+esc(from)+' '+oldScore+' → <b class="'+tone+'">'+esc(to)+' '+newScore+'</b></span><small>'+esc(frames.join(', '))+'</small></li>').join('');
- const fallback=gradeHistoryError?'Grade change history could not load.':gradeHistoryEvents?'No changes match your settings for this period.':'Loading technical grade changes…';
+ const fallback=gradeHistoryError?'Grade change history could not load.':!gradeHistoryEvents?'Loading technical grade changes…':
+   gradeHistoryQuery.trim()&&changes.length?'No matching stocks.':'No changes match your settings for this period.';
+ target.innerHTML=list?'<ul class="gradeHistoryList">'+list+'</ul>':'<p role="status">'+esc(fallback)+'</p>';
+}
+function renderGradeHistory(){
+ const range=gradeHistorySlot!==null?
+   '<p class="small">Scan window around '+esc(changeTime.format(gradeHistorySlot*1800000))+
+   '</p><button id="showAllGradeHistory">Show all recent changes</button>':'';
+ const controls='<div class="gradeHistoryControls"><label>Search stock<input id="gradeHistorySearch" type="search" placeholder="Ticker or company" value="'+
+   esc(gradeHistoryQuery)+'"></label><label>Sort by<select id="gradeHistorySort">'+Object.entries(gradeHistorySorts).map(([key,[label]])=>
+   '<option value="'+key+'"'+(key===gradeHistorySort?' selected':'')+'>'+label+'</option>').join('')+'</select></label></div>';
  settingsPanel.innerHTML=settingsTabs()+'<h2>Technical Grade Changes</h2><p class="small">'+
    esc(gradeAlertModes[gradeAlertMode]+' · '+scoreFrames.join(', '))+
-   '</p><p class="small">Recent scan results filtered by your current settings. The scanner retains about 24 hours of changes.</p>'+range+
-   '<div class="monitorActions"><button id="refreshGradeHistory">Refresh changes</button></div>'+
-   (list?'<ul class="gradeHistoryList">'+list+'</ul>':'<p role="status">'+esc(fallback)+'</p>');
+   '</p><p class="small">Recent scan results filtered by your current settings. The scanner retains about 24 hours of changes.</p>'+range+controls+
+   '<div class="monitorActions"><button id="refreshGradeHistory">Refresh changes</button></div><div id="gradeHistoryResults"></div>';
+ renderGradeHistoryResults();
 }
+settingsPanel.addEventListener('input',event=>{
+ if(event.target.id!=='gradeHistorySearch')return;
+ gradeHistoryQuery=event.target.value;
+ renderGradeHistoryResults();
+});
+settingsPanel.addEventListener('change',event=>{
+ if(event.target.id!=='gradeHistorySort')return;
+ gradeHistorySort=event.target.value;
+ renderGradeHistoryResults();
+});
 function loadGradeHistory(){
  if(gradeHistoryRequest)return gradeHistoryRequest;
  gradeHistoryRequest=loadUpdateJSON(signalFeed+'recent.json?v='+Math.floor(Date.now()/60000))
    .then(events=>{if(!Array.isArray(events))throw Error();gradeHistoryEvents=events;gradeHistoryError=false})
    .catch(()=>{gradeHistoryError=true})
-   .finally(()=>{gradeHistoryRequest=null;if(settingsOpen&&settingsView==='gradeHistory')renderGradeHistory()});
+   .finally(()=>{gradeHistoryRequest=null;if(settingsOpen&&settingsView==='gradeHistory')renderGradeHistoryResults()});
  return gradeHistoryRequest;
 }
 function renderMonitor(){
