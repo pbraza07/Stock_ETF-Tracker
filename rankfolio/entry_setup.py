@@ -1,0 +1,76 @@
+"""Regular-session price breakout metadata for the stock entry badge."""
+from datetime import datetime, timedelta
+from functools import lru_cache
+from math import isfinite
+from zoneinfo import ZoneInfo
+
+EASTERN = ZoneInfo("America/New_York")
+LOOKBACK = 20
+
+
+@lru_cache(maxsize=8)
+def session_bounds(day):
+    import exchange_calendars as xc
+
+    calendar = xc.get_calendar("XNYS")
+    return tuple(
+        (int(calendar.session_open(session).timestamp()), int(calendar.session_close(session).timestamp()))
+        for session in calendar.sessions_in_range(day - timedelta(days=14), day + timedelta(days=10))
+    )
+
+
+def bar_closes(start, end, width):
+    return (*range(start + width, end, width), end)
+
+
+def entry_context(raw, now):
+    local = datetime.fromtimestamp(now, EASTERN)
+    sessions = session_bounds(local.date())
+    slots = [(stamp, start) for start, end in sessions for stamp in bar_closes(start, end, 900)]
+    completed = [(stamp, start) for stamp, start in slots if stamp <= now]
+    time, session = completed[-1]
+    next_close = next(stamp for stamp, _ in slots if stamp > now)
+    monday = (local - timedelta(days=local.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
+    expected = {
+        "1W": int(monday.timestamp()),
+        "1D": max(end for _, end in sessions if end <= now),
+        "1H": max(stamp for start, end in sessions for stamp in bar_closes(start, end, 3600) if stamp <= now),
+        "15M": time,
+    }
+    # Allow one bar for publishing delay, but expose the next expected close.
+    result = dict(time=time, expected=expected, nextClose=next_close, expires=next_close + 900,
+                  level=None, close=None, trigger=None, invalidated=None)
+    quote = raw["indicators"]["quote"][0]
+    observations = {
+        stamp: (high, close)
+        for stamp, high, low, close in zip(raw.get("timestamp", []), quote["high"], quote["low"], quote["close"])
+        if all(isinstance(v, (int, float)) and isfinite(v) for v in (high, low, close))
+        and 0 < low <= close <= high
+    }
+    bars = []
+    for stamp, start in completed:
+        ticks = [observations.get(t) for t in range(max(start, stamp - 900), stamp, 300)]
+        bars.append((max(h for h, _ in ticks), ticks[-1][1]) if ticks and all(ticks) else None)
+    if bars[-1]:
+        result["close"] = bars[-1][1]
+    if len(bars) <= LOOKBACK or not all(bars[-LOOKBACK-1:]):
+        return result
+    active = invalidated = None
+    for i, (stamp, start) in enumerate(completed):
+        if start != session or i < LOOKBACK:
+            continue
+        window = bars[i-LOOKBACK:i+1]
+        if not all(window):
+            active = None
+            continue
+        level = max(high for high, _ in window[:-1])
+        close = window[-1][1]
+        if active and close < active["level"]:
+            invalidated = dict(time=stamp, level=active["level"], close=close)
+            active = None
+        if not active and close > level:
+            active = dict(time=stamp, level=level, close=close)
+            invalidated = None
+    result.update(level=active["level"] if active else max(high for high, _ in bars[-LOOKBACK-1:-1]),
+                  trigger=active, invalidated=invalidated)
+    return result

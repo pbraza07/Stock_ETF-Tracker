@@ -222,6 +222,100 @@ function scoreReadings(symbol){
    return [frame,current&&(!cached||current.time>=cached.time)?current:cached];
  });
 }
+const entryFrames=['1W','1D','1H','15M'];
+const entryNames={confirmed:'ENTRY CONFIRMED',watch:'WATCH ENTRY',none:'NO ENTRY SETUP',pending:'DATA PENDING'};
+function evaluateEntry(readings,now){
+ const context=readings?.['15M']?.entry;
+ const checks=entryFrames.map(frame=>{
+   const reading=readings?.[frame];
+   const score=Number.isFinite(reading?.score)?Math.round(reading.score):null;
+   const fresh=score!==null&&(!context||reading.time>=context.expected[frame]);
+   return {frame,reading,score,fresh,passed:fresh&&(frame==='15M'||score>=70)};
+ });
+ const missing=checks.filter(c=>!c.fresh).map(c=>c.frame+' grade needs its latest completed bar.');
+ const waiting=checks.filter(c=>c.fresh&&!c.passed).map(c=>c.frame+' grade needs Buy (70+) · currently '+c.score+'/100.');
+ const expired=context&&now>=context.expires;
+ if(!context||expired)missing.push('Waiting for the latest 15M entry data.');
+ else{
+   if(!Number.isFinite(context.level))missing.push('Need 20 prior complete 15M candles and a complete trigger candle.');
+   if(!context.trigger)waiting.push(Number.isFinite(context.level)?
+     'Need a closed 15M candle above '+money(context.level)+'.':'Need a confirmed 15M breakout.');
+ }
+ let state='pending',cause=missing[0];
+ if(!missing.length){
+   if(!checks[0].passed){state='none';cause='The weekly grade is below Buy (70+).'}
+   else if(context.invalidated){state='none';cause='A 15M candle closed back below the prior breakout level of '+money(context.invalidated.level)+'.'}
+   else if(!waiting.length){state='confirmed';cause='The 1W, 1D and 1H grades are Buy or better, and the 15M breakout is holding.'}
+   else{state='watch';cause=context.trigger?'A 15M breakout is holding; higher-timeframe confirmation is pending.':'The weekly grade is bullish; the entry conditions below are still pending.'}
+ }
+ return {state,cause,checks,missing:[...missing,...waiting],context};
+}
+function entryResult(symbol){
+ return evaluateEntry(publishedScores[symbol],Date.now()/1000);
+}
+function entryBadge(symbol){
+ const {state}=entryResult(symbol);
+ return '<span class="entryBadgeSlot" data-entry-badge="'+esc(symbol)+'"><button type="button" class="entryBadge '+
+   state+'" data-entry-stock="'+esc(symbol)+'" aria-haspopup="dialog">'+entryNames[state]+'</button></span>';
+}
+const entryFilter=document.createElement('label');
+entryFilter.className='entryFilter';
+entryFilter.innerHTML='Entry status <select id="entryStatus"><option value="all">All entry statuses</option><option value="watch">Watch entry</option><option value="confirmed">Entry confirmed</option></select>';
+controls.append(entryFilter);
+$('entryStatus').addEventListener('change',()=>{limit=18;watchFuture=false;update()});
+function entryFilterEnabled(){return !etfsOpen&&$('entryStatus').value!=='all'}
+function entryResultNote(){
+ if(!Object.values(publishedScores).some(frames=>frames?.['15M']?.entry))return 'Entry filters will show stocks after the first entry scan is published.';
+ return 'No stocks match this entry filter in the latest published scan.';
+}
+const entryDialog=document.createElement('dialog');
+entryDialog.className='strategyDialog entryDialog';
+entryDialog.setAttribute('aria-labelledby','entryTitle');
+entryDialog.innerHTML='<form method="dialog"><button class="strategyClose" aria-label="Close entry details">×</button></form><h2 id="entryTitle"></h2><div id="entryBreakdown"></div>';
+document.body.append(entryDialog);
+function renderEntryDetail(){
+ const {stock}=entryDialog.dataset;
+ const {state,cause,checks,missing,context}=entryResult(stock);
+ const event=context?.trigger||context?.invalidated;
+ $('entryTitle').textContent=stock+' entry setup';
+ $('entryBreakdown').innerHTML='<span class="entryBadge '+state+'">'+entryNames[state]+'</span>'+
+   '<h3>Why this status</h3><p>'+esc(cause)+'</p>'+
+   (event?'<p class="small">'+(context.trigger?'15M breakout at ':'Breakout failed at ')+esc(chartTime(event.time))+
+     ' · closed '+esc(money(event.close))+' · level '+esc(money(event.level))+'</p>':'')+
+   '<h3>Conditions</h3><ul class="entryConditions">'+checks.map(({frame,reading,score,fresh,passed})=>{
+     const grade=score===null?'No grade':scoreGrade(score)[0]+' · '+score+'/100';
+     const status=!fresh?'Data pending':frame==='15M'?'Bar available':passed?'Passed':'Pending';
+     return '<li><strong>'+frame+'</strong><span>'+esc(grade)+'</span><b>'+status+'</b>'+
+       (reading?.time?'<small>Bar closed '+esc(chartTime(reading.time))+'</small>':'')+'</li>';
+   }).join('')+'</ul>'+
+   '<p><strong>Entry level</strong> '+esc(money(context?.level))+'</p>'+
+   '<p class="small">Highest price of the prior 20 complete 15M candles. A breakout keeps its original level through the session. Updates with the published market scan.</p>'+
+   '<h3>What’s missing</h3>'+(missing.length?'<ul class="entryMissing">'+[...new Set(missing)].map(item=>'<li>'+esc(item)+'</li>').join('')+'</ul>':
+     '<p>All entry conditions are met.</p>');
+}
+document.addEventListener('click',event=>{
+ const button=event.target.closest('button[data-entry-stock]');
+ if(!button)return;
+ entryDialog.dataset.stock=button.dataset.entryStock;
+ renderEntryDetail();
+ if(!entryDialog.open)entryDialog.showModal();
+});
+function refreshEntryBadges(symbol){
+ document.querySelectorAll('[data-entry-badge]').forEach(el=>{
+   if(symbol&&el.dataset.entryBadge!==symbol)return;
+   const button=el.firstElementChild;
+   const {state}=entryResult(el.dataset.entryBadge);
+   button.className='entryBadge '+state;
+   button.textContent=entryNames[state];
+ });
+ if(entryDialog.open&&(!symbol||entryDialog.dataset.stock===symbol))renderEntryDetail();
+}
+function refreshEntryView(){
+ if(!data)return;
+ if(entryFilterEnabled()&&!settingsOpen&&!fxOpen&&!changesOpen&&!futuresOpen&&!document.body.classList.contains('detail-open')&&!entryDialog.open)update();
+ else refreshEntryBadges();
+}
+setInterval(()=>{if(!document.hidden)refreshEntryView()},60000);
 function technicalScore(readings){
  const scores=readings.map(([,r])=>r?.score).filter(Number.isFinite);
  return scores.length?Math.round(scores.reduce((sum,n)=>sum+n,0)/scores.length):null;
@@ -339,6 +433,7 @@ document.addEventListener('click',event=>{
 });
 function renderScoreBoxes(symbol){
  renderStrategyBoxes(symbol);
+ if(data)refreshEntryBadges(symbol);
  document.querySelectorAll('[data-scorecard]').forEach(el=>{
    if(!symbol||el.dataset.scorecard===symbol)el.innerHTML=scoreBox(el.dataset.scorecard,el.hasAttribute('data-expanded'));
  });
@@ -356,8 +451,8 @@ function refreshGradeOrder(symbol){
 }
 async function refreshScoreIndex(){
  try{
-   const r=await fetch(signalFeed+'scorecards.json?v='+Math.floor(Date.now()/300000),{signal:AbortSignal.timeout(10000)});
-   if(r.ok){publishedScores=await r.json();refreshGradeOrder()}
+   const r=await fetch(signalFeed+'scorecards.json?entry=1&v='+Math.floor(Date.now()/300000),{signal:AbortSignal.timeout(10000)});
+   if(r.ok){publishedScores=await r.json();refreshEntryBadges();if(entryFilterEnabled())refreshEntryView();else refreshGradeOrder()}
  }catch{}
 }
 refreshScoreIndex();

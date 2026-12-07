@@ -129,3 +129,28 @@ button.gradeHistoryTile:hover{background:#f3faf9;border-color:#75aaa4}
 .monitorTiles button.loss{color:#942d3c}
 .monitorTiles button.tile:hover{border-color:currentColor}
 .dailySignalDialog .gradeHistoryTile span,.dailySignalDialog .gradeHistoryTile small{grid-column:1/-1}
+
+.entryFilter{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:.88rem}
+.entryFilter[hidden]{display:none}
+.entryFilter select{max-width:100%;padding:8px;border:1px solid #bdceca;border-radius:8px;background:white}
+.stockCardHeading{display:grid;gap:4px;padding:12px 52px 0 13px}
+.stockHeadingLink{display:flex;align-items:center;gap:9px;padding:0;background:none;text-align:left;min-width:0}
+.stockHeadingLink .company{overflow-wrap:anywhere}
+.stockTickerLine{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px}
+.stockTickerLink{padding:0;background:none;text-align:left}
+.stockCardHeading>[data-signal]{justify-self:start}
+.stockQuoteButton{padding-top:3px}
+.detailCompanyIdentity{flex:1;min-width:0}
+.entryBadgeSlot{display:inline-flex}
+.entryBadge{display:inline-flex;align-items:center;min-height:28px;padding:3px 7px;border-radius:6px;background:#edf1f1;color:#405359;font-size:.69rem;font-weight:800;white-space:nowrap}
+button.entryBadge::after{content:'›';padding-left:5px;font-size:.9rem}
+.entryBadge.watch{color:#684500;background:#ffedbe}
+.entryBadge.confirmed{color:white;background:#125940}
+.entryDialog h3{margin:12px 0 4px;font-size:1rem}
+.entryConditions,.entryMissing{margin:0 0 10px;padding-left:20px}
+.entryConditions{list-style:none;padding:0}
+.entryConditions li{display:grid;grid-template-columns:2.6rem 1fr auto;gap:3px 8px;padding:6px 0;border-bottom:1px solid #dde6e4}
+.entryConditions li small{grid-column:2/-1}
+.entryConditions li b{font-size:.75rem}
+@media(max-width:760px){.entryDialog{position:fixed;inset:auto 0 0;width:100%;max-width:none;margin:0;border-radius:18px 18px 0 0;padding-bottom:calc(18px + env(safe-area-inset-bottom))}}
+.stockCardHeading>[data-signal] .tradeBadge{font-size:.7rem;padding:4px 6px;margin:0}

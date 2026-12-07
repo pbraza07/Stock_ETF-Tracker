@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 from pathlib import Path
 from threading import Event
 from urllib.error import HTTPError
+from entry_setup import entry_context
 from quotes import chart
 from technical_score import SCORE_FRAMES, long_scorecard, monthly_history, scorecard
 from trade_signals import FRAMES, closed_bars, analyze
@@ -31,13 +32,15 @@ def scan(symbol, previous_monthly=None):
             for frame,(width,mins) in FRAMES.items():
                 if width!=source:continue
                 result=analyze(closed_bars(raw,width,mins,now),mins,now)
-                scores[frame]=scorecard(raw,width,mins,now)
+                scores[frame]=scorecard(raw,width,mins,now,include_entry=True)
                 if scores[frame]:frames+=1
                 for e in result['signals']:
                     events.append(dict(e,symbol=symbol,frame=frame,score=e['rate'],
                                        id=f"{symbol}/{frame}/{e['side']}/{e['time']}"))
             if source==1440:
                 scores['1W']=long_scorecard(raw,'1W',now)
+            if source==5 and scores.get('15M'):
+                scores['15M']['entry']=entry_context(raw,now)
         except HTTPError as exc:
             if exc.code==429:
                 STOP.set()

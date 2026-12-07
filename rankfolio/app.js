@@ -423,6 +423,7 @@ function update(){
    renderHistory();return;
  }
  refreshListControls();
+ entryFilter.hidden=etfsOpen;
  $('more').textContent=etfsOpen?'Show more ETFs':'Show more stocks';
  const query=$('search').value.trim().toLowerCase(),sector=$('sector').value;
  const sort=$('ordering').value;
@@ -437,6 +438,7 @@ function update(){
  }
  if(sort!=='score')pool=sortRows(pool,{...data.stocks,...data.funds},sort);
  visible=pool.filter(r=>!query||(r.symbol+' '+name(r.symbol)+(etfsOpen?' '+(data.funds[r.symbol]?.exchange||''):'')).toLowerCase().includes(query));
+ if(entryFilterEnabled())visible=visible.filter(row=>entryResult(row.symbol).state===$('entryStatus').value);
  controls.querySelector('summary').textContent=etfsOpen?'About ETF data':'How stocks are ranked';
  $('rankGuide').textContent=etfsOpen?'ETF listings are quoted in U.S. dollars and grouped by fund category. The 10-year return sort uses the annualized return shown on the card. ETF prices, historical returns and available fund data are sourced from Yahoo Finance. Distribution yield uses the reported yield when available, with trailing distributions divided by snapshot price as a fallback. Missing values appear last.':criteria[mode]+' '+ 'All tracked sector stocks are included. '+'Each badge shows the selected model’s score rank within the selected sector scope. Sorting, searching and opening the watchlist preserve that rank. Daily return sorts the dated MarketScope snapshot’s one-day total return, highest or lowest first. Target sorts use the dated snapshot price and analyst targets. The 10-year return sort uses the annualized return shown on the card. Dividend yield uses trailing 12-month cash distributions divided by the snapshot price. Dividend ex-date sorts use the next announced ex-date or the latest reported ex-date. Equal values are ordered by ticker. Missing values appear last.';
  if(!visible.some(r=>r.symbol===selected))selected=visible[0]?.symbol||'';
@@ -453,9 +455,9 @@ function update(){
  const s=r.symbol,d=instrument(s);
  const expanded=expandedRanges.has(s);
  if(d.kind==='ETF')return fundCard(s,d,expanded);
- return '<div class="card '+(s===selected?'active':'')+'"><button class="open" data-open="'+esc(s)+'"><span class="row"><span class="rank" title="'+modelNames[mode]+' model rank">'+(r.rank?'#'+r.rank:'—')+'</span>'+logo(s)+'<span><span class="company">'+esc(name(s))+'</span><br><span class="ticker">'+esc(s)+' · '+esc(r.sector)+'</span></span><span data-signal="'+esc(s)+'">'+cardSignal(signalCache.get(s)?.value)+'</span></span><span data-quote="'+esc(s)+'">'+stockQuoteLine(s)+'</span></button><div data-weekly-ranges="'+esc(s)+'">'+rollingRanges(d,quotes.get(s)?.value,expanded)+'</div><div class="cardResearch"><span data-scorecard="'+esc(s)+'">'+scoreBox(s)+'</span><span class="card-facts">'+analystBadge(d)+'<span class="cap-chip">Market cap <b>'+esc(d.cap>0?compactDollars.format(d.cap):'—')+'</b></span></span>'+targetTiles(d)+'<span class="small">Targets and ranking use '+money(d.price)+' snapshot · '+esc(d.date||'unavailable')+'</span><span class="driver"><b>Ranking driver</b> · '+esc(driver(r))+'</span></div>'+strategyBoxes(s)+save(s)+'</div>'
- }).join('')||'<p class="empty">'+(etfsOpen?(watch?'Save an ETF with its bookmark to see it here, or clear your filters.':'No ETFs match these filters.'):watch&&![...saved].some(s=>data.stocks[s]||s.startsWith('/'))?'Save a stock or futures contract with its bookmark to see it here.':!rows.length?'No completed MarketScope run is available for this ranking.':'No stocks match these filters.')+'</p>';
- if(watch&&!etfsOpen){
+ return '<div class="card '+(s===selected?'active':'')+'"><div class="stockCardHeading"><button class="stockHeadingLink" data-open="'+esc(s)+'"><span class="rank" title="'+modelNames[mode]+' model rank">'+(r.rank?'#'+r.rank:'—')+'</span>'+logo(s)+'<span class="company">'+esc(name(s))+'</span></button><div class="stockTickerLine"><button class="ticker stockTickerLink" data-open="'+esc(s)+'">'+esc(s)+'</button>'+entryBadge(s)+'<span class="ticker">'+esc(r.sector)+'</span></div><span data-signal="'+esc(s)+'">'+cardSignal(signalCache.get(s)?.value)+'</span></div><button class="open stockQuoteButton" aria-label="Open '+esc(name(s))+' overview" data-open="'+esc(s)+'"><span data-quote="'+esc(s)+'">'+stockQuoteLine(s)+'</span></button><div data-weekly-ranges="'+esc(s)+'">'+rollingRanges(d,quotes.get(s)?.value,expanded)+'</div><div class="cardResearch"><span data-scorecard="'+esc(s)+'">'+scoreBox(s)+'</span><span class="card-facts">'+analystBadge(d)+'<span class="cap-chip">Market cap <b>'+esc(d.cap>0?compactDollars.format(d.cap):'—')+'</b></span></span>'+targetTiles(d)+'<span class="small">Targets and ranking use '+money(d.price)+' snapshot · '+esc(d.date||'unavailable')+'</span><span class="driver"><b>Ranking driver</b> · '+esc(driver(r))+'</span></div>'+strategyBoxes(s)+save(s)+'</div>'
+ }).join('')||'<p class="empty">'+(etfsOpen?(watch?'Save an ETF with its bookmark to see it here, or clear your filters.':'No ETFs match these filters.'):watch&&![...saved].some(s=>data.stocks[s]||s.startsWith('/'))?'Save a stock or futures contract with its bookmark to see it here.':entryFilterEnabled()?entryResultNote():!rows.length?'No completed MarketScope run is available for this ranking.':'No stocks match these filters.')+'</p>';
+ if(watch&&!etfsOpen&&!entryFilterEnabled()){
    const roots=Object.keys(futureNames).filter(root=>saved.has('/'+root)&&sector==='All sectors'&&('/'+root+' '+futureNames[root]).toLowerCase().includes(query));
    if(roots.length){
      if(!visible.length){$('cards').innerHTML='';watchFuture=true}
@@ -734,7 +736,8 @@ function detail(){
  if(detailSymbol!==s){detailSymbol=s;companyView='overview'}
  const d=instrument(s), fund=d.kind==='ETF';
  const tabs='<div class="companyTabs" aria-label="Company views" role="group">'+[['overview','Overview'],['business','Business Summary']].map(([id,label])=>'<button data-company-view="'+id+'" aria-pressed="'+(companyView===id)+'">'+label+'</button>').join('')+'</div>';
- const identity='<div class="identity">'+logo(s)+'<div><h2>'+esc(name(s))+'</h2><span class="ticker">'+esc(s)+' · '+esc(d.sector)+'</span></div>'+save(s)+'</div>';
+ const identity='<div class="identity"><div class="detailCompanyLogo">'+logo(s)+'</div><div class="detailCompanyIdentity"><h2>'+esc(name(s))+'</h2><div class="stockTickerLine"><span class="ticker">'+esc(s)+'</span>'+
+   (fund?'':entryBadge(s))+'<span class="ticker">'+esc(d.sector)+'</span>'+'</div></div>'+save(s)+'</div>';
  const cnn=d.cnn||{},next=nextEarnings(d);
  const report=Object.entries(d.report||cnn.report||{}).map(([key,v])=>esc(({eps:'EPS','net income':'Net income','total revenue':'Revenue'})[key]||key)+' '+pct(v)).join(' · ');
  const extra=report?'<p class="small">Reported year-over-year change · '+report+' · <a href="'+esc(cnn.url)+'">CNN Markets</a></p>':'';
@@ -774,7 +777,7 @@ document.addEventListener('click',e=>{
    openSettingsLink();update();
    settingsPanel.querySelector('[data-grade-stock="'+CSS.escape(stock)+'"]')?.focus({preventScroll:true});return;
  }
- if(b.id==='back'){closeDetail();$('listPane').querySelector('.active .open')?.focus({preventScroll:true});return}
+ if(b.id==='back'){closeDetail();if(entryFilterEnabled())refreshEntryView();$('listPane').querySelector('.active [data-open]')?.focus({preventScroll:true});return}
  if(b.hasAttribute('data-etfs')){etfsOpen=true;watch=false;changesOpen=false;watchFuture=false;closeDetail();limit=18;$('search').value='';$('sector').selectedIndex=0;update();return}
  if('mode' in b.dataset){if(etfsOpen)watch=false;etfsOpen=false;mode=Number(b.dataset.mode);limit=18;update()}
  if(b.id==='retryHistory'){failedHistory.delete(mode);renderHistory();return}
