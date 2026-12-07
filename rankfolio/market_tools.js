@@ -524,6 +524,8 @@ function settingsTabs(){
      '<button data-settings-view="'+id+'" aria-pressed="'+(settingsView===id)+'">'+label+'</button>').join('')+'</div>';
 }
 let gradeHistoryQuery='', gradeHistorySort='newest';
+const gradeHistoryOrder=['Strong Buy','Buy','Watch / Neutral','Sell','Strong Sell'];
+const compareHistoryGrade=(a,b)=>gradeHistoryOrder.indexOf(a)-gradeHistoryOrder.indexOf(b);
 const gradeHistorySorts={
  newest:['Newest first',(a,b)=>b.event.time-a.event.time],
  oldest:['Oldest first',(a,b)=>a.event.time-b.event.time],
@@ -531,6 +533,8 @@ const gradeHistorySorts={
  decrease:['Largest score decreases',(a,b)=>(a.newScore-a.oldScore)-(b.newScore-b.oldScore)],
  highest:['Highest new grade',(a,b)=>b.newScore-a.newScore],
  lowest:['Lowest new grade',(a,b)=>a.newScore-b.newScore],
+ fromGrade:['Previous grade, then new grade',(a,b)=>compareHistoryGrade(a.from,b.from)||compareHistoryGrade(a.to,b.to)],
+ toGrade:['New grade, then previous grade',(a,b)=>compareHistoryGrade(a.to,b.to)||compareHistoryGrade(a.from,b.from)],
 };
 function gradeHistoryResults(changes,query,order,companyName){
  const search=query.trim().toLowerCase();
