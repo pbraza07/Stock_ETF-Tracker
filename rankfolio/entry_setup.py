@@ -74,3 +74,42 @@ def entry_context(raw, now):
     result.update(level=active["level"] if active else max(high for high, _ in bars[-LOOKBACK-1:-1]),
                   trigger=active, invalidated=invalidated)
     return result
+
+
+def confirmed_breakout(readings, now):
+    """Return the active breakout when the stock badge's required checks pass."""
+    context = (readings.get("15M") or {}).get("entry")
+    if not context or now >= context["expires"] or context.get("invalidated"):
+        return None
+    trigger = context.get("trigger")
+    if not trigger or not isfinite(context.get("level") or 0) or not context.get("level"):
+        return None
+    for frame in ("1W", "1D", "1H", "15M"):
+        reading = readings.get(frame) or {}
+        score = reading.get("score")
+        if score is None or not isfinite(score) or reading.get("time", 0) < context["expected"][frame]:
+            return None
+        if frame != "15M" and int(score + .5) < 70:
+            return None
+    return trigger
+
+
+def entry_confirmation(symbol, previous, current, detected_at):
+    if not (current.get("15M") or {}).get("entry"):
+        return None
+    # Match the archive merge, retaining an existing reading if the provider sends an older bar.
+    readings = previous | {
+        frame: reading for frame, reading in current.items()
+        if reading and (previous.get(frame) or {}).get("time", 0) <= reading["time"]
+    }
+    trigger = confirmed_breakout(readings, detected_at)
+    if not trigger:
+        return None
+    prior = (previous.get("15M") or {}).get("entry") or {}
+    # Evaluate the preceding reading as of its own candle to avoid re-alerting
+    # when a scanner run temporarily arrives after the previous reading expired.
+    prior_trigger = confirmed_breakout(previous, prior.get("time", detected_at))
+    if prior_trigger and prior_trigger["time"] == trigger["time"]:
+        return None
+    return dict(kind="entry", symbol=symbol, time=detected_at, trigger=trigger,
+                id=f'entry-confirmed/{symbol}/{trigger["time"]}')

@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 from pathlib import Path
 from threading import Event
 from urllib.error import HTTPError
-from entry_setup import entry_context
+from entry_setup import entry_confirmation, entry_context
 from quotes import chart
 from technical_score import SCORE_FRAMES, long_scorecard, monthly_history, scorecard
 from trade_signals import FRAMES, closed_bars, analyze
@@ -32,7 +32,7 @@ def scan(symbol, previous_monthly=None):
             for frame,(width,mins) in FRAMES.items():
                 if width!=source:continue
                 result=analyze(closed_bars(raw,width,mins,now),mins,now)
-                scores[frame]=scorecard(raw,width,mins,now,include_entry=True)
+                scores[frame]=scorecard(raw,width,mins,now)
                 if scores[frame]:frames+=1
                 for e in result['signals']:
                     events.append(dict(e,symbol=symbol,frame=frame,score=e['rate'],
@@ -106,8 +106,10 @@ def main():
         for symbol,frames,events,scores in pool.map(scan,symbols,monthly_scores):
             if scores:
                 previous_scores=score_index.setdefault(symbol,{})
-                event=grade_change(symbol,previous_scores,scores,int(time.time()))
-                if event:recent.append(event)
+                detected_at=int(time.time())
+                grade_event=grade_change(symbol,previous_scores,scores,detected_at)
+                entry_event=entry_confirmation(symbol,previous_scores,scores,detected_at) if market_session else None
+                recent.extend(event for event in (grade_event,entry_event) if event)
                 for frame,reading in scores.items():
                     if reading and (previous_scores.get(frame) or {}).get('time',0)<=reading['time']:
                         previous_scores[frame]=reading
@@ -128,7 +130,7 @@ def main():
             if history:file.write_text(json.dumps(sorted(history,key=lambda e:e['time']),separators=(',',':')))
     feed=STATE/'recent.json'
     prior=json.loads(feed.read_text()) if feed.exists() else []
-    feed.write_text(json.dumps(sorted([e for e in prior if e.get('kind')=='technical' and e['time']>time.time()-86400]+recent,key=lambda e:e['time']),separators=(',',':')))
+    feed.write_text(json.dumps(sorted([e for e in prior if e.get('kind') in ('technical','entry') and e['time']>time.time()-86400]+recent,key=lambda e:e['time']),separators=(',',':')))
     for file in STATE.glob('*.json'):
         if file.stem in ('recent','status','scorecards'):continue
         for event in json.loads(file.read_text()):

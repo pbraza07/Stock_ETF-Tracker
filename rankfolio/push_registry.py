@@ -181,6 +181,21 @@ def send_grade_digest(ident, subscription, registered, events, scan):
                            [(ident,m['id'],m['symbol'],day,time.time()) for m in messages])
 
 
+def entry_notifications(events, now):
+    messages = []
+    for event in events:
+        if event.get('kind') != 'entry' or not 0 <= now - event['time'] <= 1800:
+            continue
+        trigger = event['trigger']
+        symbol = event['symbol']
+        bar_time = datetime.fromtimestamp(trigger['time'], MARKET_ZONE).strftime('%-I:%M %p ET')
+        messages.append((event['time'], dict(id=event['id'], symbol=symbol,
+                         title=f'{symbol} · Entry confirmed',
+                         body=f"15M closed at ${trigger['close']:,.2f} above ${trigger['level']:,.2f} at {bar_time}. "
+                              "1W, 1D and 1H are Buy or better.")))
+    return messages
+
+
 def checkpoint(blob,events=None,scan=None):
     with LOCK:
         if blob:
@@ -204,9 +219,13 @@ def checkpoint(blob,events=None,scan=None):
                 except HTTPError as exc:
                     if exc.code!=404:raise
                     events=[]
+            entries=entry_notifications(events,time.time())
             for ident,sub,registered,enabled in rows:
                 if not enabled:continue
                 subscription=json.loads(sub)
+                for detected_at,message in entries:
+                    if detected_at>=registered:
+                        deliver(ident,subscription,message)
                 if scan is not None:
                     send_grade_digest(ident,subscription,registered,events,scan)
                     continue
@@ -216,5 +235,5 @@ def checkpoint(blob,events=None,scan=None):
                     if msg:deliver(ident,subscription,msg)
         with db() as con:
             return crypto('seal',dict(devices=con.execute('select * from devices').fetchall(),
-                                      digests=con.execute("select * from delivery where event like 'technical-digest/%'").fetchall(),
+                                      digests=con.execute("select * from delivery where event like 'technical-digest/%' or event like 'entry-confirmed/%'").fetchall(),
                                       technicalDelivery=con.execute('select * from technical_delivery').fetchall()))
