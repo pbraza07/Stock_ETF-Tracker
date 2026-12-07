@@ -12,10 +12,13 @@ OFFSET = 7 * 60
 
 def dispatch(workflow, *args):
     for attempt in range(3):
-        result = subprocess.run(['gh', 'workflow', 'run', workflow, '--ref', 'main', *args],
-                                check=False)
-        if result.returncode == 0:
-            return True
+        try:
+            result = subprocess.run(['gh', 'workflow', 'run', workflow, '--ref', 'main', *args],
+                                    check=False, timeout=45)
+            if result.returncode == 0:
+                return True
+        except subprocess.TimeoutExpired:
+            print(f'Timed out starting {workflow}', flush=True)
         if attempt < 2:
             time.sleep(10)
     return False
