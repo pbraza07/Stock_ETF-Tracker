@@ -199,7 +199,7 @@ function cardSignal(record){
  else if(record)status=frameNames.every(frame=>record[frame]?.state==='Ready')?'No active signal':'Limited signal data';
  return '<span class="signalStatus">'+status+'</span>';
 }
-const signalFeed='https://raw.githubusercontent.com/pbraza07/Stock_ETF-Tracker/rankfolio-signals/';
+const signalFeed='https://raw.githubusercontent.com/pbraza07/Stock_ETF-Tracker/refs/heads/rankfolio-signals/';
 const scoreWeights={'RSI':15,'MACD':20,'EMA 20/50/200':15,'Relative volume':15,'Bollinger Bands':10,'Support and resistance':10,'ADX':10,'Stochastic RSI':5};
 const gradeFrames=[...frameNames,'1W','1Mo'];
 let scoreFrames=frameNames.slice(), publishedScores={};
