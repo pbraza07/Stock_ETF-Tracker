@@ -524,8 +524,7 @@ function settingsTabs(){
      '<button data-settings-view="'+id+'" aria-pressed="'+(settingsView===id)+'">'+label+'</button>').join('')+'</div>';
 }
 let gradeHistoryQuery='', gradeHistorySort='newest';
-const gradeHistoryOrder=['Strong Buy','Buy','Watch / Neutral','Sell','Strong Sell'];
-const compareHistoryGrade=(a,b)=>gradeHistoryOrder.indexOf(a)-gradeHistoryOrder.indexOf(b);
+const previousGradeOptions=['Strong Buy','Buy','Watch / Neutral','Sell','Strong Sell'];
 const gradeHistorySorts={
  newest:['Newest first',(a,b)=>b.event.time-a.event.time],
  oldest:['Oldest first',(a,b)=>a.event.time-b.event.time],
@@ -533,14 +532,14 @@ const gradeHistorySorts={
  decrease:['Largest score decreases',(a,b)=>(a.newScore-a.oldScore)-(b.newScore-b.oldScore)],
  highest:['Highest new grade',(a,b)=>b.newScore-a.newScore],
  lowest:['Lowest new grade',(a,b)=>a.newScore-b.newScore],
- fromGrade:['Previous grade, then new grade',(a,b)=>compareHistoryGrade(a.from,b.from)||compareHistoryGrade(a.to,b.to)],
- toGrade:['New grade, then previous grade',(a,b)=>compareHistoryGrade(a.to,b.to)||compareHistoryGrade(a.from,b.from)],
 };
 function gradeHistoryResults(changes,query,order,companyName){
  const search=query.trim().toLowerCase();
- return changes.filter(({event})=>!search||event.symbol.toLowerCase().includes(search)||
-   companyName(event.symbol).toLowerCase().includes(search)).sort((a,b)=>
-   gradeHistorySorts[order][1](a,b)||b.event.time-a.event.time||a.event.symbol.localeCompare(b.event.symbol));
+ const previousGrade=previousGradeOptions.includes(order)?order:null;
+ const compare=gradeHistorySorts[order]?.[1]||gradeHistorySorts.newest[1];
+ return changes.filter(({event,from})=>(!previousGrade||from===previousGrade)&&
+   (!search||event.symbol.toLowerCase().includes(search)||companyName(event.symbol).toLowerCase().includes(search)))
+   .sort((a,b)=>compare(a,b)||b.event.time-a.event.time||a.event.symbol.localeCompare(b.event.symbol));
 }
 function renderGradeHistoryResults(){
  const target=settingsPanel.querySelector('#gradeHistoryResults');
@@ -551,6 +550,7 @@ function renderGradeHistoryResults(){
    '<li><strong>'+esc(event.symbol)+'</strong><time datetime="'+new Date(event.time*1000).toISOString()+'">'+esc(changeTime.format(event.time*1000))+
    '</time><span>'+esc(from)+' '+oldScore+' → <b class="'+tone+'">'+esc(to)+' '+newScore+'</b></span><small>'+esc(frames.join(', '))+'</small></li>').join('');
  const fallback=gradeHistoryError?'Grade change history could not load.':!gradeHistoryEvents?'Loading technical grade changes…':
+   previousGradeOptions.includes(gradeHistorySort)?'No matching changes from '+gradeHistorySort+'.':
    gradeHistoryQuery.trim()&&changes.length?'No matching stocks.':'No changes match your settings for this period.';
  target.innerHTML=list?'<ul class="gradeHistoryList">'+list+'</ul>':'<p role="status">'+esc(fallback)+'</p>';
 }
@@ -560,7 +560,10 @@ function renderGradeHistory(){
    '</p><button id="showAllGradeHistory">Show all recent changes</button>':'';
  const controls='<div class="gradeHistoryControls"><label>Search stock<input id="gradeHistorySearch" type="search" placeholder="Ticker or company" value="'+
    esc(gradeHistoryQuery)+'"></label><label>Sort by<select id="gradeHistorySort">'+Object.entries(gradeHistorySorts).map(([key,[label]])=>
-   '<option value="'+key+'"'+(key===gradeHistorySort?' selected':'')+'>'+label+'</option>').join('')+'</select></label></div>';
+   '<option value="'+key+'"'+(key===gradeHistorySort?' selected':'')+'>'+label+'</option>').join('')+
+   '<optgroup label="Previous technical grade">'+previousGradeOptions.map(grade=>
+   '<option value="'+esc(grade)+'"'+(grade===gradeHistorySort?' selected':'')+'>'+esc(grade)+'</option>').join('')+
+   '</optgroup></select></label></div>';
  settingsPanel.innerHTML=settingsTabs()+'<h2>Technical Grade Changes</h2><p class="small">'+
    esc(gradeAlertModes[gradeAlertMode]+' · '+scoreFrames.join(', '))+
    '</p><p class="small">Recent scan results filtered by your current settings. The scanner retains about 24 hours of changes.</p>'+range+controls+
