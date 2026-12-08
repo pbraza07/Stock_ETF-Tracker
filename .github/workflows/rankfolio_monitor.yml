@@ -8,9 +8,9 @@ on:
         type: boolean
         default: false
   schedule:
-    - cron: '7,37 13-21 * * 1-5'
-    # Retry the same half-hour if its earlier scheduled run did not complete.
-    - cron: '17,47 13-20 * * 1-5'
+    - cron: '7,22,37,52 13-21 * * 1-5'
+    # Retry the same quarter-hour if its earlier scheduled run did not complete.
+    - cron: '12,27,42,57 13-21 * * 1-5'
     # Save pending subscription changes outside regular market hours.
     - cron: '17 1,7 * * *'
 permissions:

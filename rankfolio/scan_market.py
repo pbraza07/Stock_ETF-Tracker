@@ -10,6 +10,7 @@ from pathlib import Path
 from threading import Event
 from urllib.error import HTTPError
 from entry_setup import entry_confirmation, entry_context
+from market_clock import CLOSE_GRACE, INTERVAL, OFFSET
 from quotes import chart
 from technical_score import SCORE_FRAMES, long_scorecard, monthly_history, scorecard
 from trade_signals import FRAMES, closed_bars, analyze
@@ -77,19 +78,25 @@ def main():
     import pandas as pd
     now=pd.Timestamp.now(tz='UTC').floor('min')
     cal=xc.get_calendar('XNYS')
-    # Include a final pass for the closing bar.
+    # Keep the closing bar eligible through the last quarter-hour slot.
     manual_scan=os.getenv('GITHUB_EVENT_NAME')=='workflow_dispatch' and os.getenv('RANKFOLIO_AUTOMATIC')!='true'
-    market_session=any(cal.is_open_on_minute(now-pd.Timedelta(minutes=n)) for n in (0,1,10))
-    if not manual_scan and not market_session:
-        print('Exchange closed');return
+    started=int(now.timestamp())
+    market_session=False
+    if cal.is_session(now.date()):
+        opening=int(cal.session_open(now.date()).timestamp())
+        closing=int(cal.session_close(now.date()).timestamp())
+        market_session=opening<=started<=closing+CLOSE_GRACE
+    if not manual_scan and (not market_session or started % INTERVAL < OFFSET):
+        print('Outside an automatic scan window');return
     STATE.mkdir(parents=True,exist_ok=True)
     with (Path(__file__).resolve().parents[1]/'data/market_snapshot.csv').open() as f:
         symbols=sorted({r['Symbol'] for r in csv.DictReader(f) if r['Type']=='Stock'})
     last=STATE/'status.json'
     previous=json.loads(last.read_text()) if last.exists() else {}
-    slot=int(now.timestamp())//1800 if market_session else None
-    if not manual_scan and previous.get('digestSlot')==slot and previous.get('lastSuccess')==previous.get('finished') and not previous.get('rateLimited'):
-        print('This half-hour has already been scanned');return
+    scan_slot=started//INTERVAL if market_session and started % INTERVAL >= OFFSET else None
+    digest_slot=started//1800 if market_session else None
+    if not manual_scan and previous.get('scanSlot')==scan_slot and previous.get('lastSuccess')==previous.get('finished') and not previous.get('rateLimited'):
+        print('This quarter-hour has already been scanned');return
     after=previous.get('cursor','')
     offset=next((i for i,s in enumerate(symbols) if s>after),0)
     symbols=symbols[offset:]+symbols[:offset]
@@ -142,7 +149,7 @@ def main():
                 })
     score_file.write_text(json.dumps(score_index,separators=(',',':')))
     counts={side:len(events) for side,events in daily_signals.items()}
-    status.update(digestSlot=slot, hasBaseline=bool(previous.get('lastSuccess')), scoreFrames=len(SCORE_FRAMES), finished=int(time.time()), signalDate=day, signals=counts, dailySignals=daily_signals, rateLimited=STOP.is_set())
+    status.update(scanSlot=scan_slot, digestSlot=digest_slot, hasBaseline=bool(previous.get('lastSuccess')), scoreFrames=len(SCORE_FRAMES), finished=int(time.time()), signalDate=day, signals=counts, dailySignals=daily_signals, rateLimited=STOP.is_set())
     status['lastSuccess']=status['finished'] if status['complete']+status['partial'] else previous.get('lastSuccess')
     status['sessions']=[[int(cal.session_open(d).timestamp()),int(cal.session_close(d).timestamp())]
                         for d in cal.sessions_in_range(now.date(),now.date()+pd.Timedelta(days=10))]

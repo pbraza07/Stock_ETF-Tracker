@@ -1,4 +1,4 @@
-"""Dispatch scans on half-hour market slots from one hosted session clock."""
+"""Dispatch scans on quarter-hour market slots from one hosted session clock."""
 
 import subprocess
 import time
@@ -6,8 +6,9 @@ import time
 import exchange_calendars as xc
 import pandas as pd
 
-INTERVAL = 1800
+INTERVAL = 15 * 60
 OFFSET = 7 * 60
+CLOSE_GRACE = INTERVAL - 1
 
 
 def dispatch(workflow, *args):
@@ -25,12 +26,13 @@ def dispatch(workflow, *args):
 
 
 def scan_times(opening, closing, now):
-    final = closing + OFFSET
-    if now >= opening and now <= final:
-        yield now
-    for stamp in range(opening + OFFSET, final + 1, INTERVAL):
-        if stamp >= opening and (now < opening or stamp // INTERVAL > now // INTERVAL):
+    if now > closing + CLOSE_GRACE:
+        return
+    for stamp in range(opening + OFFSET, closing + OFFSET + 1, INTERVAL):
+        if stamp >= now:
             yield stamp
+        elif stamp // INTERVAL == now // INTERVAL:
+            yield now
 
 
 def main():
@@ -40,7 +42,7 @@ def main():
         return
     opening = int(cal.session_open(now.date()).timestamp())
     closing = int(cal.session_close(now.date()).timestamp())
-    if now.timestamp() >= closing + 10 * 60:
+    if now.timestamp() >= closing + CLOSE_GRACE:
         return
 
     deadline = time.time() + 4 * 3600
