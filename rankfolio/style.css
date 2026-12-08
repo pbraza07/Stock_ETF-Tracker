@@ -160,3 +160,9 @@ button.entryBadge::after{content:'›';padding-left:5px;font-size:.9rem}
 .entryTrackerRow .gradeHistoryTile{grid-template-columns:minmax(0,1fr);padding:4px;border:0}
 .entryTrackerRow small{overflow-wrap:anywhere}
 .entryTrackerRow .entryBadge{white-space:normal;text-align:left}
+
+/* Keep the language switch reachable from both panes on mobile and desktop. */
+.pane header:has(.languagePicker){display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.languagePicker{display:flex;flex-wrap:wrap;gap:4px;margin-left:auto}
+.languagePicker button{border:1px solid transparent;border-radius:8px;padding:6px 8px;font-size:.75rem;white-space:nowrap}
+.languagePicker button[aria-pressed="true"]{border-color:#8db8c7;background:#e8f4f7;font-weight:700}

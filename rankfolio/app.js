@@ -9,7 +9,7 @@ const minorCurrencies={GBp:'GBP',GBX:'GBP',ZAc:'ZAR',ILA:'ILS',ILa:'ILS'};
 function money(value,currency='USD',precision=2,compact=false){
  if(!Number.isFinite(value))return '—';
  if(minorCurrencies[currency]){value/=100;currency=minorCurrencies[currency]}
- return new Intl.NumberFormat('en-US',{
+ return new Intl.NumberFormat(rankfolioLocale,{
    ...(/^[A-Z]{3}$/.test(currency)?{style:'currency',currency}:{}),
    notation:compact?'compact':'standard',maximumFractionDigits:precision
  }).format(value);
@@ -32,10 +32,10 @@ function driver(row){
 function rankingDate(value){
  if(!value)return 'Awaiting model run';
  const date=new Date(value);
- return Number.isNaN(date.getTime())?value:date.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
+ return Number.isNaN(date.getTime())?value:date.toLocaleDateString(rankfolioLocale,{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
 }
 const save=s=>'<button class="save" data-save="'+esc(s)+'" aria-pressed="'+saved.has(s)+'" aria-label="'+(saved.has(s)?'Remove ':'Save ')+esc(s)+' '+(saved.has(s)?'from':'to')+(data?.funds?.[s]?' ETF watchlist':' watchlist')+'"><span class="book"></span></button>';
-document.querySelectorAll('header').forEach(el=>el.append($('brand').content.cloneNode(true)));
+document.querySelectorAll('header').forEach(el=>el.append($('brand').content.cloneNode(true),$('language').content.cloneNode(true)));
 document.querySelectorAll('footer').forEach(el=>el.append($('navigation').content.cloneNode(true)));
 const modelNames=['Market Leaders','Recession Resilience','Profit Potential'];
 const criteria = [
@@ -105,7 +105,7 @@ historyPanel.hidden=true;
 historyPanel.innerHTML='<label>Show <select aria-label="Change type"><option>All changes</option><option>Added</option><option>Removed</option><option>Rank changed</option></select></label><p class="small"></p><div aria-live="polite"></div>';
 $('cards').before(historyPanel);
 historyPanel.querySelector('select').onchange=e=>{historyFilter=e.target.value;limit=18;renderHistory()};
-const changeTime=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
+const changeTime=rankfolioFormatter(Intl.DateTimeFormat,{timeZone:'America/New_York',month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
 function renderHistory(){
  const category=mode, ledger=histories.get(category), output=historyPanel.querySelector('div');
  const info=historyPanel.querySelector('p');
@@ -134,7 +134,7 @@ const futuresPanel=document.createElement('section');
 futuresPanel.hidden=true;
 $('cards').before(futuresPanel);
 let futuresOpen=false;
-const indexPoints=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const indexPoints=rankfolioFormatter(Intl.NumberFormat,{minimumFractionDigits:2,maximumFractionDigits:2});
 function futureDetails(root){
  const q=data.futures?.[root]||{};
  const format=n=>Number.isFinite(n)?indexPoints.format(n):'Unavailable';
@@ -206,7 +206,7 @@ function renderWatchTotals(){
  const rows=watchlistCounts(data.stocks,data.funds,data.futures,saved);
  const totals=rows.reduce((sum,[,saved,tracked])=>[sum[0]+saved,sum[1]+tracked],[0,0]);
  rows.unshift(['Total assets',...totals]);
- const format=new Intl.NumberFormat('en-US');
+ const format=new Intl.NumberFormat(rankfolioLocale);
  const count=(value,needsCatalog)=>needsCatalog&&!catalogReady?(catalogError?'Unavailable':'Loading…'):format.format(value);
  section.innerHTML='<table><thead><tr><th scope="col">Asset type</th><th scope="col">Saved</th><th scope="col">Tracked</th></tr></thead><tbody>'+
    rows.map(([label,bookmarked,tracked])=>{
@@ -444,7 +444,7 @@ function update(){
  if(!visible.some(r=>r.symbol===selected))selected=visible[0]?.symbol||'';
  $('heading').textContent=watch?(etfsOpen?'ETF Watchlist':'Watchlist'):(etfsOpen?'ETFs':'Top Stocks Today');
  $('stamp').textContent=etfsOpen?
-   (catalogReady?new Intl.NumberFormat('en-US').format(Object.keys(data.funds).length)+' USD ETFs · Yahoo Finance':
+   (catalogReady?new Intl.NumberFormat(rankfolioLocale).format(Object.keys(data.funds).length)+' USD ETFs · Yahoo Finance':
     catalogError?'ETF catalog unavailable. Refresh to retry.':'Loading the Yahoo Finance ETF catalog…'):
    'MarketScope · '+rankingDate(data.dates[mode]);
  document.querySelector('[data-etfs]').setAttribute('aria-pressed',etfsOpen);
@@ -482,7 +482,7 @@ function analystBadge(stock){
  const [label,tone]=ratings[String(stock.rating||'').trim().toLowerCase()]||['Not Rated','unrated'];
  return '<span class="analyst '+tone+'" title="'+esc([displayedSource(stock.ratingSource),stock.ratingDate].filter(Boolean).join(' · '))+'">Analyst · '+label+'</span>';
 }
-const compactDollars=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',notation:'compact',maximumFractionDigits:2});
+const compactDollars=rankfolioFormatter(Intl.NumberFormat,{style:'currency',currency:'USD',notation:'compact',maximumFractionDigits:2});
 function targetTiles(stock){
  const {price,low,average,high,upside,difference}=targetMetrics(stock);
  const box=(label,value,tone='flat')=>'<span class="card-stat '+tone+'"><small>'+label+'</small><strong>'+esc(value)+'</strong></span>';
@@ -494,7 +494,7 @@ function targetTiles(stock){
 }
 function financialTiles(stock,future=false){
  const metric=(label,value,tone)=>'<div class="metric '+tone+'"><small>'+label+'</small><strong>'+value+'</strong></div>';
- const cap=stock.cap?new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',notation:'compact'}).format(stock.cap):'—';
+ const cap=stock.cap?new Intl.NumberFormat(rankfolioLocale,{style:'currency',currency:'USD',notation:'compact'}).format(stock.cap):'—';
  return '<div class="financial-grid">'+(future||stock.kind==='ETF'?'':metric('Market cap',cap,'size'))+['1M','3M','6M','YTD'].map((period,i)=>{
    const value=stock.returns?.[i];
    return metric(period+(future?' price change':' return'),pct(value),performanceTone(value));
@@ -723,7 +723,7 @@ function businessSummary(stock){
    ['Sector',profile.sector],['Employees',profile.employees]];
  const facts=fields.filter(([,value])=>value).map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+esc(value)+'</dd></div>').join('');
  const source=cnn.url&&(cnn.hasDescription||facts)?'<p class="small"><a href="'+esc(cnn.url)+'" target="_blank" rel="noopener noreferrer">CNN Business · About &amp; Facts ↗</a></p>':'';
- return '<section class="businessPanel"><h3>What the company does</h3><p>'+esc(stock.business||'A business description is currently unavailable.')+'</p>'+
+ return '<section class="businessPanel"><h3>What the company does</h3><p'+(stock.business?' lang="en" data-source-copy':'')+'>'+esc(stock.business||'A business description is currently unavailable.')+'</p>'+
    (facts?'<dl class="companyFacts">'+facts+'</dl>':'')+source+'</section>';
 }
 function detail(){
@@ -796,3 +796,5 @@ window.addEventListener('popstate',()=>{
 });
 for(const [id,event] of [['search','input'],['sector','change']])$(id).addEventListener(event,()=>{limit=18;update()});
 fetch('market.json').then(r=>{if(!r.ok)throw Error();return r.json()}).then(payload=>{data=payload;openSettingsLink();update();syncAlertFrames()}).catch(()=>{$('stamp').textContent='Rankings could not load. Reload to try again.'});
+
+document.addEventListener('rankfolio-language-change',()=>{if(data)update()});

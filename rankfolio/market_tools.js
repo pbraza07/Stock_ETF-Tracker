@@ -7,8 +7,8 @@ fxPanel.hidden=true;
 const frameNames=['5M','15M','30M','1H','4H','1D'];
 const durationMinutes=[5,15,30,60,240,1440];
 const indicatorNames={EMA:'Exponential moving average spread (%)',RSI:'Relative strength index',MACD:'Moving average convergence/divergence histogram'};
-const rateText=n=>n.toLocaleString(undefined,{maximumSignificantDigits:7});
-const chartTime=t=>new Date(t*1000).toLocaleString(undefined,{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
+const rateText=n=>n.toLocaleString(rankfolioLocale,{maximumSignificantDigits:7});
+const chartTime=t=>new Date(t*1000).toLocaleString(rankfolioLocale,{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
 function chartLine(points,column,marks,label){
  if(!points.length)return '<p class="small">History unavailable for this period.</p>';
  const values=points.map(p=>p[column]),min=Math.min(...values),max=Math.max(...values);
@@ -62,12 +62,12 @@ function fxExtremeDate(t,interval,zone){
  const date=new Date(t*1000);
  const minutes={'5m':5,'30m':30,'1h':60}[interval];
  if(minutes){
-   const fmt=new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
+   const fmt=new Intl.DateTimeFormat(rankfolioLocale,{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
    return fmt.formatRange(date,new Date((t+minutes*60)*1000));
  }
  const options={timeZone:zone,month:'short',year:'numeric'};
  if(interval!=='1mo')options.day='numeric';
- return (interval==='1wk'?'Week of ':'')+date.toLocaleDateString(undefined,options);
+ return (interval==='1wk'?'Week of ':'')+date.toLocaleDateString(rankfolioLocale,options);
 }
 function fxRangeBoxes({low,high,basis,lowTime,highTime,interval=fxIntervals[fxRange],zone='UTC'}){
  const box=(kind,value,time)=>{
@@ -78,7 +78,7 @@ function fxRangeBoxes({low,high,basis,lowTime,highTime,interval=fxIntervals[fxRa
 }
 function converted(){
  const amount=Number(fxAmount);
- $('fxResult').textContent=fxRate>0&&fxAmount!==''&&Number.isFinite(amount)&&amount>=0?new Intl.NumberFormat(undefined,{style:'currency',currency:fxTarget,maximumFractionDigits:6}).format(amount*fxRate):'—';
+ $('fxResult').textContent=fxRate>0&&fxAmount!==''&&Number.isFinite(amount)&&amount>=0?new Intl.NumberFormat(rankfolioLocale,{style:'currency',currency:fxTarget,maximumFractionDigits:6}).format(amount*fxRate):'—';
 }
 const fxCalendarCache=new Map();
 let fxCalendarOpen=false;
@@ -123,7 +123,7 @@ async function showFx(refreshOnly=false){
  $('heading').textContent='Currency conversion';
  $('stamp').textContent='Exchange rates and price history';
  $('more').hidden=true;
- const labels=new Intl.DisplayNames(['en'],{type:'currency'});
+ const labels=new Intl.DisplayNames([rankfolioLocale],{type:'currency'});
  const options=code=>fxCodes.map(c=>'<option value="'+c+'" '+(c===code?'selected':'')+'>'+c+' · '+esc(labels.of(c))+'</option>').join('');
  if(!refreshOnly){
  fxPanel.innerHTML='<div class="fxControls"><div class="ranges"><button data-pair="BRL">USD / BRL</button><button data-pair="EUR">USD / EUR</button></div><label>From<select id="fxFrom">'+options(fxBase)+'</select></label><button id="fxSwap" aria-label="Swap currencies">⇄</button><label>To<select id="fxTo">'+options(fxTarget)+'</select></label><label>Amount<input id="fxAmount" type="number" min="0" step="any"></label><output class="price" id="fxResult"></output></div><p id="fxStamp" class="small"></p><div class="ranges">'+Object.entries(chartRanges).map(([k,v])=>'<button data-fx-range="'+k+'" aria-pressed="'+(k===fxRange)+'">'+v+'</button>').join('')+'</div><div id="fxCalendar"></div><div id="fxGraph"></div>';
@@ -135,7 +135,7 @@ async function showFx(refreshOnly=false){
  }
  fxRate=fxBase===fxTarget?1:fxDaily?.rates[fxTarget]/fxDaily?.rates[fxBase];
  converted();
- const fallback=()=>{ $('fxStamp').innerHTML=fxBase===fxTarget?'Same currency · 1 to 1':fxRate>0?'Daily reference · '+esc(new Date(fxDaily.time_last_update_unix*1000).toLocaleString())+' · <a href="https://www.exchangerate-api.com">ExchangeRate-API</a>':'Exchange rate unavailable'; };
+ const fallback=()=>{ $('fxStamp').innerHTML=fxBase===fxTarget?'Same currency · 1 to 1':fxRate>0?'Daily reference · '+esc(new Date(fxDaily.time_last_update_unix*1000).toLocaleString(rankfolioLocale))+' · <a href="https://www.exchangerate-api.com">ExchangeRate-API</a>':'Exchange rate unavailable'; };
  fallback();
  if(fxBase===fxTarget){$('fxGraph').innerHTML=fxRangeBoxes({low:1,high:1,basis:'Fixed rate'});return}
  $('fxGraph').textContent='Loading exchange rate history…';
@@ -150,7 +150,7 @@ async function showFx(refreshOnly=false){
    if(!(q.rate>0))throw Error();
    fxRate=q.rate;converted();
    if(q.time)fxUpdate={time:q.time,pair:fxBase+' / '+fxTarget};
-   $('fxStamp').textContent='1 '+fxBase+' = '+q.rate.toLocaleString(undefined,{maximumSignificantDigits:7})+' '+fxTarget+' · '+new Date(q.time*1000).toLocaleString()+' · Quotes may be delayed';
+   $('fxStamp').textContent='1 '+fxBase+' = '+q.rate.toLocaleString(rankfolioLocale,{maximumSignificantDigits:7})+' '+fxTarget+' · '+new Date(q.time*1000).toLocaleString(rankfolioLocale)+' · Quotes may be delayed';
    const values=points.map(point=>point[1]);
    const low=Math.min(...values),high=Math.max(...values);
    const extrema=q.extremes||(values.length?{low,high,lowTime:points[values.indexOf(low)][0],highTime:points[values.indexOf(high)][0],interval:yearly?'1mo':fxIntervals[fxRange],basis:yearly?'Observed monthly closes':'Observed chart closes'}:null);
@@ -961,7 +961,7 @@ function drawSignalDetail(){
  const historical=host.querySelector('.historicSignals');if(historical)enableChartScrub(historical,historicPoints,archived);
  if(!frame?.points?.length){host.insertAdjacentHTML('beforeend','<p>'+esc(frame?.state||(record===undefined?'Checking signals…':'Signal data unavailable'))+'</p>');return}
  const latest=marks.at(-1);
- host.insertAdjacentHTML('beforeend','<p>'+ (latest?'Latest '+latest.side+' · '+new Date(latest.time*1000).toLocaleString()+' · '+money(latest.price)+' ('+latest.indicators.join(' + ')+') · '+latest.rate+'% across '+latest.samples+' held-out historical signals.':'No qualifying signal in this window.')+'</p>'+chartLine(frame.points,1,marks,'Closing price · '+signalFrame)+Object.entries(indicatorNames).map(([code,label],i)=>chartLine(frame.points,i+2,marks.filter(e=>e.indicators.includes(code)),label+' ('+code+')')).join('')+'<details><summary>Signal criteria</summary><p>Each timeframe tests three trend and momentum combinations separately for buys and sells. The strongest historical lower confidence bound in the training period selects the combination. A later sample needs at least 20 non-overlapping signals, 65% directional moves exceeding 0.1% after four bars, and a 95% Wilson lower bound above 50%. Markers follow that validation window. Historical results exclude trading costs and do not predict a guaranteed return.</p></details>');
+ host.insertAdjacentHTML('beforeend','<p>'+ (latest?'Latest '+latest.side+' · '+new Date(latest.time*1000).toLocaleString(rankfolioLocale)+' · '+money(latest.price)+' ('+latest.indicators.join(' + ')+') · '+latest.rate+'% across '+latest.samples+' held-out historical signals.':'No qualifying signal in this window.')+'</p>'+chartLine(frame.points,1,marks,'Closing price · '+signalFrame)+Object.entries(indicatorNames).map(([code,label],i)=>chartLine(frame.points,i+2,marks.filter(e=>e.indicators.includes(code)),label+' ('+code+')')).join('')+'<details><summary>Signal criteria</summary><p>Each timeframe tests three trend and momentum combinations separately for buys and sells. The strongest historical lower confidence bound in the training period selects the combination. A later sample needs at least 20 non-overlapping signals, 65% directional moves exceeding 0.1% after four bars, and a 95% Wilson lower bound above 50%. Markers follow that validation window. Historical results exclude trading costs and do not predict a guaranteed return.</p></details>');
  enableChartScrub(host,frame.points,marks);
 }
 async function refreshSignals(s){
@@ -1073,3 +1073,5 @@ document.addEventListener('click',async e=>{
    if(settingsOpen){renderMonitor();refreshMonitor()}else drawSignalDetail();
  }
 });
+
+initializeRankfolioLanguage();

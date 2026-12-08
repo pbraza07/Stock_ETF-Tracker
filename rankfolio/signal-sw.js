@@ -1,3 +1,5 @@
+importScripts('/i18n.js');
+
 self.addEventListener('install',event=>event.waitUntil(self.skipWaiting()));
 self.addEventListener('push',event=>{
  event.waitUntil((async()=>{
@@ -5,7 +7,16 @@ self.addEventListener('push',event=>{
    const cache=await caches.open('rankfolio-delivered-v1');
    const key=new URL('/_signal/'+encodeURIComponent(msg.id),self.location.origin);
    if(await cache.match(key))return;
-   await self.registration.showNotification(msg.title,{body:msg.body,tag:msg.id,icon:'/rankfolio-192.png',data:{symbol:msg.symbol}});
+   let locale = 'en-US';
+   try {
+     const preferences = await caches.open(rankfolioLanguageCache);
+     const language = await preferences.match(rankfolioLanguagePath);
+     if (language && await language.text() === 'pt-BR') locale = 'pt-BR';
+   } catch {}
+   await self.registration.showNotification(translateRankfolio(msg.title, locale), {
+     body: translateRankfolio(msg.body, locale), lang: locale,
+     tag: msg.id, icon: '/rankfolio-192.png', data: {symbol: msg.symbol},
+   });
    await cache.put(key,new Response(String(Date.now())));
    const keys=await cache.keys();
    for(const old of keys.slice(0,Math.max(0,keys.length-512)))await cache.delete(old);

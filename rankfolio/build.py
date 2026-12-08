@@ -24,7 +24,7 @@ from price_history import publish as publish_prices
 DATA = ROOT / 'data'
 OUT = ROOT / 'rankfolio-dist'
 OUT.mkdir(exist_ok=True)
-for asset in ('index.html','style.css','app.js','market_tools.js','signal-sw.js','manifest.webmanifest','rankfolio-touch.png','rankfolio-192.png','rankfolio-512.png'):
+for asset in ('index.html','style.css','i18n.js','language.js','app.js','market_tools.js','signal-sw.js','manifest.webmanifest','rankfolio-touch.png','rankfolio-192.png','rankfolio-512.png'):
     shutil.copy(Path(__file__).with_name(asset), OUT / asset)
 
 def number(value):
@@ -197,8 +197,9 @@ print('RankFolio stocks:',len(stocks),'ETFs:',len(funds),'ranking rows:',[len(g)
 # The initial rankings, styles and UI travel in the first CDN response.
 page = (OUT/'index.html').read_text().replace('<link rel="preload" href="market.json" as="fetch" crossorigin>', '')
 page = page.replace('<link rel="stylesheet" href="style.css">', '<style>' + (OUT/'style.css').read_text() + '</style>')
-page = page.replace('<script defer src="app.js"></script><script defer src="market_tools.js"></script>', '')
+for asset in ('i18n.js', 'language.js', 'app.js', 'market_tools.js'):
+    page = page.replace(f'<script defer src="{asset}"></script>', '')
 initial = json.dumps(payload, allow_nan=False, separators=(',', ':')).replace('<', r'\u003c')
-script = (OUT/'app.js').read_text().replace("fetch('market.json').then(r=>{if(!r.ok)throw Error();return r.json()})", 'Promise.resolve(' + initial + ')')
-script += '\n' + (OUT/'market_tools.js').read_text()
+app_script = (OUT/'app.js').read_text().replace("fetch('market.json').then(r=>{if(!r.ok)throw Error();return r.json()})", 'Promise.resolve(' + initial + ')')
+script = '\n'.join([(OUT/'i18n.js').read_text(), (OUT/'language.js').read_text(), app_script, (OUT/'market_tools.js').read_text()])
 (OUT/'index.html').write_text(page.replace('</body>', '<script>' + script + '</script></body>'))
