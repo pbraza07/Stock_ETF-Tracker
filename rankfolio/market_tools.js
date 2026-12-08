@@ -656,18 +656,31 @@ function settingsTabs(){
    [['settings','Settings'],['gradeHistory','Technical Grade Changes'],['entryTracker','Entry Tracker']].map(([id,label])=>
      '<button data-settings-view="'+id+'" aria-pressed="'+(settingsView===id)+'">'+label+'</button>').join('')+'</div>';
 }
+let entryTrackerSector='';
 function renderEntryTracker(){
+ const sectors=[...new Set(Object.values(data.stocks).map(stock=>stock.sector).filter(Boolean))].sort();
+ const options=sectors.map(sector=>'<option value="'+esc(sector)+'"'+
+   (sector===entryTrackerSector?' selected':'')+'>'+esc(sector)+'</option>').join('');
  settingsPanel.innerHTML=settingsTabs()+'<h2>Entry Tracker</h2><p class="small" id="entryScanSummary"></p>'+
+   '<div class="gradeHistoryControls"><label>Sector<select id="entryTrackerSector"><option value="">All sectors</option>'+
+   options+'</select></label></div>'+
    '<div class="monitorActions"><button id="refreshEntryTracker">Refresh entries</button></div><div id="entryTrackerResults"></div>';
  renderEntryTrackerResults();
 }
+settingsPanel.addEventListener('change',event=>{
+ if(event.target.id!=='entryTrackerSector')return;
+ entryTrackerSector=event.target.value;
+ renderEntryTrackerResults();
+});
 function renderEntryTrackerResults(){
  if(!settingsOpen||settingsView!=='entryTracker')return;
  const target=$('entryTrackerResults');
  if(!target)return;
  const current={confirmed:[],watch:[]};
  const now=Date.now()/1000;
- for(const symbol of Object.keys(data.stocks).sort()){
+ const symbols=new Set(Object.keys(data.stocks).filter(symbol=>
+   !entryTrackerSector||data.stocks[symbol].sector===entryTrackerSector).sort());
+ for(const symbol of symbols){
    const {state,context,cause}=evaluateEntry(publishedScores[symbol],now);
    if(state==='confirmed'||state==='watch')current[state].push({symbol,context,cause});
  }
@@ -687,16 +700,18 @@ function renderEntryTrackerResults(){
        'Entry level '+money(context?.level)+' · '+cause;
      return row(symbol,info,entryBadge(symbol));
    }).join('');
-   const empty=scoreIndexLoaded?'No current stocks in this status.':scoreIndexError?'Entry data is unavailable.':'Loading entries…';
+   const empty=scoreIndexLoaded?(entryTrackerSector?'No current stocks in this status for the selected sector.':
+     'No current stocks in this status.'):scoreIndexError?'Entry data is unavailable.':'Loading entries…';
    return section((state==='confirmed'?'Entry Confirmed':'Watch Entry')+(scoreIndexLoaded?' ('+items.length+')':''),rows,empty);
  }).join('');
  const confirmations=(gradeHistoryEvents||[]).filter(event=>event.kind==='entry'&&event.time>now-86400&&
-   Number.isFinite(event.trigger?.time)&&Object.hasOwn(data.stocks,event.symbol)).sort((a,b)=>b.time-a.time);
+   Number.isFinite(event.trigger?.time)&&symbols.has(event.symbol)).sort((a,b)=>b.time-a.time);
  const recent=confirmations.map(({symbol,time:detected,trigger})=>row(symbol,
    'Confirmed '+time(detected)+' · Breakout close '+money(trigger.close)+' at '+time(trigger.time))).join('');
  const emptyRecent=gradeHistoryError?'Recent confirmations could not load.':gradeHistoryEvents?
-   'No confirmations recorded in the past 24 hours.':'Loading recent confirmations…';
- const html=primary+section('Recent confirmations',recent,emptyRecent);
+   (entryTrackerSector?'No confirmations in the past 24 hours for the selected sector.':
+     'No confirmations recorded in the past 24 hours.'):'Loading recent confirmations…';
+ const html=section('Recent confirmations',recent,emptyRecent)+primary;
  if(target.dataset.rendered===html)return;
  const active=document.activeElement;
  const group=[...target.children].indexOf(active?.closest('section'));
