@@ -33,6 +33,10 @@ def monthly_history(symbol, day):
 
 
 def long_scorecard(raw, frame, now):
+    return score_bars(completed_long_bars(raw, frame, now))
+
+
+def completed_long_bars(raw, frame, now):
     zone = ZoneInfo(raw['meta']['exchangeTimezoneName'])
     periods = {}
     if frame == '1W':
@@ -57,7 +61,7 @@ def long_scorecard(raw, frame, now):
             highs, lows, closes, volumes = zip(*bucket)
             volume = sum(volumes) if all(v is not None for v in volumes) else None
             bars.append((stamp, max(highs), min(lows), closes[-1], volume))
-    return score_bars(bars)
+    return bars
 
 
 def score_bars(bars):

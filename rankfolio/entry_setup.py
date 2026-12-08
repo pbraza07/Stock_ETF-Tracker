@@ -2,6 +2,7 @@
 from datetime import datetime, timedelta
 from functools import lru_cache
 from math import isfinite
+from statistics import mean
 from zoneinfo import ZoneInfo
 
 EASTERN = ZoneInfo("America/New_York")
@@ -15,7 +16,7 @@ def session_bounds(day):
     calendar = xc.get_calendar("XNYS")
     return tuple(
         (int(calendar.session_open(session).timestamp()), int(calendar.session_close(session).timestamp()))
-        for session in calendar.sessions_in_range(day - timedelta(days=14), day + timedelta(days=10))
+        for session in calendar.sessions_in_range(day - timedelta(days=14), day + timedelta(days=14))
     )
 
 
@@ -94,7 +95,34 @@ def confirmed_breakout(readings, now):
     return trigger
 
 
-def entry_confirmation(symbol, previous, current, detected_at):
+def weekly_exit_plan(reference, level, weekly_bars, detected_at):
+    """Estimate a five-session target from completed weekly bars at confirmation."""
+    day = datetime.fromtimestamp(detected_at, EASTERN).date()
+    future = [end for start, end in session_bounds(day)
+              if datetime.fromtimestamp(start, EASTERN).date() > day]
+    plan = dict(reference=reference, invalidation=level, target=None,
+                reviewBy=datetime.fromtimestamp(future[4], EASTERN).date().isoformat())
+    if len(weekly_bars) < 15 or not reference or reference <= level:
+        return dict(plan, reason="Insufficient weekly price history or no price cushion above the breakout.")
+
+    ranges = [max(high-low, abs(high-previous[3]), abs(low-previous[3]))
+              for previous, (_, high, low, _, _) in zip(weekly_bars, weekly_bars[1:])]
+    atr = mean(ranges[:14])
+    for true_range in ranges[14:]:
+        atr = (13*atr + true_range)/14
+    resistance = min((bar[1] for bar in weekly_bars[-13:] if bar[1] > reference), default=None)
+    estimate = reference + atr
+    if resistance is not None:
+        estimate = min(estimate, resistance-.01)
+    target = round(estimate, 2)
+    ratio = (target-reference)/(reference-level)
+    plan.update(weeklyAtr=round(atr, 2), resistance=resistance)
+    if target <= reference or ratio < 1.5:
+        return dict(plan, reason="The weekly target offers less than 1.5× the downside to the breakout level.")
+    return dict(plan, target=target, rewardRisk=round(ratio, 2))
+
+
+def entry_confirmation(symbol, previous, current, detected_at, weekly_bars=()):
     if not (current.get("15M") or {}).get("entry"):
         return None
     # Match the archive merge, retaining an existing reading if the provider sends an older bar.
@@ -106,10 +134,15 @@ def entry_confirmation(symbol, previous, current, detected_at):
     if not trigger:
         return None
     prior = (previous.get("15M") or {}).get("entry") or {}
+    event_id = f'entry-confirmed/{symbol}/{trigger["time"]}'
+    if ((previous.get("15M") or {}).get("confirmation") or {}).get("id") == event_id:
+        return None
     # Evaluate the preceding reading as of its own candle to avoid re-alerting
     # when a scanner run temporarily arrives after the previous reading expired.
     prior_trigger = confirmed_breakout(previous, prior.get("time", detected_at))
     if prior_trigger and prior_trigger["time"] == trigger["time"]:
         return None
+    context = readings["15M"]["entry"]
+    plan = weekly_exit_plan(context.get("close"), trigger["level"], weekly_bars, detected_at)
     return dict(kind="entry", symbol=symbol, time=detected_at, trigger=trigger,
-                id=f'entry-confirmed/{symbol}/{trigger["time"]}')
+                id=event_id, exitPlan=plan)

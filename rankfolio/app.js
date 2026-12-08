@@ -737,7 +737,7 @@ function detail(){
  const d=instrument(s), fund=d.kind==='ETF';
  const tabs='<div class="companyTabs" aria-label="Company views" role="group">'+[['overview','Overview'],['business','Business Summary']].map(([id,label])=>'<button data-company-view="'+id+'" aria-pressed="'+(companyView===id)+'">'+label+'</button>').join('')+'</div>';
  const identity='<div class="identity"><div class="detailCompanyLogo">'+logo(s)+'</div><div class="detailCompanyIdentity"><h2>'+esc(name(s))+'</h2><div class="stockTickerLine"><span class="ticker">'+esc(s)+'</span>'+
-   (fund?'':entryBadge(s))+'<span class="ticker">'+esc(d.sector)+'</span>'+'</div></div>'+save(s)+'</div>';
+   (fund?'':entryBadge(s,true))+'<span class="ticker">'+esc(d.sector)+'</span>'+'</div></div>'+save(s)+'</div>';
  const cnn=d.cnn||{},next=nextEarnings(d);
  const report=Object.entries(d.report||cnn.report||{}).map(([key,v])=>esc(({eps:'EPS','net income':'Net income','total revenue':'Revenue'})[key]||key)+' '+pct(v)).join(' · ');
  const extra=report?'<p class="small">Reported year-over-year change · '+report+' · <a href="'+esc(cnn.url)+'">CNN Markets</a></p>':'';

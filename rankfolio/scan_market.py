@@ -12,7 +12,7 @@ from urllib.error import HTTPError
 from entry_setup import entry_confirmation, entry_context
 from market_clock import CLOSE_GRACE, INTERVAL, OFFSET
 from quotes import chart
-from technical_score import SCORE_FRAMES, long_scorecard, monthly_history, scorecard
+from technical_score import SCORE_FRAMES, completed_long_bars, long_scorecard, monthly_history, score_bars, scorecard
 from trade_signals import FRAMES, closed_bars, analyze
 
 STATE=Path(os.getenv('RF_STATE','signal-data'))
@@ -21,11 +21,12 @@ SOURCES=[(5,'5m','60d'),(60,'60m','2y'),(1440,'1d','10y')]
 STOP=Event()
 
 def scan(symbol, previous_monthly=None):
-    if STOP.is_set():return symbol,-1,[],{}
+    if STOP.is_set():return symbol,-1,[],{},[]
     now=time.time()
     events=[]
     frames=0
     scores={}
+    weekly_bars=[]
     for source,interval,period in SOURCES:
         if STOP.is_set():break
         try:
@@ -39,7 +40,8 @@ def scan(symbol, previous_monthly=None):
                     events.append(dict(e,symbol=symbol,frame=frame,score=e['rate'],
                                        id=f"{symbol}/{frame}/{e['side']}/{e['time']}"))
             if source==1440:
-                scores['1W']=long_scorecard(raw,'1W',now)
+                weekly_bars=completed_long_bars(raw,'1W',now)
+                scores['1W']=score_bars(weekly_bars)
             if source==5 and scores.get('15M'):
                 scores['15M']['entry']=entry_context(raw,now)
         except HTTPError as exc:
@@ -57,7 +59,7 @@ def scan(symbol, previous_monthly=None):
         except (OSError,ValueError,KeyError,TypeError,IndexError):
             pass
     frames+=sum(bool(scores.get(frame)) for frame in ('1W','1Mo'))
-    return symbol,frames,events,scores
+    return symbol,frames,events,scores,weekly_bars[-120:]
 
 def grade_change(symbol, previous, current, now):
     fresh = [frame for frame, reading in current.items()
@@ -110,13 +112,16 @@ def main():
     score_index={s:score_index[s] for s in symbols if s in score_index}
     monthly_scores=[score_index.get(symbol,{}).get('1Mo') for symbol in symbols]
     with ThreadPoolExecutor(max_workers=6) as pool:
-        for symbol,frames,events,scores in pool.map(scan,symbols,monthly_scores):
+        for symbol,frames,events,scores,weekly_bars in pool.map(scan,symbols,monthly_scores):
             if scores:
                 previous_scores=score_index.setdefault(symbol,{})
                 detected_at=int(time.time())
                 grade_event=grade_change(symbol,previous_scores,scores,detected_at)
-                entry_event=entry_confirmation(symbol,previous_scores,scores,detected_at) if market_session else None
+                entry_event=entry_confirmation(symbol,previous_scores,scores,detected_at,weekly_bars) if market_session else None
                 recent.extend(event for event in (grade_event,entry_event) if event)
+                previous_confirmation=(previous_scores.get('15M') or {}).get('confirmation')
+                if scores.get('15M') and (confirmation:=entry_event or previous_confirmation):
+                    scores['15M']['confirmation']=confirmation
                 for frame,reading in scores.items():
                     if reading and (previous_scores.get(frame) or {}).get('time',0)<=reading['time']:
                         previous_scores[frame]=reading

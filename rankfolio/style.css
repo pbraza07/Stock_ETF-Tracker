@@ -141,7 +141,8 @@ button.gradeHistoryTile:hover{background:#f3faf9;border-color:#75aaa4}
 .stockCardHeading>[data-signal]{justify-self:start}
 .stockQuoteButton{padding-top:3px}
 .detailCompanyIdentity{flex:1;min-width:0}
-.entryBadgeSlot{display:inline-flex}
+.entryBadgeSlot{display:inline-flex;flex-direction:column;align-items:flex-start;max-width:100%}
+.entryTarget{margin-top:3px;color:#125940;font-size:.72rem;font-weight:650;overflow-wrap:anywhere}
 .entryBadge{display:inline-flex;align-items:center;min-height:28px;padding:3px 7px;border-radius:6px;background:#edf1f1;color:#405359;font-size:.69rem;font-weight:800;white-space:nowrap}
 button.entryBadge::after{content:'›';padding-left:5px;font-size:.9rem}
 .entryBadge.watch{color:#684500;background:#ffedbe}

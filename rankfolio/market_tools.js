@@ -254,10 +254,26 @@ function evaluateEntry(readings,now){
 function entryResult(symbol){
  return evaluateEntry(publishedScores[symbol],Date.now()/1000);
 }
-function entryBadge(symbol){
- const {state}=entryResult(symbol);
- return '<span class="entryBadgeSlot" data-entry-badge="'+esc(symbol)+'"><button type="button" class="entryBadge '+
-   state+'" data-entry-stock="'+esc(symbol)+'" aria-haspopup="dialog">'+entryNames[state]+'</button></span>';
+function exitTargetLabel(plan){
+ return Number.isFinite(plan?.target)?'Weekly exit target '+money(plan.target):'No qualifying weekly exit target';
+}
+function entryBadgeTarget(symbol,state,context,showSavedPlan){
+ const confirmation=publishedScores[symbol]?.['15M']?.confirmation;
+ if(!confirmation?.exitPlan)return '';
+ if(state==='confirmed'&&context?.trigger?.time===confirmation.trigger?.time)return exitTargetLabel(confirmation.exitPlan);
+ if(showSavedPlan||saved.has(symbol)){
+   return Number.isFinite(confirmation.exitPlan.target)?'Last weekly exit target '+money(confirmation.exitPlan.target):
+     'Last confirmation: no qualifying weekly target';
+ }
+ return '';
+}
+function entryBadge(symbol,showSavedPlan=false){
+ const {state,context}=entryResult(symbol);
+ const target=entryBadgeTarget(symbol,state,context,showSavedPlan);
+ return '<span class="entryBadgeSlot" data-entry-badge="'+esc(symbol)+'"'+(showSavedPlan?' data-show-saved-plan':'')+
+   '><button type="button" class="entryBadge '+
+   state+'" data-entry-stock="'+esc(symbol)+'" aria-haspopup="dialog">'+entryNames[state]+'</button>'+
+   '<small class="entryTarget"'+(target?'':' hidden')+'>'+esc(target)+'</small></span>';
 }
 const entryFilter=document.createElement('label');
 entryFilter.className='entryFilter';
@@ -278,9 +294,17 @@ function renderEntryDetail(){
  const {stock}=entryDialog.dataset;
  const {state,cause,checks,missing,context}=entryResult(stock);
  const event=context?.trigger||context?.invalidated;
+ const confirmation=publishedScores[stock]?.['15M']?.confirmation;
+ const plan=confirmation?.exitPlan;
+ const exitDetails=plan?'<h3>Saved weekly exit plan</h3><p class="small">Confirmed '+esc(changeTime.format(confirmation.time*1000))+'</p>'+
+   '<p><strong>'+esc(exitTargetLabel(plan))+'</strong></p>'+
+   (plan.reason?'<p class="small">'+esc(plan.reason)+'</p>':'<p class="small">'+
+     esc(plan.rewardRisk+'× estimated reward to risk · Reference close '+money(plan.reference)+' · Breakout invalidation '+money(plan.invalidation))+'</p>')+
+   '<p class="small">'+esc('Review by '+rankingDate(plan.reviewBy))+
+   ' · Target uses one 14-week ATR above the confirmation close, capped just below the nearest high from the past 13 completed weeks. The plan is saved at confirmation.</p>':'';
  $('entryTitle').textContent=stock+' entry setup';
  $('entryBreakdown').innerHTML='<span class="entryBadge '+state+'">'+entryNames[state]+'</span>'+
-   '<h3>Why this status</h3><p>'+esc(cause)+'</p>'+
+   exitDetails+'<h3>Why this status</h3><p>'+esc(cause)+'</p>'+
    (event?'<p class="small">'+(context.trigger?'15M breakout at ':'Breakout failed at ')+esc(chartTime(event.time))+
      ' · closed '+esc(money(event.close))+' · level '+esc(money(event.level))+'</p>':'')+
    '<h3>Conditions</h3><ul class="entryConditions">'+checks.map(({frame,reading,score,fresh,passed})=>{
@@ -305,9 +329,12 @@ function refreshEntryBadges(symbol){
  document.querySelectorAll('[data-entry-badge]').forEach(el=>{
    if(symbol&&el.dataset.entryBadge!==symbol)return;
    const button=el.firstElementChild;
-   const {state}=entryResult(el.dataset.entryBadge);
+   const {state,context}=entryResult(el.dataset.entryBadge);
    button.className='entryBadge '+state;
    button.textContent=entryNames[state];
+   const target=el.querySelector('.entryTarget');
+   target.textContent=entryBadgeTarget(el.dataset.entryBadge,state,context,el.hasAttribute('data-show-saved-plan'));
+   target.hidden=!target.textContent;
  });
  if(entryDialog.open&&(!symbol||entryDialog.dataset.stock===symbol))renderEntryDetail();
 }
@@ -706,8 +733,9 @@ function renderEntryTrackerResults(){
  }).join('');
  const confirmations=(gradeHistoryEvents||[]).filter(event=>event.kind==='entry'&&event.time>now-86400&&
    Number.isFinite(event.trigger?.time)&&symbols.has(event.symbol)).sort((a,b)=>b.time-a.time);
- const recent=confirmations.map(({symbol,time:detected,trigger})=>row(symbol,
-   'Confirmed '+time(detected)+' · Breakout close '+money(trigger.close)+' at '+time(trigger.time))).join('');
+ const recent=confirmations.map(({symbol,time:detected,trigger,exitPlan})=>row(symbol,
+   'Confirmed '+time(detected)+' · Breakout close '+money(trigger.close)+' at '+time(trigger.time)+
+   (exitPlan?' · '+exitTargetLabel(exitPlan)+(Number.isFinite(exitPlan.target)?' · Review by '+rankingDate(exitPlan.reviewBy):''):''))).join('');
  const emptyRecent=gradeHistoryError?'Recent confirmations could not load.':gradeHistoryEvents?
    (entryTrackerSector?'No confirmations in the past 24 hours for the selected sector.':
      'No confirmations recorded in the past 24 hours.'):'Loading recent confirmations…';
