@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 
 EASTERN = ZoneInfo("America/New_York")
 LOOKBACK = 20
+ENTRY_MIN_SCORE = 75
 
 
 @lru_cache(maxsize=8)
@@ -90,7 +91,7 @@ def confirmed_breakout(readings, now):
         score = reading.get("score")
         if score is None or not isfinite(score) or reading.get("time", 0) < context["expected"][frame]:
             return None
-        if frame != "15M" and int(score + .5) < 70:
+        if frame != "15M" and score < ENTRY_MIN_SCORE:
             return None
     return trigger
 

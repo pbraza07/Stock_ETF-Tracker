@@ -224,17 +224,18 @@ function scoreReadings(symbol){
  });
 }
 const entryFrames=['1W','1D','1H','15M'];
+const entryMinScore=75;
 const entryNames={confirmed:'ENTRY CONFIRMED',watch:'WATCH ENTRY',none:'NO ENTRY SETUP',pending:'DATA PENDING'};
 function evaluateEntry(readings,now){
  const context=readings?.['15M']?.entry;
  const checks=entryFrames.map(frame=>{
    const reading=readings?.[frame];
-   const score=Number.isFinite(reading?.score)?Math.round(reading.score):null;
+   const score=Number.isFinite(reading?.score)?reading.score:null;
    const fresh=score!==null&&(!context||reading.time>=context.expected[frame]);
-   return {frame,reading,score,fresh,passed:fresh&&(frame==='15M'||score>=70)};
+   return {frame,reading,score,fresh,passed:fresh&&(frame==='15M'||score>=entryMinScore)};
  });
  const missing=checks.filter(c=>!c.fresh).map(c=>c.frame+' grade needs its latest completed bar.');
- const waiting=checks.filter(c=>c.fresh&&!c.passed).map(c=>c.frame+' grade needs Buy (70+) · currently '+c.score+'/100.');
+ const waiting=checks.filter(c=>c.fresh&&!c.passed).map(c=>c.frame+' score needs '+entryMinScore+' or higher · currently '+c.score+'/100.');
  const expired=context&&now>=context.expires;
  if(!context||expired)missing.push('Waiting for the latest 15M entry data.');
  else{
@@ -244,9 +245,9 @@ function evaluateEntry(readings,now){
  }
  let state='pending',cause=missing[0];
  if(!missing.length){
-   if(!checks[0].passed){state='none';cause='The weekly grade is below Buy (70+).'}
+   if(Math.round(checks[0].score)<70){state='none';cause='The weekly grade is below Buy (70+).'}
    else if(context.invalidated){state='none';cause='A 15M candle closed back below the prior breakout level of '+money(context.invalidated.level)+'.'}
-   else if(!waiting.length){state='confirmed';cause='The 1W, 1D and 1H grades are Buy or better, and the 15M breakout is holding.'}
+   else if(!waiting.length){state='confirmed';cause='The 1W, 1D and 1H scores are all '+entryMinScore+' or higher, and the 15M breakout is holding.'}
    else{state='watch';cause=context.trigger?'A 15M breakout is holding; higher-timeframe confirmation is pending.':'The weekly grade is bullish; the entry conditions below are still pending.'}
  }
  return {state,cause,checks,missing:[...missing,...waiting],context};
@@ -308,7 +309,7 @@ function renderEntryDetail(){
    (event?'<p class="small">'+(context.trigger?'15M breakout at ':'Breakout failed at ')+esc(chartTime(event.time))+
      ' · closed '+esc(money(event.close))+' · level '+esc(money(event.level))+'</p>':'')+
    '<h3>Conditions</h3><ul class="entryConditions">'+checks.map(({frame,reading,score,fresh,passed})=>{
-     const grade=score===null?'No grade':scoreGrade(score)[0]+' · '+score+'/100';
+     const grade=score===null?'No grade':scoreGrade(Math.round(score))[0]+' · '+score+'/100';
      const status=!fresh?'Data pending':frame==='15M'?'Bar available':passed?'Passed':'Pending';
      return '<li><strong>'+frame+'</strong><span>'+esc(grade)+'</span><b>'+status+'</b>'+
        (reading?.time?'<small>Bar closed '+esc(chartTime(reading.time))+'</small>':'')+'</li>';
