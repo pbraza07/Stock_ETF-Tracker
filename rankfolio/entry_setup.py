@@ -78,7 +78,7 @@ def entry_context(raw, now):
     return result
 
 
-def confirmed_breakout(readings, now):
+def confirmed_breakout(readings, now, minimum_score=ENTRY_MIN_SCORE):
     """Return the active breakout when the stock badge's required checks pass."""
     context = (readings.get("15M") or {}).get("entry")
     if not context or now >= context["expires"] or context.get("invalidated"):
@@ -91,7 +91,7 @@ def confirmed_breakout(readings, now):
         score = reading.get("score")
         if score is None or not isfinite(score) or reading.get("time", 0) < context["expected"][frame]:
             return None
-        if frame != "15M" and score < ENTRY_MIN_SCORE:
+        if frame != "15M" and score < minimum_score:
             return None
     return trigger
 
@@ -123,7 +123,7 @@ def weekly_exit_plan(reference, level, weekly_bars, detected_at):
     return dict(plan, target=target, rewardRisk=round(ratio, 2))
 
 
-def entry_confirmation(symbol, previous, current, detected_at, weekly_bars=()):
+def entry_confirmation(symbol, previous, current, detected_at, weekly_bars=(), *, minimum_score=ENTRY_MIN_SCORE):
     if not (current.get("15M") or {}).get("entry"):
         return None
     # Match the archive merge, retaining an existing reading if the provider sends an older bar.
@@ -131,7 +131,7 @@ def entry_confirmation(symbol, previous, current, detected_at, weekly_bars=()):
         frame: reading for frame, reading in current.items()
         if reading and (previous.get(frame) or {}).get("time", 0) <= reading["time"]
     }
-    trigger = confirmed_breakout(readings, detected_at)
+    trigger = confirmed_breakout(readings, detected_at, minimum_score)
     if not trigger:
         return None
     prior = (previous.get("15M") or {}).get("entry") or {}
@@ -140,10 +140,11 @@ def entry_confirmation(symbol, previous, current, detected_at, weekly_bars=()):
         return None
     # Evaluate the preceding reading as of its own candle to avoid re-alerting
     # when a scanner run temporarily arrives after the previous reading expired.
-    prior_trigger = confirmed_breakout(previous, prior.get("time", detected_at))
+    prior_trigger = confirmed_breakout(previous, prior.get("time", detected_at), minimum_score)
     if prior_trigger and prior_trigger["time"] == trigger["time"]:
         return None
     context = readings["15M"]["entry"]
     plan = weekly_exit_plan(context.get("close"), trigger["level"], weekly_bars, detected_at)
     return dict(kind="entry", symbol=symbol, time=detected_at, trigger=trigger,
-                id=event_id, exitPlan=plan)
+                id=event_id, exitPlan=plan,
+                scores={frame: readings[frame]["score"] for frame in ("1W", "1D", "1H")})

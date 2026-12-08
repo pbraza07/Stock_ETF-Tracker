@@ -10,6 +10,7 @@ from pathlib import Path
 from threading import Event
 from urllib.error import HTTPError
 from entry_setup import entry_confirmation, entry_context
+from entry_performance import COST_PER_SIDE, LEDGER_FILE, observations, record, update_row
 from market_clock import CLOSE_GRACE, INTERVAL, OFFSET
 from quotes import chart
 from technical_score import SCORE_FRAMES, completed_long_bars, long_scorecard, monthly_history, score_bars, scorecard
@@ -20,17 +21,20 @@ SOURCES=[(5,'5m','60d'),(60,'60m','2y'),(1440,'1d','10y')]
 
 STOP=Event()
 
-def scan(symbol, previous_monthly=None):
-    if STOP.is_set():return symbol,-1,[],{},[]
+def scan(symbol, previous_monthly=None, track_performance=False):
+    if STOP.is_set():return symbol,-1,[],{},[],{}
     now=time.time()
     events=[]
     frames=0
     scores={}
     weekly_bars=[]
+    trade_bars={}
     for source,interval,period in SOURCES:
         if STOP.is_set():break
         try:
             raw=chart(symbol,interval,period,int(now//300))
+            if source==5 and track_performance:
+                trade_bars=observations(raw)
             for frame,(width,mins) in FRAMES.items():
                 if width!=source:continue
                 result=analyze(closed_bars(raw,width,mins,now),mins,now)
@@ -59,7 +63,7 @@ def scan(symbol, previous_monthly=None):
         except (OSError,ValueError,KeyError,TypeError,IndexError):
             pass
     frames+=sum(bool(scores.get(frame)) for frame in ('1W','1Mo'))
-    return symbol,frames,events,scores,weekly_bars[-120:]
+    return symbol,frames,events,scores,weekly_bars[-120:],trade_bars
 
 def grade_change(symbol, previous, current, now):
     fresh = [frame for frame, reading in current.items()
@@ -110,14 +114,39 @@ def main():
     score_file=STATE/'scorecards.json'
     score_index=json.loads(score_file.read_text()) if score_file.exists() else {}
     score_index={s:score_index[s] for s in symbols if s in score_index}
+    ledger_file=STATE/LEDGER_FILE
+    if ledger_file.exists():
+        ledger=json.loads(ledger_file.read_text())
+    else:
+        historical=Path(__file__).with_name('historical_entry_signals.json')
+        ledger={'startedAt':started,'rows':json.loads(historical.read_text()),'costBps':COST_PER_SIDE*20000}
+    records={(row['cohort'],row['id']):row for row in ledger['rows']}
+    active={}
+    for key,row in records.items():
+        if row['status'] in ('open','pending','dataMissing'):
+            if row['symbol'] in score_index and started-row['publishedAt'] < 55*86400:
+                active.setdefault(row['symbol'],[]).append(key)
+            else:
+                row['status']='dataMissing'
+    candidates=[]
     monthly_scores=[score_index.get(symbol,{}).get('1Mo') for symbol in symbols]
     with ThreadPoolExecutor(max_workers=6) as pool:
-        for symbol,frames,events,scores,weekly_bars in pool.map(scan,symbols,monthly_scores):
+        for symbol,frames,events,scores,weekly_bars,trade_bars in pool.map(
+                scan,symbols,monthly_scores,(s in active for s in symbols)):
+            if trade_bars:
+                for key in active.get(symbol,()):
+                    records[key]=update_row(records[key],trade_bars,int(time.time()))
             if scores:
                 previous_scores=score_index.setdefault(symbol,{})
                 detected_at=int(time.time())
                 grade_event=grade_change(symbol,previous_scores,scores,detected_at)
                 entry_event=entry_confirmation(symbol,previous_scores,scores,detected_at,weekly_bars) if market_session else None
+                if entry_event:
+                    candidates.append(('live', entry_event))
+                if market_session:
+                    lower=entry_confirmation(symbol,previous_scores,scores,detected_at,weekly_bars,minimum_score=70)
+                    if lower:
+                        candidates.append(('comparison', lower))
                 recent.extend(event for event in (grade_event,entry_event) if event)
                 previous_confirmation=(previous_scores.get('15M') or {}).get('confirmation')
                 if scores.get('15M') and (confirmation:=entry_event or previous_confirmation):
@@ -144,7 +173,7 @@ def main():
     prior=json.loads(feed.read_text()) if feed.exists() else []
     feed.write_text(json.dumps(sorted([e for e in prior if e.get('kind') in ('technical','entry') and e['time']>time.time()-86400]+recent,key=lambda e:e['time']),separators=(',',':')))
     for file in STATE.glob('*.json'):
-        if file.stem in ('recent','status','scorecards'):continue
+        if file.name==LEDGER_FILE or file.stem in ('recent','status','scorecards'):continue
         for event in json.loads(file.read_text()):
             if datetime.fromtimestamp(event['time'],zone).date().isoformat()==day:
                 daily_signals[event['side']].append({
@@ -159,6 +188,12 @@ def main():
     status['sessions']=[[int(cal.session_open(d).timestamp()),int(cal.session_close(d).timestamp())]
                         for d in cal.sessions_in_range(now.date(),now.date()+pd.Timedelta(days=10))]
     (STATE/'status.json').write_text(json.dumps(status))
+    published=int(time.time())
+    for cohort,event in candidates:
+        key=(cohort,event['id'])
+        records.setdefault(key,record(event,published,cohort))
+    ledger.update(rows=sorted(records.values(),key=lambda row:(-row['publishedAt'],row['id'])),updatedAt=published)
+    ledger_file.write_text(json.dumps(ledger,separators=(',',':')))
     print(json.dumps(status))
 
 if __name__=='__main__':main()

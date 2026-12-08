@@ -636,6 +636,7 @@ dailySignalDialog.addEventListener('close',()=>{
 function settingsResultsHash(){
  if(dailySignalSide)return '#daily-signals/'+dailySignalSide;
  if(settingsView==='entryTracker')return entryTrackerHash;
+ if(settingsView==='entryPerformance')return '#signal-scorecard';
  if(settingsView==='gradeHistory')return gradeHistoryHash+(gradeHistorySlot===null?'':'/'+gradeHistorySlot);
  return '';
 }
@@ -646,13 +647,14 @@ function openSettingsLink(){
  const match=location.hash.match(/^#technical-grade-changes(?:\/(\d+))?(?:\/stock\/([^/]+))?$/);
  const daily=location.hash.match(/^#daily-signals\/(BUY|SELL)(?:\/stock\/([^/]+))?$/);
  const entry=location.hash.match(/^#entry-tracker(?:\/stock\/([^/]+))?$/);
- if(!match&&!daily&&!entry)return false;
+ const performance=location.hash==='#signal-scorecard';
+ if(!match&&!daily&&!entry&&!performance)return false;
  dailySignalSide=daily?.[1]||null;
  settingsOpen=true;
- settingsView=entry?'entryTracker':daily?'settings':'gradeHistory';
+ settingsView=performance?'entryPerformance':entry?'entryTracker':daily?'settings':'gradeHistory';
  gradeHistorySlot=match?.[1]?Number(match[1]):null;
  etfsOpen=watch=changesOpen=fxOpen=futuresOpen=watchFuture=false;
- const encoded=entry?entry[1]:(daily||match)[2];
+ const encoded=entry?entry[1]:(daily||match)?.[2];
  const symbol=encoded?new URLSearchParams('stock='+encoded).get('stock'):null;
  gradeHistoryStock=symbol&&Object.hasOwn(data.stocks,symbol)?symbol:null;
  if(gradeHistoryStock){selected=gradeHistoryStock;companyView='overview'}
@@ -681,7 +683,7 @@ function gradeHistoryChanges(events,slot=gradeHistorySlot){
 }
 function settingsTabs(){
  return '<div class="companyTabs settingsTabs" role="group" aria-label="Settings views">'+
-   [['settings','Settings'],['gradeHistory','Technical Grade Changes'],['entryTracker','Entry Tracker']].map(([id,label])=>
+   [['settings','Settings'],['gradeHistory','Technical Grade Changes'],['entryTracker','Entry Tracker'],['entryPerformance','Signal Scorecard']].map(([id,label])=>
      '<button data-settings-view="'+id+'" aria-pressed="'+(settingsView===id)+'">'+label+'</button>').join('')+'</div>';
 }
 let entryTrackerSector='';
@@ -868,10 +870,99 @@ function renderDailySignals(scan){
  if(rows.dataset.rendered!==content){rows.innerHTML=content;rows.dataset.rendered=content}
  if(!dailySignalDialog.open)dailySignalDialog.showModal();
 }
+let entryPerformanceView='live', entryPerformanceLimit=30, entryPerformanceData, entryPerformanceRequest, entryPerformanceError=false;
+const performanceViews={live:'Live-tracked signals',comparison:'70+ comparison',historical:'Historical backtest'};
+const performanceStatuses={
+ pending:'Awaiting entry price', open:'Open trade', target:'Target hit', invalidation:'Breakout invalidated',
+ review:'Review date exit', noTrade:'Outside entry range', dataMissing:'Incomplete price data'
+};
+const completedPerformance=new Set(['target','invalidation','review']);
+function summarizePerformance(rows){
+ const closed=rows.filter(row=>completedPerformance.has(row.status)&&Number.isFinite(row.netReturn));
+ const withTarget=closed.filter(row=>Number.isFinite(row.target));
+ return {sample:rows.length,closed:closed.length,open:rows.filter(row=>row.status==='open').length,
+   winRate:closed.length?closed.filter(row=>row.netReturn>0).length/closed.length:null,
+   targetRate:withTarget.length?withTarget.filter(row=>row.status==='target').length/withTarget.length:null,
+   average:closed.length?closed.reduce((sum,row)=>sum+row.netReturn,0)/closed.length:null,
+   targetSample:withTarget.length};
+}
+function performancePercent(value,fraction=false){
+ if(!Number.isFinite(value))return '—';
+ return new Intl.NumberFormat(rankfolioLocale,{style:'percent',maximumFractionDigits:fraction?1:2}).format(
+   fraction?value:value/100);
+}
+function renderEntryPerformance(){
+ const group=Object.entries(performanceViews).map(([id,label])=>
+   '<button data-performance-view="'+id+'" aria-pressed="'+(id===entryPerformanceView)+'">'+label+'</button>').join('');
+ const data=entryPerformanceData;
+ const top=settingsTabs()+'<div class="companyTabs performanceTabs" role="group" aria-label="Scorecard views">'+group+
+   '</div><div class="monitorActions"><button id="refreshEntryPerformance">Refresh scorecard</button></div>';
+ if(!data){
+   settingsPanel.innerHTML=top+'<p role="status">'+(entryPerformanceError?'Scorecard data is not available yet.':'Loading signal scorecard…')+'</p>';
+   return;
+ }
+ const forecasts=data.rows.filter(row=>row.cohort===entryPerformanceView);
+ const stats=summarizePerformance(forecasts);
+ const tile=(label,value,detail='')=>'<div class="tile"><span>'+label+'</span><strong>'+esc(value)+'</strong><small>'+esc(detail)+'</small></div>';
+ const summary='<div class="monitorTiles performanceTiles">'+
+   tile('Win rate',performancePercent(stats.winRate,true),stats.closed+' closed trades')+
+   tile('Target-hit rate',performancePercent(stats.targetRate,true),stats.targetSample+' closed trades with a target')+
+   tile('Average net return',performancePercent(stats.average),stats.closed+' closed trades')+
+   tile('Signal sample',stats.sample)+tile('Open trades',stats.open)+'</div>';
+ const comparisonBody=(entryPerformanceView==='comparison'
+   ?'<p class="small">A 70+ comparison uses the first qualifying breakout for each rule independently. It can include the same breakout as the 75+ group.</p>'
+   :entryPerformanceView==='historical'?'<p class="small">Historical replay of archived alerts. Entry rules changed during this period.</p>':
+   '<p class="small">The weekly, daily and hourly grades must each reach 75. Outcomes are simulated from market prices.</p>');
+ const comparison=entryPerformanceView!=='historical'?'<details class="performanceComparison"'+(entryPerformanceView==='comparison'?' open':'')+
+   '><summary>Compare 75+ and 70+ rules</summary><p class="small">Tracking since '+esc(changeTime.format(data.startedAt*1000))+'</p>'+
+   '<div class="performanceScroll"><table><thead><tr><th scope="col">Rule</th><th scope="col">Signals</th><th scope="col">Closed</th><th scope="col">Win rate</th><th scope="col">Target-hit rate</th><th scope="col">Average net return</th></tr></thead><tbody>'+
+   [['live','75+'],['comparison','70+']].map(([cohort,label])=>{
+     const m=summarizePerformance(data.rows.filter(row=>row.cohort===cohort));
+     return '<tr><th scope="row">'+label+'</th><td>'+m.sample+'</td><td>'+m.closed+'</td><td>'+esc(performancePercent(m.winRate,true))+
+       '</td><td>'+esc(performancePercent(m.targetRate,true))+'</td><td>'+esc(performancePercent(m.average))+'</td></tr>';
+   }).join('')+'</tbody></table></div></details>':'';
+ const rows=forecasts.slice(0,entryPerformanceLimit).map(row=>{
+   const date=t=>Number.isFinite(t)?esc(changeTime.format(t*1000)):'—';
+   const scores=['1W','1D','1H'].map(frame=>frame+' '+(Number.isFinite(row.scores?.[frame])
+     ?new Intl.NumberFormat(rankfolioLocale,{maximumFractionDigits:2}).format(row.scores[frame]):'—')).join(' · ');
+   const outcome=(row.status==='open'||completedPerformance.has(row.status))&&Number.isFinite(row.netReturn)?'<br><strong>'+esc(performancePercent(row.netReturn))+'</strong>'+
+     (row.status==='open'?'<small> · Mark to market</small>':
+       '<br><small>'+esc(money(row.exitPrice))+' · '+date(row.exitAt)+'</small>'):'';
+   return '<tr><th scope="row">'+esc(row.symbol)+'</th><td>'+date(row.publishedAt)+'</td><td>'+esc(scores)+'</td><td>'+
+     esc(money(row.entryPrice))+(row.entryAt?'<br><small>'+date(row.entryAt)+'</small>':'')+'</td><td>'+
+     esc(money(row.target))+'</td><td>'+esc(performanceStatuses[row.status]||'Data pending')+outcome+'</td></tr>';
+ }).join('');
+ const results=rows?'<div class="performanceScroll" tabindex="0" role="region" aria-label="Signal outcomes">'+
+   '<table><thead><tr><th scope="col">Ticker</th><th scope="col">Published</th><th scope="col">Technical scores</th>'+
+   '<th scope="col">First modeled entry</th><th scope="col">Weekly target</th><th scope="col">Outcome after costs</th></tr></thead>'+
+   '<tbody>'+rows+'</tbody></table></div>':'<p role="status">No signals in this view yet.</p>';
+ settingsPanel.innerHTML=top+summary+comparisonBody+comparison+results+
+   (forecasts.length>entryPerformanceLimit?'<button id="moreEntryPerformance">Show more signals</button>':'')+
+   '<details class="performanceComparison"><summary>How outcomes are measured</summary><p class="small">The modeled entry uses the first regular-session five-minute bar opening after publication. Exits use the target, the next bar open after a 15-minute close below the breakout level, or the close of the fifth following trading session. Trades with unavailable prices or entries outside the target-to-invalidation range are excluded from closed-trade statistics.</p>'+
+   '<p class="small">Win rate counts closed trades with a positive net return. Target-hit rate uses only closed trades with a target. Each modeled round trip includes '+esc(data.costBps)+' basis points in estimated costs. Open trades show a mark-to-market return.</p></details>'+
+   (entryPerformanceError?'<p role="status">The latest update could not load. Showing the last available scorecard.</p>':'');
+}
+function loadEntryPerformance(){
+ if(entryPerformanceRequest)return entryPerformanceRequest;
+ entryPerformanceRequest=loadUpdateJSON(signalFeed+'entry-performance.json?v='+Math.floor(Date.now()/60000))
+   .then(result=>{
+     if(!Array.isArray(result.rows))throw Error();
+     entryPerformanceData=result;
+     entryPerformanceError=false;
+   })
+   .catch(()=>{entryPerformanceError=true})
+   .finally(()=>{
+     entryPerformanceRequest=null;
+     if(settingsOpen&&settingsView==='entryPerformance')renderEntryPerformance();
+   });
+ return entryPerformanceRequest;
+}
+
 function renderMonitor(){
  if(!settingsOpen)return;
  if(settingsView==='gradeHistory'){renderGradeHistory();return}
  if(settingsView==='entryTracker'){renderEntryTracker();return}
+ if(settingsView==='entryPerformance'){renderEntryPerformance();return}
  const scan=monitorStatus, now=Date.now()/1000;
  const sessions=scan?.sessions||[];
  const marketOpen=sessions.some(([start,end])=>now>=start&&now<=end);
@@ -934,19 +1025,21 @@ async function refreshMonitor(force=false){
  renderMonitor();
 }
 function openMonitor(){
- $('heading').textContent='Settings';
- $('stamp').textContent='Signal monitoring, device notifications and data updates';
+ $('heading').textContent=settingsView==='entryPerformance'?'Signal Scorecard':'Settings';
+ $('stamp').textContent=settingsView==='entryPerformance'?'Published entries and modeled outcomes':'Signal monitoring, device notifications and data updates';
  $('more').hidden=true;
- document.querySelectorAll('[data-nav]').forEach(b=>b.setAttribute('aria-current',b.dataset.nav==='settings'?'page':'false'));
+ document.querySelectorAll('[data-nav]').forEach(b=>b.setAttribute('aria-current',b.dataset.nav===(settingsView==='entryPerformance'?'scorecard':'settings')?'page':'false'));
  renderMonitor();
  if(settingsView==='gradeHistory'){loadGradeHistory();return}
  if(settingsView==='entryTracker'){refreshEntryTracker();return}
+ if(settingsView==='entryPerformance'){loadEntryPerformance();return}
  syncAlertFrames(true);
  refreshMonitor();
 }
 setInterval(()=>{
  if(!settingsOpen||document.hidden)return;
- if(settingsView==='settings')refreshMonitor();else loadGradeHistory();
+ if(settingsView==='entryPerformance')loadEntryPerformance();
+ else if(settingsView==='settings')refreshMonitor();else loadGradeHistory();
 },60000);
 
 function drawSignalDetail(){
@@ -1072,6 +1165,17 @@ document.addEventListener('click',async e=>{
    }catch(error){pushMessage=error.message}
    if(settingsOpen){renderMonitor();refreshMonitor()}else drawSignalDetail();
  }
+});
+
+document.addEventListener('click',event=>{
+ const button=event.target.closest('[data-performance-view], #refreshEntryPerformance, #moreEntryPerformance');
+ if(!button)return;
+ if(button.id==='refreshEntryPerformance'){loadEntryPerformance();return}
+ if(button.id==='moreEntryPerformance')entryPerformanceLimit+=30;
+ else {entryPerformanceView=button.dataset.performanceView;entryPerformanceLimit=30}
+ renderEntryPerformance();
+ const active=button.id?'#'+button.id:'[data-performance-view="'+entryPerformanceView+'"]';
+ settingsPanel.querySelector(active)?.focus({preventScroll:true});
 });
 
 initializeRankfolioLanguage();

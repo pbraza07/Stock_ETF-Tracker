@@ -1,6 +1,51 @@
 'use strict';
 
 const rankfolioTranslations = new Map(`
+Signal Scorecard|Histórico de sinais
+Scorecard|Histórico
+Published entries and modeled outcomes|Entradas publicadas e resultados simulados
+Scorecard views|Visões do histórico de sinais
+Live-tracked signals|Sinais acompanhados ao vivo
+70+ comparison|Comparação com 70+
+Historical backtest|Teste histórico
+Awaiting entry price|Aguardando preço de entrada
+Open trade|Operação aberta
+Target hit|Alvo atingido
+Breakout invalidated|Rompimento invalidado
+Review date exit|Saída na data de revisão
+Outside entry range|Fora da faixa de entrada
+Incomplete price data|Dados de preço incompletos
+Refresh scorecard|Atualizar histórico
+Loading signal scorecard…|Carregando histórico de sinais…
+Scorecard data is not available yet|Os dados do histórico ainda não estão disponíveis
+Win rate|Taxa de acerto
+Target-hit rate|Taxa de alvos atingidos
+Average net return|Retorno líquido médio
+closed trades with a target|operações encerradas com alvo
+closed trades|operações encerradas
+Signal sample|Total de sinais
+Open trades|Operações abertas
+A 70+ comparison uses the first qualifying breakout for each rule independently. It can include the same breakout as the 75+ group|A comparação usa o primeiro rompimento elegível para cada regra. Os grupos 70+ e 75+ podem incluir o mesmo rompimento
+Historical replay of archived alerts. Entry rules changed during this period|Simulação histórica de alertas arquivados. As regras de entrada mudaram durante o período
+The weekly, daily and hourly grades must each reach 75. Outcomes are simulated from market prices|As notas semanal, diária e horária precisam atingir 75. Os resultados são simulados a partir de preços de mercado
+Compare 75+ and 70+ rules|Comparar as regras 75+ e 70+
+Tracking since|Acompanhamento desde
+Rule|Regra
+Signals|Sinais
+Mark to market|Marcação a mercado
+Signal outcomes|Resultados dos sinais
+Published|Publicado
+Technical scores|Notas técnicas
+First modeled entry|Primeira entrada simulada
+Weekly target|Alvo semanal
+Outcome after costs|Resultado após custos
+No signals in this view yet|Ainda não há sinais nesta visão
+Show more signals|Mostrar mais sinais
+How outcomes are measured|Como os resultados são calculados
+The modeled entry uses the first regular-session five-minute bar opening after publication. Exits use the target, the next bar open after a 15-minute close below the breakout level, or the close of the fifth following trading session. Trades with unavailable prices or entries outside the target-to-invalidation range are excluded from closed-trade statistics|A entrada simulada usa a abertura do primeiro candle de cinco minutos no pregão após a publicação. A saída ocorre no alvo, na abertura após um candle de 15 minutos fechar abaixo do rompimento, ou no fechamento do quinto pregão seguinte. As estatísticas de operações encerradas excluem casos sem preço ou com entrada fora da faixa entre o alvo e a invalidação
+Win rate counts closed trades with a positive net return. Target-hit rate uses only closed trades with a target. Each modeled round trip includes|A taxa de acerto considera operações encerradas com retorno líquido positivo. A taxa de alvos considera apenas operações encerradas com alvo. Cada operação simulada inclui
+basis points in estimated costs. Open trades show a mark-to-market return|pontos-base de custos estimados. Operações abertas mostram o retorno marcado a mercado
+The latest update could not load. Showing the last available scorecard|Falha na atualização. Exibindo o último histórico disponível
 RankFolio · Top Stocks Today|RankFolio · Destaques de hoje
 Top Stocks Today|Destaques de hoje
 Top Stocks|Destaques

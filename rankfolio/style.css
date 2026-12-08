@@ -166,3 +166,12 @@ button.entryBadge::after{content:'›';padding-left:5px;font-size:.9rem}
 .languagePicker{display:flex;flex-wrap:wrap;gap:4px;margin-left:auto}
 .languagePicker button{border:1px solid transparent;border-radius:8px;padding:6px 8px;font-size:.75rem;white-space:nowrap}
 .languagePicker button[aria-pressed="true"]{border-color:#8db8c7;background:#e8f4f7;font-weight:700}
+
+.performanceTiles{margin:12px 0}.performanceTiles small{display:block;font-size:.72rem}
+.performanceScroll{overflow:auto;border:1px solid #dce6e4;border-radius:10px;margin:10px 0}
+.performanceScroll table{width:100%;border-collapse:collapse;text-align:left;font-size:.83rem}
+.performanceScroll th,.performanceScroll td{padding:8px 10px;border-bottom:1px solid #dce6e4;vertical-align:top}
+.performanceScroll thead{background:#e8f4f7}.performanceScroll th[scope=row]{white-space:nowrap}
+.performanceScroll td{min-width:86px}.performanceScroll small{font-size:.72rem}
+.performanceComparison{margin:12px 0}.performanceComparison summary{cursor:pointer;font-weight:600}
+.performanceTabs button{min-width:0;flex:1;padding:6px 4px;white-space:normal}

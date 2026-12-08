@@ -1,0 +1,114 @@
+[
+  {
+    "id": "entry-confirmed/ADP/1796741100",
+    "symbol": "ADP",
+    "publishedAt": 1796744300,
+    "scores": {
+      "1W": 87.92,
+      "1D": 75.18,
+      "1H": 75.7
+    },
+    "target": null,
+    "invalidation": 321.8999938964844,
+    "cohort": "historical",
+    "status": "pending"
+  },
+  {
+    "id": "entry-confirmed/IBN/1796741100",
+    "symbol": "IBN",
+    "publishedAt": 1796744300,
+    "scores": {
+      "1W": 92.57,
+      "1D": 76.39,
+      "1H": 79.0
+    },
+    "target": null,
+    "invalidation": 37.494998931884766,
+    "cohort": "historical",
+    "status": "pending"
+  },
+  {
+    "id": "entry-confirmed/PANW/1796741100",
+    "symbol": "PANW",
+    "publishedAt": 1796744300,
+    "scores": {
+      "1W": 84.91,
+      "1D": 87.41,
+      "1H": 74.33
+    },
+    "target": null,
+    "invalidation": 456.739990234375,
+    "cohort": "historical",
+    "status": "pending"
+  },
+  {
+    "id": "entry-confirmed/REGN/1796742000",
+    "symbol": "REGN",
+    "publishedAt": 1796742505,
+    "scores": {
+      "1W": 92.31,
+      "1D": 86.45,
+      "1H": 82.92
+    },
+    "target": null,
+    "invalidation": 1037.9599609375,
+    "cohort": "historical",
+    "status": "pending"
+  },
+  {
+    "id": "entry-confirmed/DIS/1796741100",
+    "symbol": "DIS",
+    "publishedAt": 1796741591,
+    "scores": {
+      "1W": 90.33,
+      "1D": 89.52,
+      "1H": 90.28
+    },
+    "target": null,
+    "invalidation": 133.0800018310547,
+    "cohort": "historical",
+    "status": "pending"
+  },
+  {
+    "id": "entry-confirmed/SPGI/1796741100",
+    "symbol": "SPGI",
+    "publishedAt": 1796741591,
+    "scores": {
+      "1W": 73.62,
+      "1D": 76.53,
+      "1H": 76.59
+    },
+    "target": null,
+    "invalidation": 476.67999267578125,
+    "cohort": "historical",
+    "status": "pending"
+  },
+  {
+    "id": "entry-confirmed/MRNA/1796676300",
+    "symbol": "MRNA",
+    "publishedAt": 1796740706,
+    "scores": {
+      "1W": 79.36,
+      "1D": 78.94,
+      "1H": 71.65
+    },
+    "target": null,
+    "invalidation": 255.97999572753906,
+    "cohort": "historical",
+    "status": "pending"
+  },
+  {
+    "id": "entry-confirmed/REGN/1796654700",
+    "symbol": "REGN",
+    "publishedAt": 1796740706,
+    "scores": {
+      "1W": 92.31,
+      "1D": 86.45,
+      "1H": 82.92
+    },
+    "target": null,
+    "invalidation": 1022.6900024414062,
+    "cohort": "historical",
+    "status": "pending"
+  }
+]

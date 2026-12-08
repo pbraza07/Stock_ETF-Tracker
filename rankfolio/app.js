@@ -781,6 +781,10 @@ document.addEventListener('click',e=>{
  if(b.hasAttribute('data-etfs')){etfsOpen=true;watch=false;changesOpen=false;watchFuture=false;closeDetail();limit=18;$('search').value='';$('sector').selectedIndex=0;update();return}
  if('mode' in b.dataset){if(etfsOpen)watch=false;etfsOpen=false;mode=Number(b.dataset.mode);limit=18;update()}
  if(b.id==='retryHistory'){failedHistory.delete(mode);renderHistory();return}
+ if(b.dataset.nav==='scorecard'){
+   history.replaceState(null,'','#signal-scorecard');openSettingsLink();
+   $('listPane').querySelector('.scroll').scrollTop=0;update();return;
+ }
  if(b.dataset.nav){etfsOpen=b.dataset.nav==='etf-watch';settingsOpen=b.dataset.nav==='settings';gradeHistoryStock=dailySignalSide=null;if(settingsOpen){settingsView='settings';gradeHistorySlot=null}fxOpen=b.dataset.nav==='fx';watchFuture=false;futuresOpen=b.dataset.nav==='futures';changesOpen=b.dataset.nav==='changes';watch=b.dataset.nav==='watch'||etfsOpen;closeDetail();$('listPane').querySelector('.scroll').scrollTop=0;limit=18;$('search').value='';$('sector').selectedIndex=0;update()}
  if(b.id==='more'){limit+=24;update()}
 });
