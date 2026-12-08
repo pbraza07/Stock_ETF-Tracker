@@ -203,6 +203,7 @@ const signalFeed='https://raw.githubusercontent.com/pbraza07/Stock_ETF-Tracker/r
 const scoreWeights={'RSI':15,'MACD':20,'EMA 20/50/200':15,'Relative volume':15,'Bollinger Bands':10,'Support and resistance':10,'ADX':10,'Stochastic RSI':5};
 const gradeFrames=[...frameNames,'1W','1Mo'];
 let scoreFrames=frameNames.slice(), publishedScores={};
+let scoreIndexRequest, scoreIndexLoaded=false, scoreIndexError=false;
 try{
  const stored=JSON.parse(localStorage.getItem('rf-score-frames')||'[]');
  const valid=gradeFrames.filter(f=>stored.includes(f));
@@ -315,7 +316,7 @@ function refreshEntryView(){
  if(entryFilterEnabled()&&!settingsOpen&&!fxOpen&&!changesOpen&&!futuresOpen&&!document.body.classList.contains('detail-open')&&!entryDialog.open)update();
  else refreshEntryBadges();
 }
-setInterval(()=>{if(!document.hidden)refreshEntryView()},60000);
+setInterval(()=>{if(!document.hidden){refreshEntryView();renderEntryTrackerResults()}},60000);
 function technicalScore(readings){
  const scores=readings.map(([,r])=>r?.score).filter(Number.isFinite);
  return scores.length?Math.round(scores.reduce((sum,n)=>sum+n,0)/scores.length):null;
@@ -449,11 +450,18 @@ function refreshGradeOrder(symbol){
  if(data&&sorting&&!settingsOpen&&!fxOpen&&!changesOpen&&!futuresOpen){update();renderStrategyBoxes(symbol)}
  else renderScoreBoxes(symbol);
 }
-async function refreshScoreIndex(){
- try{
-   const r=await fetch(signalFeed+'scorecards.json?entry=1&v='+Math.floor(Date.now()/300000),{signal:AbortSignal.timeout(10000)});
-   if(r.ok){publishedScores=await r.json();refreshEntryBadges();if(entryFilterEnabled())refreshEntryView();else refreshGradeOrder()}
- }catch{}
+function refreshScoreIndex(){
+ if(scoreIndexRequest)return scoreIndexRequest;
+ scoreIndexRequest=loadUpdateJSON(signalFeed+'scorecards.json?entry=1&v='+Math.floor(Date.now()/300000))
+   .then(scores=>{
+     publishedScores=scores;
+     scoreIndexLoaded=true;
+     scoreIndexError=false;
+     refreshEntryBadges();
+     if(entryFilterEnabled())refreshEntryView();else refreshGradeOrder();
+   },()=>{scoreIndexError=true})
+   .finally(()=>{scoreIndexRequest=null;renderEntryTrackerResults()});
+ return scoreIndexRequest;
 }
 refreshScoreIndex();
 setInterval(()=>{if(!document.hidden)refreshScoreIndex()},300000);
@@ -582,7 +590,7 @@ function renderDataUpdates(){
    '<p class="small">Quotes are checked about every two minutes while this tab is open and can be delayed. Published dates advance when a new dataset or scan is available. Times are Eastern.</p><dl>'+
    rows.map(([label,stamp,basis])=>'<div><dt>'+esc(label)+'<small>'+esc(basis)+'</small></dt><dd>'+esc(format(stamp))+'</dd></div>').join('')+'</dl></section>';
 }
-const gradeHistoryHash='#technical-grade-changes';
+const gradeHistoryHash='#technical-grade-changes', entryTrackerHash='#entry-tracker';
 let settingsView='settings', gradeHistorySlot=null, gradeHistoryStock=null, gradeHistoryEvents, gradeHistoryRequest, gradeHistoryError=false;
 let dailySignalSide=null;
 const dailySignalDialog=document.createElement('dialog');
@@ -597,16 +605,26 @@ dailySignalDialog.addEventListener('close',()=>{
  history.replaceState(null,'',location.pathname+location.search);
  settingsPanel.querySelector('[data-daily-signal="'+side+'"]')?.focus({preventScroll:true});
 });
+function settingsResultsHash(){
+ if(dailySignalSide)return '#daily-signals/'+dailySignalSide;
+ if(settingsView==='entryTracker')return entryTrackerHash;
+ if(settingsView==='gradeHistory')return gradeHistoryHash+(gradeHistorySlot===null?'':'/'+gradeHistorySlot);
+ return '';
+}
+function focusSettingsStock(stock){
+ settingsPanel.querySelector('[data-settings-stock="'+CSS.escape(stock)+'"]')?.focus({preventScroll:true});
+}
 function openSettingsLink(){
  const match=location.hash.match(/^#technical-grade-changes(?:\/(\d+))?(?:\/stock\/([^/]+))?$/);
  const daily=location.hash.match(/^#daily-signals\/(BUY|SELL)(?:\/stock\/([^/]+))?$/);
- if(!match&&!daily)return false;
+ const entry=location.hash.match(/^#entry-tracker(?:\/stock\/([^/]+))?$/);
+ if(!match&&!daily&&!entry)return false;
  dailySignalSide=daily?.[1]||null;
  settingsOpen=true;
- settingsView=daily?'settings':'gradeHistory';
+ settingsView=entry?'entryTracker':daily?'settings':'gradeHistory';
  gradeHistorySlot=match?.[1]?Number(match[1]):null;
  etfsOpen=watch=changesOpen=fxOpen=futuresOpen=watchFuture=false;
- const encoded=(daily||match)[2];
+ const encoded=entry?entry[1]:(daily||match)[2];
  const symbol=encoded?new URLSearchParams('stock='+encoded).get('stock'):null;
  gradeHistoryStock=symbol&&Object.hasOwn(data.stocks,symbol)?symbol:null;
  if(gradeHistoryStock){selected=gradeHistoryStock;companyView='overview'}
@@ -634,9 +652,62 @@ function gradeHistoryChanges(events,slot=gradeHistorySlot){
  }).reverse();
 }
 function settingsTabs(){
- return '<div class="companyTabs" role="group" aria-label="Settings views">'+
-   [['settings','Settings'],['gradeHistory','Technical Grade Changes']].map(([id,label])=>
+ return '<div class="companyTabs settingsTabs" role="group" aria-label="Settings views">'+
+   [['settings','Settings'],['gradeHistory','Technical Grade Changes'],['entryTracker','Entry Tracker']].map(([id,label])=>
      '<button data-settings-view="'+id+'" aria-pressed="'+(settingsView===id)+'">'+label+'</button>').join('')+'</div>';
+}
+function renderEntryTracker(){
+ settingsPanel.innerHTML=settingsTabs()+'<h2>Entry Tracker</h2><p class="small" id="entryScanSummary"></p>'+
+   '<div class="monitorActions"><button id="refreshEntryTracker">Refresh entries</button></div><div id="entryTrackerResults"></div>';
+ renderEntryTrackerResults();
+}
+function renderEntryTrackerResults(){
+ if(!settingsOpen||settingsView!=='entryTracker')return;
+ const target=$('entryTrackerResults');
+ if(!target)return;
+ const current={confirmed:[],watch:[]};
+ const now=Date.now()/1000;
+ for(const symbol of Object.keys(data.stocks).sort()){
+   const {state,context,cause}=evaluateEntry(publishedScores[symbol],now);
+   if(state==='confirmed'||state==='watch')current[state].push({symbol,context,cause});
+ }
+ const stamp=monitorStatus?.finished;
+ $('entryScanSummary').textContent=(stamp?'Latest scan · '+changeTime.format(stamp*1000)+'. ':'')+
+   (scoreIndexError?'Current entries could not refresh. ':'')+'Recent confirmations are retained for about 24 hours.';
+ const time=t=>Number.isFinite(t)?changeTime.format(t*1000):'';
+ const row=(symbol,info,badge='')=>'<li class="entryTrackerRow">'+
+   '<button type="button" class="gradeHistoryTile" data-settings-stock="'+esc(symbol)+'"><strong>'+esc(symbol)+
+   '</strong><span>'+esc(name(symbol))+'</span><small>'+esc(info)+'</small></button>'+badge+'</li>';
+ const section=(title,rows,empty)=>'<section><h3>'+title+'</h3>'+
+   (rows?'<ul class="gradeHistoryList">'+rows+'</ul>':'<p class="small">'+empty+'</p>')+'</section>';
+ const primary=Object.entries(current).map(([state,items])=>{
+   const rows=items.map(({symbol,context,cause})=>{
+     const trigger=context?.trigger;
+     const info=trigger?time(trigger.time)+' · Closed '+money(trigger.close)+' · Level '+money(trigger.level):
+       'Entry level '+money(context?.level)+' · '+cause;
+     return row(symbol,info,entryBadge(symbol));
+   }).join('');
+   const empty=scoreIndexLoaded?'No current stocks in this status.':scoreIndexError?'Entry data is unavailable.':'Loading entries…';
+   return section((state==='confirmed'?'Entry Confirmed':'Watch Entry')+(scoreIndexLoaded?' ('+items.length+')':''),rows,empty);
+ }).join('');
+ const confirmations=(gradeHistoryEvents||[]).filter(event=>event.kind==='entry'&&event.time>now-86400&&
+   Number.isFinite(event.trigger?.time)&&Object.hasOwn(data.stocks,event.symbol)).sort((a,b)=>b.time-a.time);
+ const recent=confirmations.map(({symbol,time:detected,trigger})=>row(symbol,
+   'Confirmed '+time(detected)+' · Breakout close '+money(trigger.close)+' at '+time(trigger.time))).join('');
+ const emptyRecent=gradeHistoryError?'Recent confirmations could not load.':gradeHistoryEvents?
+   'No confirmations recorded in the past 24 hours.':'Loading recent confirmations…';
+ const html=primary+section('Recent confirmations',recent,emptyRecent);
+ if(target.dataset.rendered===html)return;
+ const active=document.activeElement;
+ const group=[...target.children].indexOf(active?.closest('section'));
+ const attribute=active?.hasAttribute('data-entry-stock')?'data-entry-stock':'data-settings-stock';
+ const stock=active?.getAttribute(attribute);
+ target.innerHTML=html;
+ target.dataset.rendered=html;
+ if(stock)target.children[group]?.querySelector('['+attribute+'="'+CSS.escape(stock)+'"]')?.focus({preventScroll:true});
+}
+function refreshEntryTracker(){
+ return Promise.all([refreshScoreIndex(),loadGradeHistory()]);
 }
 let gradeHistoryQuery='', gradeHistorySort='newest';
 const previousGradeOptions=['Strong Buy','Buy','Watch / Neutral','Sell','Strong Sell'];
@@ -664,7 +735,7 @@ function renderGradeHistoryResults(){
  const list=rows.map(({event,oldScore,newScore,from,to,tone,frames})=>{
    const details='<strong>'+esc(event.symbol)+'</strong><time datetime="'+new Date(event.time*1000).toISOString()+'">'+esc(changeTime.format(event.time*1000))+
      '</time><span>'+esc(from)+' '+oldScore+' → <b class="'+tone+'">'+esc(to)+' '+newScore+'</b></span><small>'+esc(frames.join(', '))+'</small>';
-   return '<li>'+(Object.hasOwn(data.stocks,event.symbol)?'<button type="button" class="gradeHistoryTile" data-grade-stock="'+esc(event.symbol)+
+   return '<li>'+(Object.hasOwn(data.stocks,event.symbol)?'<button type="button" class="gradeHistoryTile" data-settings-stock="'+esc(event.symbol)+
      '" aria-label="Open '+esc(event.symbol)+' stock details">'+details+'</button>':'<div class="gradeHistoryTile">'+details+'</div>')+'</li>';
  }).join('');
  const summary=settingsPanel.querySelector('#gradeScanSummary');
@@ -679,9 +750,9 @@ function renderGradeHistoryResults(){
  const fallback=gradeHistoryError?'Grade change history could not load.':!gradeHistoryEvents?'Loading technical grade changes…':
    previousGradeOptions.includes(gradeHistorySort)?'No matching changes from '+gradeHistorySort+'.':
    gradeHistoryQuery.trim()&&changes.length?'No matching stocks.':'No changes match your settings for this period.';
- const activeTile=target.contains(document.activeElement)?document.activeElement.dataset.gradeStock:null;
+ const activeTile=target.contains(document.activeElement)?document.activeElement.dataset.settingsStock:null;
  target.innerHTML=list?'<ul class="gradeHistoryList">'+list+'</ul>':'<p role="status">'+esc(fallback)+'</p>';
- if(activeTile)target.querySelector('[data-grade-stock="'+CSS.escape(activeTile)+'"]')?.focus({preventScroll:true});
+ if(activeTile)target.querySelector('[data-settings-stock="'+CSS.escape(activeTile)+'"]')?.focus({preventScroll:true});
 }
 function renderGradeHistory(){
  const range=gradeHistorySlot!==null?
@@ -720,7 +791,11 @@ function loadGradeHistory(){
    if(!gradeHistoryError)gradeHistoryEvents=events.value;
    if(scan.status==='fulfilled'&&scan.value.finished>=(monitorStatus?.finished||0))monitorStatus=scan.value;
  })
-   .finally(()=>{gradeHistoryRequest=null;if(settingsOpen&&settingsView==='gradeHistory')renderGradeHistoryResults()});
+   .finally(()=>{
+     gradeHistoryRequest=null;
+     if(settingsOpen&&settingsView==='gradeHistory')renderGradeHistoryResults();
+     renderEntryTrackerResults();
+   });
  return gradeHistoryRequest;
 }
 function scanIsToday(scan){
@@ -752,6 +827,7 @@ function renderDailySignals(scan){
 function renderMonitor(){
  if(!settingsOpen)return;
  if(settingsView==='gradeHistory'){renderGradeHistory();return}
+ if(settingsView==='entryTracker'){renderEntryTracker();return}
  const scan=monitorStatus, now=Date.now()/1000;
  const sessions=scan?.sessions||[];
  const marketOpen=sessions.some(([start,end])=>now>=start&&now<=end);
@@ -820,10 +896,14 @@ function openMonitor(){
  document.querySelectorAll('[data-nav]').forEach(b=>b.setAttribute('aria-current',b.dataset.nav==='settings'?'page':'false'));
  renderMonitor();
  if(settingsView==='gradeHistory'){loadGradeHistory();return}
+ if(settingsView==='entryTracker'){refreshEntryTracker();return}
  syncAlertFrames(true);
  refreshMonitor();
 }
-setInterval(()=>{if(settingsOpen&&!document.hidden){if(settingsView==='gradeHistory')loadGradeHistory();else refreshMonitor()}},60000);
+setInterval(()=>{
+ if(!settingsOpen||document.hidden)return;
+ if(settingsView==='settings')refreshMonitor();else loadGradeHistory();
+},60000);
 
 function drawSignalDetail(){
  const host=$('signalDetail');if(!host)return;
@@ -885,10 +965,8 @@ document.addEventListener('click',async e=>{
    renderDailySignals(monitorStatus);
    return;
  }
- if(b.dataset.dailyStock||b.dataset.gradeStock){
-   const slot=gradeHistorySlot===null?'':'/'+gradeHistorySlot;
-   const path=b.dataset.dailyStock?'#daily-signals/'+dailySignalSide:gradeHistoryHash+slot;
-   history.pushState({fromGradeHistory:true},'',path+'/stock/'+encodeURIComponent(b.dataset.dailyStock||b.dataset.gradeStock));
+ if(b.dataset.dailyStock||b.dataset.settingsStock){
+   history.pushState({fromSettingsResults:true},'',settingsResultsHash()+'/stock/'+encodeURIComponent(b.dataset.dailyStock||b.dataset.settingsStock));
    openSettingsLink();
    $('detailPane').querySelector('.scroll').scrollTop=0;
    update();$('back').focus({preventScroll:true});return;
@@ -898,7 +976,7 @@ document.addEventListener('click',async e=>{
    if(gradeHistoryStock){gradeHistoryStock=null;document.body.classList.remove('detail-open')}
    settingsView=b.dataset.settingsView;
    gradeHistorySlot=null;
-   history.replaceState(null,'',location.pathname+location.search+(settingsView==='gradeHistory'?gradeHistoryHash:''));
+   history.replaceState(null,'',location.pathname+location.search+settingsResultsHash());
    update();
    settingsPanel.querySelector('[data-settings-view="'+settingsView+'"]')?.focus();
  }
@@ -908,6 +986,10 @@ document.addEventListener('click',async e=>{
    renderGradeHistory();
  }
  if(b.id==='refreshGradeHistory')loadGradeHistory();
+ if(b.id==='refreshEntryTracker'){
+   b.disabled=true;
+   try{await refreshEntryTracker()}finally{b.disabled=false}
+ }
  if(b.id==='refreshMonitor')refreshMonitor(true);
  if(b.dataset.frame){signalFrame=b.dataset.frame;drawSignalDetail()}
  if(b.id==='alertToggle'||b.id==='testSignal'){

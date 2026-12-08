@@ -154,3 +154,8 @@ button.entryBadge::after{content:'›';padding-left:5px;font-size:.9rem}
 .entryConditions li b{font-size:.75rem}
 @media(max-width:760px){.entryDialog{position:fixed;inset:auto 0 0;width:100%;max-width:none;margin:0;border-radius:18px 18px 0 0;padding-bottom:calc(18px + env(safe-area-inset-bottom))}}
 .stockCardHeading>[data-signal] .tradeBadge{font-size:.7rem;padding:4px 6px;margin:0}
+.settingsTabs button{flex:1 1 0;min-width:0;padding:6px 4px;font-size:.88rem;line-height:1.15;overflow-wrap:anywhere}
+.entryTrackerRow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;padding:8px;border:1px solid #dbe6e5;border-radius:10px;background:white}
+.entryTrackerRow .gradeHistoryTile{grid-template-columns:minmax(0,1fr);padding:4px;border:0}
+.entryTrackerRow small{overflow-wrap:anywhere}
+.entryTrackerRow .entryBadge{white-space:normal;text-align:left}

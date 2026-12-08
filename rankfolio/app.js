@@ -771,11 +771,11 @@ document.addEventListener('click',e=>{
  if(b.dataset.save){const s=b.dataset.save;saved.has(s)?saved.delete(s):saved.add(s);try{localStorage.setItem(storageKey,JSON.stringify([...saved]))}catch{}update();return}
  if(b.dataset.open||b.dataset.future){watchFuture=Boolean(b.dataset.future);if(b.dataset.future)futureRoot=b.dataset.future;else selected=b.dataset.open;if(matchMedia('(max-width:760px)').matches){history.pushState(null,'','#'+encodeURIComponent(b.dataset.future?'/'+futureRoot:selected));document.body.classList.add('detail-open')}$('detailPane').querySelector('.scroll').scrollTop=0;update();$('back').focus({preventScroll:true});return}
  if(b.id==='back'&&gradeHistoryStock){
-   if(history.state?.fromGradeHistory){history.back();return}
+   if(history.state?.fromSettingsResults){history.back();return}
    const stock=gradeHistoryStock;
-   history.replaceState(null,'',dailySignalSide?'#daily-signals/'+dailySignalSide:gradeHistoryHash+(gradeHistorySlot===null?'':'/'+gradeHistorySlot));
+   history.replaceState(null,'',settingsResultsHash());
    openSettingsLink();update();
-   settingsPanel.querySelector('[data-grade-stock="'+CSS.escape(stock)+'"]')?.focus({preventScroll:true});return;
+   focusSettingsStock(stock);return;
  }
  if(b.id==='back'){closeDetail();if(entryFilterEnabled())refreshEntryView();$('listPane').querySelector('.active [data-open]')?.focus({preventScroll:true});return}
  if(b.hasAttribute('data-etfs')){etfsOpen=true;watch=false;changesOpen=false;watchFuture=false;closeDetail();limit=18;$('search').value='';$('sector').selectedIndex=0;update();return}
@@ -789,7 +789,7 @@ window.addEventListener('popstate',()=>{
  if(data&&openSettingsLink()){
    update();
    if(gradeHistoryStock)$('back').focus({preventScroll:true});
-   else if(previousStock)settingsPanel.querySelector('[data-grade-stock="'+CSS.escape(previousStock)+'"]')?.focus({preventScroll:true});
+   else if(previousStock)focusSettingsStock(previousStock);
    return;
  }
  document.body.classList.toggle('detail-open',!!location.hash);detail();
