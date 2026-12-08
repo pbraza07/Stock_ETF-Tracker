@@ -1,15 +1,18 @@
 {
-  "refreshed_at_et": "2026-12-07T19:11:27.398419-05:00",
-  "refreshed_at_display_et": "Dec 07, 2026 07:11:27 PM EST",
+  "refreshed_at_et": "2026-12-08T03:06:03.749289-05:00",
+  "refreshed_at_display_et": "Dec 08, 2026 03:06:03 AM EST",
   "timezone": "America/New_York",
   "source": "Nasdaq Stock Screener",
   "stock_market_cap_rule": "> $100B",
-  "stock_count": 166,
+  "stock_count": 164,
   "etf_count": 213,
   "added_count": 0,
-  "removed_count": 0,
+  "removed_count": 2,
   "added_symbols": [],
-  "removed_symbols": [],
+  "removed_symbols": [
+    "EQIX",
+    "UPS"
+  ],
   "analyst_rating_change_count": 0,
   "analyst_rating_changes": []
 }
