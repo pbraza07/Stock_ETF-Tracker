@@ -9322,5 +9322,29 @@
     "from": "Included >$100B universe",
     "to": "Outside >$100B universe",
     "source": "Nasdaq Stock Screener"
+  },
+  {
+    "occurred_at_et": "2026-12-09T02:35:43.013824-05:00",
+    "occurred_at_display_et": "Dec 09, 2026 02:35:43 AM EST",
+    "first_detected_at_et": "2026-12-09T02:35:43.013824-05:00",
+    "first_detected_display_et": "Dec 09, 2026 02:35:43 AM EST",
+    "change_type": "Stock Added",
+    "symbol": "ICE",
+    "name": "Intercontinental Exchange Inc. Common Stock",
+    "from": "Outside >$100B universe",
+    "to": "Included >$100B universe",
+    "source": "Nasdaq Stock Screener"
+  },
+  {
+    "occurred_at_et": "2026-12-09T02:35:43.013824-05:00",
+    "occurred_at_display_et": "Dec 09, 2026 02:35:43 AM EST",
+    "first_detected_at_et": "2026-12-09T02:35:43.013824-05:00",
+    "first_detected_display_et": "Dec 09, 2026 02:35:43 AM EST",
+    "change_type": "Stock Removed",
+    "symbol": "MPC",
+    "name": "Marathon Petroleum Corporation Common Stock",
+    "from": "Included >$100B universe",
+    "to": "Outside >$100B universe",
+    "source": "Nasdaq Stock Screener"
   }
 ]

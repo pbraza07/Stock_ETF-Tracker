@@ -1,15 +1,19 @@
 {
-  "refreshed_at_et": "2026-12-08T15:03:44.036942-05:00",
-  "refreshed_at_display_et": "Dec 08, 2026 03:03:44 PM EST",
+  "refreshed_at_et": "2026-12-09T02:35:43.013824-05:00",
+  "refreshed_at_display_et": "Dec 09, 2026 02:35:43 AM EST",
   "timezone": "America/New_York",
   "source": "Nasdaq Stock Screener",
   "stock_market_cap_rule": "> $100B",
   "stock_count": 164,
   "etf_count": 213,
-  "added_count": 0,
-  "removed_count": 0,
-  "added_symbols": [],
-  "removed_symbols": [],
+  "added_count": 1,
+  "removed_count": 1,
+  "added_symbols": [
+    "ICE"
+  ],
+  "removed_symbols": [
+    "MPC"
+  ],
   "analyst_rating_change_count": 0,
   "analyst_rating_changes": []
 }
