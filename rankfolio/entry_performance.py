@@ -123,6 +123,14 @@ def update_row(row, bars, now, daily_bars=()):
     return result
 
 
+def entry_blocked(rows, cohort, trigger_at):
+    """Require the prior modeled order to close before a new breakout begins."""
+    return any(row['cohort'] == cohort and (
+        row['status'] in ACTIVE or
+        (row['status'] == 'target' and row.get('exitAt', 0) > trigger_at)
+    ) for row in rows)
+
+
 def update_symbol(rows, bars, now, daily_bars=()):
     """Model one position per ticker independently in each scorecard cohort."""
     occupied = {}

@@ -45,6 +45,12 @@ Awaiting daily price history|Aguardando histórico diário de preços
 Prior 52-week high|Máxima anterior de 52 semanas
 Daily resistance|Resistência diária
 14-day ATR|ATR de 14 dias
+POSITION OPEN|POSIÇÃO ABERTA
+A modeled position is open. New entry signals resume after it closes successfully|Há uma posição simulada aberta. Novos sinais de entrada voltam após o encerramento com sucesso
+Waiting for position status|Aguardando o status da posição
+Waiting for a new breakout after the position closed|Aguardando um novo rompimento após o encerramento da posição
+Actual exit price|Preço efetivo de saída
+Published signals eligible for a modeled entry in this view|Sinais publicados elegíveis para entrada simulada nesta visão
 Signal Scorecard|Histórico de sinais
 Scorecard|Histórico
 Published entries and modeled outcomes|Entradas publicadas e resultados simulados

@@ -188,11 +188,14 @@ try{alertsEnabled=localStorage.getItem('rf-alerts')==='on';sentSignals=JSON.pars
 function activeSignals(record){
  return frameNames.flatMap((frame,i)=>(record?.[frame]?.signals||[]).filter(e=>e.active&&Date.now()/1000-e.time<durationMinutes[i]*60).map(e=>({...e,frame})));
 }
-function badges(record){
- return activeSignals(record).map(e=>'<span class="tradeBadge '+e.side+'">'+e.side+' · '+e.frame+' ('+e.indicators.join(' + ')+')</span>').join('');
+function allowBuySignal(symbol,event){
+ return event.side!=='BUY'||(entryPerformanceData&&!livePositions.get(symbol)?.open&&event.time>=(livePositions.get(symbol)?.closedAt||0));
 }
-function cardSignal(record){
- const active=badges(record);
+function badges(record,symbol){
+ return activeSignals(record).filter(event=>allowBuySignal(symbol,event)).map(e=>'<span class="tradeBadge '+e.side+'">'+e.side+' · '+e.frame+' ('+e.indicators.join(' + ')+')</span>').join('');
+}
+function cardSignal(record,symbol){
+ const active=badges(record,symbol);
  if(active)return active;
  let status='Checking signals';
  if(record===null)status='Signals unavailable';
@@ -225,7 +228,7 @@ function scoreReadings(symbol){
 }
 const entryFrames=['1W','1D','1H','15M'];
 const entryMinScore=75;
-const entryNames={confirmed:'ENTRY CONFIRMED',watch:'WATCH ENTRY',none:'NO ENTRY SETUP',pending:'DATA PENDING'};
+const entryNames={confirmed:'ENTRY CONFIRMED',watch:'WATCH ENTRY',none:'NO ENTRY SETUP',pending:'DATA PENDING',position:'POSITION OPEN'};
 function evaluateEntry(readings,now){
  const context=readings?.['15M']?.entry;
  const checks=entryFrames.map(frame=>{
@@ -253,12 +256,19 @@ function evaluateEntry(readings,now){
  return {state,cause,checks,missing:[...missing,...waiting],context};
 }
 function entryResult(symbol){
- return evaluateEntry(publishedScores[symbol],Date.now()/1000);
+ const {open,closedAt}=livePositions.get(symbol)||{};
+ if(open)return {state:'position',cause:'A modeled position is open. New entry signals resume after it closes successfully.'};
+ if(!entryPerformanceData)return {state:'pending',cause:'Waiting for position status.',checks:[],missing:[]};
+ const result=evaluateEntry(publishedScores[symbol],Date.now()/1000);
+ if(closedAt&&result.context?.trigger?.time<closedAt)
+   return {state:'none',cause:'Waiting for a new breakout after the position closed.',checks:[],missing:[]};
+ return result;
 }
 function exitTargetLabel(plan){
  return Number.isFinite(plan?.target)?'Weekly exit target '+money(plan.target):'No qualifying weekly exit target';
 }
 function entryBadgeTarget(symbol,state,context,showSavedPlan){
+ if(!entryPerformanceData||state==='position'||livePositions.has(symbol)&&!context)return '';
  const confirmation=publishedScores[symbol]?.['15M']?.confirmation;
  if(!confirmation?.exitPlan)return '';
  if(state==='confirmed'&&context?.trigger?.time===confirmation.trigger?.time)return exitTargetLabel(confirmation.exitPlan);
@@ -294,6 +304,11 @@ document.body.append(entryDialog);
 function renderEntryDetail(){
  const {stock}=entryDialog.dataset;
  const {state,cause,checks,missing,context}=entryResult(stock);
+ if(state==='position'||!checks?.length){
+   $('entryTitle').textContent=stock;
+   $('entryBreakdown').innerHTML='<span class="entryBadge '+state+'">'+entryNames[state]+'</span><p>'+esc(cause)+'</p>';
+   return;
+ }
  const event=context?.trigger||context?.invalidated;
  const confirmation=publishedScores[stock]?.['15M']?.confirmation;
  const plan=confirmation?.exitPlan;
@@ -711,7 +726,7 @@ function renderEntryTrackerResults(){
  const symbols=new Set(Object.keys(data.stocks).filter(symbol=>
    !entryTrackerSector||data.stocks[symbol].sector===entryTrackerSector).sort());
  for(const symbol of symbols){
-   const {state,context,cause}=evaluateEntry(publishedScores[symbol],now);
+   const {state,context,cause}=entryResult(symbol);
    if(state==='confirmed'||state==='watch')current[state].push({symbol,context,cause});
  }
  const stamp=monitorStatus?.finished;
@@ -735,7 +750,7 @@ function renderEntryTrackerResults(){
    return section((state==='confirmed'?'Entry Confirmed':'Watch Entry')+(scoreIndexLoaded?' ('+items.length+')':''),rows,empty);
  }).join('');
  const confirmations=(gradeHistoryEvents||[]).filter(event=>event.kind==='entry'&&event.time>now-86400&&
-   Number.isFinite(event.trigger?.time)&&symbols.has(event.symbol)).sort((a,b)=>b.time-a.time);
+   Number.isFinite(event.trigger?.time)&&symbols.has(event.symbol)&&entryPerformanceData&&!livePositions.get(event.symbol)?.open&&!skippedEntryIds.has(event.id)).sort((a,b)=>b.time-a.time);
  const recent=confirmations.map(({symbol,time:detected,trigger,exitPlan})=>row(symbol,
    'Confirmed '+time(detected)+' · Breakout close '+money(trigger.close)+' at '+time(trigger.time)+
    (exitPlan?' · '+exitTargetLabel(exitPlan)+(Number.isFinite(exitPlan.target)?' · Review by '+rankingDate(exitPlan.reviewBy):''):''))).join('');
@@ -753,7 +768,7 @@ function renderEntryTrackerResults(){
  if(stock)target.children[group]?.querySelector('['+attribute+'="'+CSS.escape(stock)+'"]')?.focus({preventScroll:true});
 }
 function refreshEntryTracker(){
- return Promise.all([refreshScoreIndex(),loadGradeHistory()]);
+ return Promise.all([refreshScoreIndex(),loadGradeHistory(),loadEntryPerformance()]);
 }
 let gradeHistoryQuery='', gradeHistorySort='newest';
 const previousGradeOptions=['Strong Buy','Buy','Watch / Neutral','Sell','Strong Sell'];
@@ -850,7 +865,7 @@ function scanIsToday(scan){
 function renderDailySignals(scan){
  const side=dailySignalSide;
  if(!side||gradeHistoryStock)return;
- const events=scanIsToday(scan)?scan.dailySignals?.[side]:[];
+ const events=scanIsToday(scan)?scan.dailySignals?.[side]?.filter(event=>allowBuySignal(event.symbol,{...event,side})):[];
  const byStock=new Map();
  for(const event of [...(events||[])].sort((a,b)=>b.time-a.time)){
    if(!byStock.has(event.symbol))byStock.set(event.symbol,[]);
@@ -870,6 +885,7 @@ function renderDailySignals(scan){
  if(rows.dataset.rendered!==content){rows.innerHTML=content;rows.dataset.rendered=content}
  if(!dailySignalDialog.open)dailySignalDialog.showModal();
 }
+let livePositions=new Map(), skippedEntryIds=new Set();
 let entryPerformanceView='live', entryPerformanceLimit=30, entryPerformanceData, entryPerformanceRequest, entryPerformanceError=false;
 const performanceViews={live:'Live-tracked signals',comparison:'70+ comparison',historical:'Historical backtest'};
 const performanceStatuses={
@@ -906,7 +922,7 @@ const performanceMetrics={
  win:['Win rate','Share of closed orders with a positive return after estimated costs. Open orders are excluded.'],
  hit:['Target-hit rate','Share of filled orders that have reached their profit target so far. Open orders remain in the denominator.'],
  average:['Average net return','Average return on closed orders after estimated costs.'],
- sample:['Signal sample','Published signals in this view, including signals skipped while a position in the same stock was open.'],
+ sample:['Signal sample','Published signals eligible for a modeled entry in this view.'],
  open:['Open trades','Filled orders with profit targets still outstanding.'],
  realized:['Realized profit','Net modeled profit from orders that reached the target. Dollar amounts assume $1,000 per filled order.'],
  unrealized:['Open P/L','Net mark-to-market profit or loss on open orders, including estimated exit costs. Dollar amounts assume $1,000 per filled order.'],
@@ -934,13 +950,12 @@ function performanceOrderDetails(row){
  let details=field('Published',performanceDate(row.publishedAt));
  details+=field('Technical scores',esc(performanceScores(row)));
  if(Number.isFinite(row.entryPrice)){
-   details+=field('Trade price',esc(money(row.entryPrice)))+field('Time opened',performanceDate(row.entryAt))+
-     field('Profit exit price',esc(money(row.profitExitPrice)))+field('Exit strategy',performanceExitStrategy(row));
+   details+=field('Profit exit price',esc(money(row.profitExitPrice)))+field('Exit strategy',performanceExitStrategy(row));
    if(Number.isFinite(row.priorYearHigh))details+=field('Prior 52-week high',esc(money(row.priorYearHigh)));
    if(Number.isFinite(row.dailyResistance))details+=field('Daily resistance',esc(money(row.dailyResistance)));
    if(Number.isFinite(row.dailyAtr))details+=field('14-day ATR',esc(money(row.dailyAtr)));
    if(completedPerformance.has(row.status)){
-     details+=field('Profit exit price',esc(money(row.exitPrice)))+field('Time closed',performanceDate(row.exitAt))+
+     details+=field('Trade price',esc(money(row.entryPrice)))+field('Time opened',performanceDate(row.entryAt))+field('Actual exit price',esc(money(row.exitPrice)))+field('Time closed',performanceDate(row.exitAt))+
        field('Order duration',esc(performanceDuration(row)));
    }else if(row.status==='open'){
      details+=field('Latest modeled price',esc(money(row.markPrice)))+field('Price as of',performanceDate(row.markAt));
@@ -956,7 +971,7 @@ function performanceOrderDetails(row){
 function showPerformanceMetric(key){
  const metric=performanceMetrics[key];
  if(!metric||!entryPerformanceData)return;
- const rows=entryPerformanceData.rows.filter(row=>row.cohort===entryPerformanceView);
+ const rows=entryPerformanceData.rows.filter(row=>row.cohort===entryPerformanceView&&row.status!=='skippedOpen');
  const stats=summarizePerformance(rows);
  const recent=(a,b)=>b.publishedAt-a.publishedAt;
  let orders;
@@ -987,7 +1002,7 @@ function renderEntryPerformance(){
    settingsPanel.innerHTML=top+'<p role="status">'+(entryPerformanceError?'Scorecard data is not available yet.':'Loading signal scorecard…')+'</p>';
    return;
  }
- const forecasts=data.rows.filter(row=>row.cohort===entryPerformanceView);
+ const forecasts=data.rows.filter(row=>row.cohort===entryPerformanceView&&row.status!=='skippedOpen');
  const stats=summarizePerformance(forecasts);
  const tile=(key,value,detail='')=>'<button type="button" class="tile" data-performance-metric="'+key+'" aria-haspopup="dialog"><span>'+
    performanceMetrics[key][0]+'</span><strong>'+esc(value)+'</strong><small>'+esc(detail)+'</small></button>';
@@ -1008,7 +1023,7 @@ function renderEntryPerformance(){
    '><summary>Compare 75+ and 70+ rules</summary><p class="small">Tracking since '+esc(changeTime.format(data.startedAt*1000))+'</p>'+
    '<div class="performanceScroll"><table><thead><tr><th scope="col">Rule</th><th scope="col">Signals</th><th scope="col">Closed</th><th scope="col">Win rate</th><th scope="col">Target-hit rate</th><th scope="col">Average net return</th></tr></thead><tbody>'+
    [['live','75+'],['comparison','70+']].map(([cohort,label])=>{
-     const m=summarizePerformance(data.rows.filter(row=>row.cohort===cohort));
+     const m=summarizePerformance(data.rows.filter(row=>row.cohort===cohort&&row.status!=='skippedOpen'));
      return '<tr><th scope="row">'+label+'</th><td>'+m.sample+'</td><td>'+m.closed+'</td><td>'+esc(performancePercent(m.winRate,true))+
        '</td><td>'+esc(performancePercent(m.targetRate,true))+'</td><td>'+esc(performancePercent(m.average))+'</td></tr>';
    }).join('')+'</tbody></table></div></details>':'';
@@ -1019,7 +1034,7 @@ function renderEntryPerformance(){
      (row.status==='open'?'<small> · Mark to market</small>':
        '<br><small>'+esc(money(row.exitPrice))+' · '+date(row.exitAt)+'</small>'):'';
    return '<tr><th scope="row">'+esc(row.symbol)+'</th><td>'+date(row.publishedAt)+'</td><td>'+esc(scores)+'</td><td>'+
-     esc(money(row.entryPrice))+(row.entryAt?'<br><small>'+date(row.entryAt)+'</small>':'')+'</td><td>'+
+     (completedPerformance.has(row.status)?esc(money(row.entryPrice))+'<br><small>'+date(row.entryAt)+'</small>':'—')+'</td><td>'+
      esc(money(row.profitExitPrice))+(row.entryPrice?'<br><small>'+performanceExitStrategy(row)+'</small>':'')+'</td><td>'+esc(performanceStatuses[row.status]||'Data pending')+outcome+'</td></tr>';
  }).join('');
  const results=rows?'<div class="performanceScroll" tabindex="0" role="region" aria-label="Signal outcomes">'+
@@ -1039,6 +1054,23 @@ function loadEntryPerformance(){
    .then(result=>{
      if(!Array.isArray(result.rows)||result.performanceVersion!==2)throw Error();
      entryPerformanceData=result;
+     livePositions=new Map();
+     skippedEntryIds=new Set();
+     for(const row of result.rows){
+       if(row.cohort!=='live')continue;
+       if(row.status==='skippedOpen'){skippedEntryIds.add(row.id);continue}
+       const state=livePositions.get(row.symbol)||{open:false,closedAt:0};
+       if(['open','pending','dataMissing'].includes(row.status))state.open=true;
+       if(row.status==='target')state.closedAt=Math.max(state.closedAt,row.exitAt||0);
+       livePositions.set(row.symbol,state);
+     }
+     refreshEntryView();
+     renderEntryTrackerResults();
+     document.querySelectorAll('[data-signal]').forEach(el=>{
+       const symbol=el.dataset.signal;
+       el.innerHTML=cardSignal(signalCache.get(symbol)?.value,symbol);
+     });
+     drawSignalDetail();
      entryPerformanceError=false;
    })
    .catch(()=>{entryPerformanceError=true})
@@ -1067,7 +1099,7 @@ function renderMonitor(){
  const stamp=t=>t?chartTime(t):'—';
  const tile=(label,value,tone='')=>'<div class="tile '+tone+'"><span>'+label+'</span><strong>'+esc(value??'—')+'</strong></div>';
  const signalTile=(side,tone)=>'<button type="button" class="tile '+tone+'" data-daily-signal="'+side+'" aria-haspopup="dialog"><span>'+
-   side+' signals today</span><strong>'+esc(scan?(today?scan.signals?.[side]??0:0):'—')+'</strong></button>';
+   side+' signals today</span><strong>'+esc(scan?(today?(side==='BUY'?(scan.dailySignals?.BUY||[]).filter(event=>allowBuySignal(event.symbol,{...event,side})).length:scan.signals?.[side]??0):0):'—')+'</strong></button>';
  settingsPanel.innerHTML=settingsTabs()+scoreSettings()+alertFrequencySettings()+'<h2>Signal Engine Monitor</h2><div class="monitorTiles">'+tile('Engine status',state)+tile('Stocks monitored',scan?count+' / '+scan.universe:'—')+signalTile('BUY','gain')+signalTile('SELL','loss')+tile('Last successful scan',stamp(scan?.lastSuccess||(count?scan.finished:null)))+tile('Next scheduled scan',stamp(next))+'</div><p class="small">Scans scheduled 7 minutes after each 15-minute candle closes during market hours. Automatic runs can arrive late.</p><dl class="monitorChecks"><dt>Market data, last scan</dt><dd>'+(!scan?'Awaiting scan':scan.rateLimited?'Rate limited':count===scan.universe&&scan.complete===scan.universe?'Connected':count?'Partial coverage':'Unavailable')+'</dd><dt>Notification service</dt><dd>'+(pushStatus?.configured?'Configured':pushStatus===false?'Unavailable':'Checking')+'</dd><dt>Failed notifications</dt><dd>'+esc(pushStatus?.failed??'—')+'</dd></dl><p class="small">Delivery failures in the last 24 hours recorded by the current service instance.</p><div class="monitorActions"><button id="alertToggle" aria-pressed="'+alertsEnabled+'">'+(alertsEnabled?'Disable':'Enable')+' device notifications</button><button id="testSignal">Send test notification</button><a class="monitorRun" href="https://github.com/pbraza07/Stock_ETF-Tracker/actions/workflows/rankfolio_monitor.yml" target="_blank" rel="noopener">Run scanner now ↗</a><button id="refreshMonitor">Refresh</button></div><p class="small">On GitHub, select Run workflow while signed into an account with repository access.</p><p role="status">'+esc(pushMessage)+'</p>'+renderDataUpdates();
  renderDailySignals(scan);
 }
@@ -1129,19 +1161,19 @@ function openMonitor(){
 }
 setInterval(()=>{
  if(!settingsOpen||document.hidden)return;
- if(settingsView==='entryPerformance')loadEntryPerformance();
+ if(settingsView==='entryPerformance')return;
  else if(settingsView==='settings')refreshMonitor();else loadGradeHistory();
 },60000);
 
 function drawSignalDetail(){
  const host=$('signalDetail');if(!host)return;
  const record=signalCache.get(selected)?.value, frame=record?.[signalFrame];
- const archived=(archiveCache.get(selected)||[]).filter(e=>e.frame===signalFrame);
- const marks=Array.from(new Map([...frame?.signals||[],...archived].map(e=>[e.time,e])).values()).sort((a,b)=>a.time-b.time);
+ const archived=(archiveCache.get(selected)||[]).filter(e=>e.frame===signalFrame&&allowBuySignal(selected,e));
+ const marks=Array.from(new Map([...(frame?.signals||[]).filter(event=>allowBuySignal(selected,event)),...archived].map(e=>[e.time,e])).values()).sort((a,b)=>a.time-b.time);
  const historicPoints=archived.map(e=>[e.time,e.price]);
  const history=archived.length?'<details><summary>Signal history ('+archived.length+')</summary>'+archived.slice().reverse().map(e=>'<p>'+esc(chartTime(e.time)+' · '+e.side+' · '+money(e.price)+' · score '+e.score+'% · '+e.indicators.join(' + '))+'</p>').join('')+'</details>':'';
  const status=monitorStatus?'Last scan '+chartTime(monitorStatus.finished)+' · '+monitorStatus.complete+'/'+monitorStatus.universe+' stocks scored across all '+(monitorStatus.scoreFrames||6)+' timeframes.':'Awaiting published scan status.';
- host.innerHTML='<h3>Trade signals</h3>'+badges(record)+'<button id="alertToggle" aria-pressed="'+alertsEnabled+'">'+(alertsEnabled?'Disable':'Enable')+' device notifications</button><button id="testSignal">Test notification</button><p class="small">'+esc(pushMessage||status)+'</p>'+history+(archived.length?'<section class="historicSignals">'+chartLine(historicPoints,1,archived,'Archived trigger prices · '+signalFrame)+'</section>':'')+'<div class="ranges">'+frameNames.map(f=>'<button data-frame="'+f+'" aria-pressed="'+(f===signalFrame)+'">'+f+'</button>').join('')+'</div>';
+ host.innerHTML='<h3>Trade signals</h3>'+badges(record,selected)+'<button id="alertToggle" aria-pressed="'+alertsEnabled+'">'+(alertsEnabled?'Disable':'Enable')+' device notifications</button><button id="testSignal">Test notification</button><p class="small">'+esc(pushMessage||status)+'</p>'+history+(archived.length?'<section class="historicSignals">'+chartLine(historicPoints,1,archived,'Archived trigger prices · '+signalFrame)+'</section>':'')+'<div class="ranges">'+frameNames.map(f=>'<button data-frame="'+f+'" aria-pressed="'+(f===signalFrame)+'">'+f+'</button>').join('')+'</div>';
  const historical=host.querySelector('.historicSignals');if(historical)enableChartScrub(historical,historicPoints,archived);
  if(!frame?.points?.length){host.insertAdjacentHTML('beforeend','<p>'+esc(frame?.state||(record===undefined?'Checking signals…':'Signal data unavailable'))+'</p>');return}
  const latest=marks.at(-1);
@@ -1168,7 +1200,7 @@ async function refreshSignals(s){
      if(status)monitorStatus=status;
    }catch{}
  {signalPending.delete(s);
- if(priorGrade!==technicalScore(scoreReadings(s)))refreshGradeOrder(s);else renderScoreBoxes(s);document.querySelectorAll('[data-signal="'+s+'"]').forEach(el=>el.innerHTML=cardSignal(signalCache.get(s)?.value));if(s===selected)drawSignalDetail();scheduleSignalScan()}
+ if(priorGrade!==technicalScore(scoreReadings(s)))refreshGradeOrder(s);else renderScoreBoxes(s);document.querySelectorAll('[data-signal="'+s+'"]').forEach(el=>el.innerHTML=cardSignal(signalCache.get(s)?.value,s));if(s===selected)drawSignalDetail();scheduleSignalScan()}
 }
 let signalTimer;
 function scheduleSignalScan(){
@@ -1271,4 +1303,6 @@ document.addEventListener('click',event=>{
  settingsPanel.querySelector(active)?.focus({preventScroll:true});
 });
 
+loadEntryPerformance();
+setInterval(()=>{if(!document.hidden)loadEntryPerformance()},60000);
 initializeRankfolioLanguage();

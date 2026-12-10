@@ -10,7 +10,7 @@ from pathlib import Path
 from threading import Event
 from urllib.error import HTTPError
 from entry_setup import entry_confirmation, entry_context
-from entry_performance import ACTIVE, COST_PER_SIDE, LEDGER_FILE, observations, record, reset_ledger, update_symbol
+from entry_performance import ACTIVE, COST_PER_SIDE, LEDGER_FILE, entry_blocked, observations, record, reset_ledger, update_symbol
 from market_clock import CLOSE_GRACE, INTERVAL, OFFSET
 from quotes import chart
 from technical_score import SCORE_FRAMES, completed_long_bars, long_scorecard, monthly_history, score_bars, scorecard
@@ -147,11 +147,14 @@ def main():
                 detected_at=int(time.time())
                 grade_event=grade_change(symbol,previous_scores,scores,detected_at)
                 entry_event=entry_confirmation(symbol,previous_scores,scores,detected_at,weekly_bars) if market_session else None
+                symbol_orders=orders.get(symbol, ())
+                if entry_event and entry_blocked(symbol_orders,'live',entry_event['trigger']['time']):
+                    entry_event=None
                 if entry_event:
                     candidates.append(('live', entry_event))
                 if market_session:
                     lower=entry_confirmation(symbol,previous_scores,scores,detected_at,weekly_bars,minimum_score=70)
-                    if lower:
+                    if lower and not entry_blocked(symbol_orders,'comparison',lower['trigger']['time']):
                         candidates.append(('comparison', lower))
                 recent.extend(event for event in (grade_event,entry_event) if event)
                 previous_confirmation=(previous_scores.get('15M') or {}).get('confirmation')
@@ -185,7 +188,9 @@ def main():
             pass
     feed=STATE/'recent.json'
     prior=json.loads(feed.read_text()) if feed.exists() else []
-    feed.write_text(json.dumps(sorted([e for e in prior if e.get('kind') in ('technical','entry') and e['time']>time.time()-86400]+recent,key=lambda e:e['time']),separators=(',',':')))
+    prior=[e for e in prior if e.get('kind') in ('technical','entry') and e['time']>time.time()-86400
+           and (records.get(('live',e['id'])) or {}).get('status')!='skippedOpen']
+    feed.write_text(json.dumps(sorted(prior+recent,key=lambda e:e['time']),separators=(',',':')))
     for file in STATE.glob('*.json'):
         if file.name==LEDGER_FILE or file.stem in ('recent','status','scorecards'):continue
         for event in json.loads(file.read_text()):
