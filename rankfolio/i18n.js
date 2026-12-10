@@ -1,6 +1,21 @@
 'use strict';
 
 const rankfolioTranslations = new Map(`
+Trading settings|Configurações de negociação
+Broker disconnected · Live orders unavailable|Corretora desconectada · Ordens reais indisponíveis
+Size each order by|Dimensionar cada ordem por
+Investment dollars (USD)|Valor investido (USD)
+Whole shares|Quantidade de ações
+Number of shares|Número de ações
+Amount per order (USD)|Valor por ordem (USD)
+Stock symbols, separated by commas|Símbolos das ações, separados por vírgulas
+Eligible sectors|Setores elegíveis
+Request live trading|Solicitar negociação real
+Save trading settings|Salvar configurações de negociação
+Trading settings saved.|Configurações de negociação salvas.
+Matching confirmed entries|Entradas confirmadas que correspondem aos filtros
+A confirmed entry must match a selected symbol or sector. An empty filter qualifies no stocks.|Uma entrada confirmada deve corresponder a um símbolo ou setor selecionado. Sem filtros selecionados, nenhuma ação se qualifica.
+Preferences are saved on this device. Broker authorization is required for execution.|As preferências são salvas neste dispositivo. A execução exige autorização da corretora.
 Realized profit|Lucro realizado
 Open P/L|Resultado em aberto
 Combined P/L|Resultado total

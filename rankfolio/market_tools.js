@@ -650,6 +650,7 @@ dailySignalDialog.addEventListener('close',()=>{
 });
 function settingsResultsHash(){
  if(dailySignalSide)return '#daily-signals/'+dailySignalSide;
+ if(settingsView==='trading')return '#trading-settings';
  if(settingsView==='entryTracker')return entryTrackerHash;
  if(settingsView==='entryPerformance')return '#signal-scorecard';
  if(settingsView==='gradeHistory')return gradeHistoryHash+(gradeHistorySlot===null?'':'/'+gradeHistorySlot);
@@ -663,10 +664,11 @@ function openSettingsLink(){
  const daily=location.hash.match(/^#daily-signals\/(BUY|SELL)(?:\/stock\/([^/]+))?$/);
  const entry=location.hash.match(/^#entry-tracker(?:\/stock\/([^/]+))?$/);
  const performance=location.hash==='#signal-scorecard';
- if(!match&&!daily&&!entry&&!performance)return false;
+ const trading=location.hash==='#trading-settings';
+ if(!trading&&!match&&!daily&&!entry&&!performance)return false;
  dailySignalSide=daily?.[1]||null;
  settingsOpen=true;
- settingsView=performance?'entryPerformance':entry?'entryTracker':daily?'settings':'gradeHistory';
+ settingsView=trading?'trading':performance?'entryPerformance':entry?'entryTracker':daily?'settings':'gradeHistory';
  gradeHistorySlot=match?.[1]?Number(match[1]):null;
  etfsOpen=watch=changesOpen=fxOpen=futuresOpen=watchFuture=false;
  const encoded=entry?entry[1]:(daily||match)?.[2];
@@ -698,8 +700,38 @@ function gradeHistoryChanges(events,slot=gradeHistorySlot){
 }
 function settingsTabs(){
  return '<div class="companyTabs settingsTabs" role="group" aria-label="Settings views">'+
-   [['settings','Settings'],['gradeHistory','Technical Grade Changes'],['entryTracker','Entry Tracker'],['entryPerformance','Signal Scorecard']].map(([id,label])=>
+   [['settings','Settings'],['trading','Trading settings'],['gradeHistory','Technical Grade Changes'],['entryTracker','Entry Tracker'],['entryPerformance','Signal Scorecard']].map(([id,label])=>
      '<button data-settings-view="'+id+'" aria-pressed="'+(settingsView===id)+'">'+label+'</button>').join('')+'</div>';
+}
+const tradePreferenceKey='rankfolio-trade-preferences-v1';
+function renderTradingSettings(){
+ let prefs={};
+ try{prefs=JSON.parse(localStorage.getItem(tradePreferenceKey))||{}}catch{}
+ const sectors=[...new Set(Object.values(data.stocks).map(stock=>stock.sector).filter(Boolean))].sort();
+ settingsPanel.innerHTML=settingsTabs()+'<h2>Trading settings</h2><p>Broker disconnected · Live orders unavailable</p>'+
+ '<form id="tradePrefs"><div class="gradeHistoryControls"><label>Size each order by<select name="mode"><option value="dollars">Investment dollars (USD)</option><option value="shares">Whole shares</option></select></label>'+
+ '<label><span id="sizeUnit"></span><input name="size" type="number" required></label>'+
+ '<label>Stock symbols, separated by commas<input name="symbols" placeholder="AAPL, MSFT"></label></div>'+
+ '<fieldset><legend>Eligible sectors</legend>'+sectors.map(sector=>'<label style="display:block"><input type="checkbox" name="sector" value="'+esc(sector)+'"> '+esc(sector)+'</label>').join('')+'</fieldset>'+
+ '<p>A confirmed entry must match a selected symbol or sector. An empty filter qualifies no stocks.</p>'+
+ '<label><input type="checkbox" name="live"> Request live trading</label><p>Preferences are saved on this device. Broker authorization is required for execution.</p>'+
+ '<button type="submit">Save trading settings</button><p role="status"></p></form><h3>Matching confirmed entries</h3><p id="tradeMatches"></p>';
+ const form=$('tradePrefs'),fields=form.elements;
+ fields.mode.value=prefs.mode==='shares'?'shares':'dollars';
+ const sizes={dollars:prefs.dollars||10000,shares:prefs.shares||1};
+ function showSize(){const shares=fields.mode.value==='shares';$('sizeUnit').textContent=shares?'Number of shares':'Amount per order (USD)';fields.size.min=fields.size.step=shares?'1':'0.01';fields.size.value=sizes[fields.mode.value]}
+ showSize();
+ fields.symbols.value=(prefs.symbols||[]).join(', ');
+ fields.live.checked=prefs.live===true;
+ form.querySelectorAll('[name=sector]').forEach(box=>box.checked=(prefs.sectors||[]).includes(box.value));
+ const symbols=()=>fields.symbols.value.toUpperCase().split(',').map(s=>s.trim()).filter(Boolean);
+ const selectedSectors=()=>new FormData(form).getAll('sector');
+ function preview(){const tickers=symbols(),active=selectedSectors();$('tradeMatches').textContent=Object.entries(data.stocks).filter(([symbol,stock])=>(tickers.includes(symbol)||active.includes(stock.sector))&&entryResult(symbol).state==='confirmed').map(([symbol])=>symbol).join(', ')||'—'}
+ preview();
+ fields.mode.onchange=showSize;
+ form.oninput=event=>{fields.symbols.setCustomValidity('');if(event.target===fields.size&&fields.size.validity.valid)sizes[fields.mode.value]=Number(fields.size.value);preview()};
+ form.onsubmit=event=>{event.preventDefault();const tickers=symbols();if(tickers.some(symbol=>!Object.hasOwn(data.stocks,symbol))){fields.symbols.setCustomValidity('Choose symbols from the RankFolio stock list.');fields.symbols.reportValidity();return}
+ try{localStorage.setItem(tradePreferenceKey,JSON.stringify({...sizes,mode:fields.mode.value,symbols:tickers,sectors:selectedSectors(),live:fields.live.checked}));form.querySelector('[role=status]').textContent='Trading settings saved.'}catch{form.querySelector('[role=status]').textContent='Unable to save settings on this device.'}};
 }
 let entryTrackerSector='';
 function renderEntryTracker(){
@@ -1085,6 +1117,7 @@ function loadEntryPerformance(){
 
 function renderMonitor(){
  if(!settingsOpen)return;
+ if(settingsView==='trading'){renderTradingSettings();return}
  if(settingsView==='gradeHistory'){renderGradeHistory();return}
  if(settingsView==='entryTracker'){renderEntryTracker();return}
  if(settingsView==='entryPerformance'){renderEntryPerformance();return}
