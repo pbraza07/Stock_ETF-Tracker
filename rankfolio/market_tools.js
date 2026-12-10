@@ -893,19 +893,21 @@ const performanceStatuses={
  skippedOpen:'Skipped while stock was open', dataMissing:'Incomplete price data'
 };
 const completedPerformance=new Set(['target']);
+const modeledInvestment=10000;
+const modeledProfit=netReturn=>Number.isFinite(netReturn)?modeledInvestment*netReturn/100:null;
 function summarizePerformance(rows){
  const completed=rows.filter(row=>completedPerformance.has(row.status)&&Number.isFinite(row.netReturn))
    .sort((a,b)=>(a.exitAt-a.entryAt)-(b.exitAt-b.entryAt));
  const opened=rows.filter(row=>row.status==='open');
  const filled=completed.length+opened.length;
- const realized=completed.reduce((sum,row)=>sum+row.netReturn*10,0);
+ const realized=completed.reduce((sum,row)=>sum+modeledProfit(row.netReturn),0);
  const marked=opened.filter(row=>Number.isFinite(row.netReturn));
- const unrealized=marked.reduce((sum,row)=>sum+row.netReturn*10,0);
+ const unrealized=marked.reduce((sum,row)=>sum+modeledProfit(row.netReturn),0);
  return {sample:rows.length,closed:completed.length,open:opened.length,filled,completed,opened,realized,unrealized,
    completeMarks:marked.length===opened.length,
    winRate:completed.length?completed.filter(row=>row.netReturn>0).length/completed.length:null,
    targetRate:filled?completed.length/filled:null,
-   average:completed.length?realized/10/completed.length:null};
+   average:completed.length?realized/modeledInvestment/completed.length*100:null};
 }
 function performancePercent(value,fraction=false){
  if(!Number.isFinite(value))return '—';
@@ -924,9 +926,9 @@ const performanceMetrics={
  average:['Average net return','Average return on closed orders after estimated costs.'],
  sample:['Signal sample','Published signals eligible for a modeled entry in this view.'],
  open:['Open trades','Filled orders with profit targets still outstanding.'],
- realized:['Realized profit','Net modeled profit from orders that reached the target. Dollar amounts assume $1,000 per filled order.'],
- unrealized:['Open P/L','Net mark-to-market profit or loss on open orders, including estimated exit costs. Dollar amounts assume $1,000 per filled order.'],
- combined:['Combined P/L','Realized profit plus open P/L. Portfolio return uses $1,000 allocated to each filled order, without reinvesting.'],
+ realized:['Realized profit','Net modeled profit from orders that reached the target. Dollar amounts assume $10,000 per filled order.'],
+ unrealized:['Open P/L','Net mark-to-market profit or loss on open orders, including estimated exit costs. Dollar amounts assume $10,000 per filled order.'],
+ combined:['Combined P/L','Realized profit plus open P/L. Portfolio return uses $10,000 allocated to each filled order, without reinvesting.'],
  shortest:['Shortest time open','Elapsed time from entry to the fastest profitable exit. Closed orders are listed from shortest to longest.'],
  longest:['Longest time open','Elapsed time from entry to the slowest profitable exit. Closed orders are listed from longest to shortest.']
 };
@@ -962,7 +964,7 @@ function performanceOrderDetails(row){
    }
    if(row.status==='open'||completedPerformance.has(row.status)){
      details+=field('Net return',esc(performancePercent(row.netReturn)))+
-       field(row.status==='open'?'Open P/L':'Realized profit',esc(money(Number.isFinite(row.netReturn)?row.netReturn*10:null)));
+       field(row.status==='open'?'Open P/L':'Realized profit',esc(money(modeledProfit(row.netReturn))));
    }
  }
  return '<li class="performanceOrder"><header><strong>'+esc(row.symbol)+'</strong><span>'+esc(status)+'</span></header>'+
@@ -1009,7 +1011,7 @@ function renderEntryPerformance(){
  const combined=stats.realized+stats.unrealized;
  const summary='<div class="monitorTiles performanceTiles">'+
    tile('realized',money(stats.realized))+tile('unrealized',money(stats.completeMarks?stats.unrealized:null))+
-   tile('combined',money(stats.completeMarks?combined:null),performancePercent(stats.filled&&stats.completeMarks?combined/(stats.filled*10):null))+
+   tile('combined',money(stats.completeMarks?combined:null),performancePercent(stats.filled&&stats.completeMarks?combined/(stats.filled*modeledInvestment)*100:null))+
    tile('win',performancePercent(stats.winRate,true),stats.closed+' closed trades')+
    tile('hit',performancePercent(stats.targetRate,true),stats.filled+' filled orders')+
    tile('average',performancePercent(stats.average),stats.closed+' closed trades')+
