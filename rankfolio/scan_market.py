@@ -10,7 +10,7 @@ from pathlib import Path
 from threading import Event
 from urllib.error import HTTPError
 from entry_setup import entry_confirmation, entry_context
-from entry_performance import COST_PER_SIDE, LEDGER_FILE, observations, record, update_row
+from entry_performance import ACTIVE, COST_PER_SIDE, LEDGER_FILE, observations, record, reset_ledger, update_symbol
 from market_clock import CLOSE_GRACE, INTERVAL, OFFSET
 from quotes import chart
 from technical_score import SCORE_FRAMES, completed_long_bars, long_scorecard, monthly_history, score_bars, scorecard
@@ -120,22 +120,19 @@ def main():
     else:
         historical=Path(__file__).with_name('historical_entry_signals.json')
         ledger={'startedAt':started,'rows':json.loads(historical.read_text()),'costBps':COST_PER_SIDE*20000}
+    reset_ledger(ledger)
     records={(row['cohort'],row['id']):row for row in ledger['rows']}
-    active={}
-    for key,row in records.items():
-        if row['status'] in ('open','pending','dataMissing'):
-            if row['symbol'] in score_index and started-row['publishedAt'] < 55*86400:
-                active.setdefault(row['symbol'],[]).append(key)
-            else:
-                row['status']='dataMissing'
+    orders={}
+    for row in records.values():
+        orders.setdefault(row['symbol'],[]).append(row)
+    active={symbol for symbol,rows in orders.items() if any(row['status'] in ACTIVE for row in rows)}
     candidates=[]
     monthly_scores=[score_index.get(symbol,{}).get('1Mo') for symbol in symbols]
     with ThreadPoolExecutor(max_workers=6) as pool:
         for symbol,frames,events,scores,weekly_bars,trade_bars in pool.map(
                 scan,symbols,monthly_scores,(s in active for s in symbols)):
-            if trade_bars:
-                for key in active.get(symbol,()):
-                    records[key]=update_row(records[key],trade_bars,int(time.time()))
+            if symbol in active:
+                update_symbol(orders[symbol],trade_bars,int(time.time()))
             if scores:
                 previous_scores=score_index.setdefault(symbol,{})
                 detected_at=int(time.time())
@@ -169,6 +166,12 @@ def main():
                 ids.add(e['id'])
                 history.append(e)
             if history:file.write_text(json.dumps(sorted(history,key=lambda e:e['time']),separators=(',',':')))
+    for symbol in sorted(active.difference(symbols)):
+        try:
+            raw=chart(symbol,'5m','60d',int(time.time()//300))
+            update_symbol(orders[symbol],observations(raw),int(time.time()))
+        except (OSError, ValueError, KeyError, TypeError, IndexError):
+            pass
     feed=STATE/'recent.json'
     prior=json.loads(feed.read_text()) if feed.exists() else []
     feed.write_text(json.dumps(sorted([e for e in prior if e.get('kind') in ('technical','entry') and e['time']>time.time()-86400]+recent,key=lambda e:e['time']),separators=(',',':')))
@@ -191,7 +194,12 @@ def main():
     published=int(time.time())
     for cohort,event in candidates:
         key=(cohort,event['id'])
-        records.setdefault(key,record(event,published,cohort))
+        if key in records:
+            continue
+        row=record(event,published,cohort)
+        records[key]=row
+        orders.setdefault(row['symbol'],[]).append(row)
+        update_symbol(orders[row['symbol']],{},published)
     ledger.update(rows=sorted(records.values(),key=lambda row:(-row['publishedAt'],row['id'])),updatedAt=published)
     ledger_file.write_text(json.dumps(ledger,separators=(',',':')))
     print(json.dumps(status))

@@ -873,24 +873,72 @@ function renderDailySignals(scan){
 let entryPerformanceView='live', entryPerformanceLimit=30, entryPerformanceData, entryPerformanceRequest, entryPerformanceError=false;
 const performanceViews={live:'Live-tracked signals',comparison:'70+ comparison',historical:'Historical backtest'};
 const performanceStatuses={
- pending:'Awaiting entry price', open:'Open trade', target:'Target hit', invalidation:'Breakout invalidated',
- review:'Review date exit', noTrade:'Outside entry range', dataMissing:'Incomplete price data'
+ pending:'Awaiting entry price', open:'Open trade', target:'Target hit',
+ skippedOpen:'Skipped while stock was open', dataMissing:'Incomplete price data'
 };
-const completedPerformance=new Set(['target','invalidation','review']);
+const completedPerformance=new Set(['target']);
 function summarizePerformance(rows){
- const closed=rows.filter(row=>completedPerformance.has(row.status)&&Number.isFinite(row.netReturn));
- const withTarget=closed.filter(row=>Number.isFinite(row.target));
- return {sample:rows.length,closed:closed.length,open:rows.filter(row=>row.status==='open').length,
-   winRate:closed.length?closed.filter(row=>row.netReturn>0).length/closed.length:null,
-   targetRate:withTarget.length?withTarget.filter(row=>row.status==='target').length/withTarget.length:null,
-   average:closed.length?closed.reduce((sum,row)=>sum+row.netReturn,0)/closed.length:null,
-   targetSample:withTarget.length};
+ const completed=rows.filter(row=>completedPerformance.has(row.status)&&Number.isFinite(row.netReturn))
+   .sort((a,b)=>(a.exitAt-a.entryAt)-(b.exitAt-b.entryAt));
+ const opened=rows.filter(row=>row.status==='open');
+ const filled=completed.length+opened.length;
+ const realized=completed.reduce((sum,row)=>sum+row.netReturn*10,0);
+ const marked=opened.filter(row=>Number.isFinite(row.netReturn));
+ const unrealized=marked.reduce((sum,row)=>sum+row.netReturn*10,0);
+ return {sample:rows.length,closed:completed.length,open:opened.length,filled,completed,realized,unrealized,
+   completeMarks:marked.length===opened.length,
+   winRate:completed.length?completed.filter(row=>row.netReturn>0).length/completed.length:null,
+   targetRate:filled?completed.length/filled:null,
+   average:completed.length?realized/10/completed.length:null};
 }
 function performancePercent(value,fraction=false){
  if(!Number.isFinite(value))return '—';
  return new Intl.NumberFormat(rankfolioLocale,{style:'percent',maximumFractionDigits:fraction?1:2}).format(
    fraction?value:value/100);
 }
+const performanceDate=t=>Number.isFinite(t)?esc(changeTime.format(t*1000)):'—';
+const performanceDuration=row=>{
+ if(!row)return '—';
+ const minutes=Math.floor((row.exitAt-row.entryAt)/60);
+ return [Math.floor(minutes/1440)+'d',Math.floor(minutes%1440/60)+'h',minutes%60+'m'].filter(x=>!/^0[dh]$/.test(x)).join(' ');
+};
+const performanceMetrics={
+ win:['Win rate','Share of closed orders with a positive return after estimated costs. Open orders are excluded.'],
+ hit:['Target-hit rate','Share of filled orders that have reached the 1% net profit target so far. Open orders remain in the denominator.'],
+ average:['Average net return','Average return on closed orders after estimated costs.'],
+ sample:['Signal sample','Published signals in this view, including signals skipped while a position in the same stock was open.'],
+ open:['Open trades','Filled orders with profit targets still outstanding.'],
+ realized:['Realized profit','Net modeled profit from orders that reached the target. Dollar amounts assume $1,000 per filled order.'],
+ unrealized:['Open P/L','Net mark-to-market profit or loss on open orders, including estimated exit costs. Dollar amounts assume $1,000 per filled order.'],
+ combined:['Combined P/L','Realized profit plus open P/L. Portfolio return uses $1,000 allocated to each filled order, without reinvesting.'],
+ shortest:['Shortest time open','Elapsed time from entry to the fastest profitable exit. Closed orders are listed from shortest to longest.'],
+ longest:['Longest time open','Elapsed time from entry to the slowest profitable exit. Closed orders are listed from longest to shortest.']
+};
+const entryPerformanceDialog=document.createElement('dialog');
+entryPerformanceDialog.className='strategyDialog performanceDialog';
+entryPerformanceDialog.setAttribute('aria-labelledby','performanceMetricTitle');
+document.body.append(entryPerformanceDialog);
+function showPerformanceMetric(key){
+ const metric=performanceMetrics[key];
+ if(!metric||!entryPerformanceData)return;
+ const rows=entryPerformanceData.rows.filter(row=>row.cohort===entryPerformanceView);
+ const stats=summarizePerformance(rows);
+ const closed=stats.completed.slice();
+ if(key==='longest')closed.reverse();
+ const included=key==='sample'?rows.length:key==='open'||key==='unrealized'?stats.open:
+   key==='combined'||key==='hit'?stats.filled:stats.closed;
+ const orders=key==='shortest'||key==='longest'?(
+   closed.length?'<div class="performanceScroll" tabindex="0" role="region" aria-label="Closed orders"><table><thead><tr>'+
+   ['Ticker','Trade price','Profit exit price','Net return','Time opened','Time closed','Order duration'].map(label=>'<th scope="col">'+label+'</th>').join('')+
+   '</tr></thead><tbody>'+closed.map(row=>'<tr><th scope="row">'+esc(row.symbol)+'</th><td>'+esc(money(row.entryPrice))+
+   '</td><td>'+esc(money(row.exitPrice))+'</td><td>'+esc(performancePercent(row.netReturn))+'</td><td>'+performanceDate(row.entryAt)+
+   '</td><td>'+performanceDate(row.exitAt)+'</td><td>'+esc(performanceDuration(row))+'</td></tr>').join('')+'</tbody></table></div>':
+   '<p>No orders have closed at the profit target yet.</p>'):'';
+ entryPerformanceDialog.innerHTML='<form method="dialog"><button class="strategyClose" aria-label="Close">×</button></form>'+
+   '<h2 id="performanceMetricTitle">'+metric[0]+'</h2><p>'+metric[1]+'</p><p><strong>Sample size</strong> '+included+'</p>'+orders;
+ entryPerformanceDialog.showModal();
+}
+
 function renderEntryPerformance(){
  const group=Object.entries(performanceViews).map(([id,label])=>
    '<button data-performance-view="'+id+'" aria-pressed="'+(id===entryPerformanceView)+'">'+label+'</button>').join('');
@@ -903,12 +951,17 @@ function renderEntryPerformance(){
  }
  const forecasts=data.rows.filter(row=>row.cohort===entryPerformanceView);
  const stats=summarizePerformance(forecasts);
- const tile=(label,value,detail='')=>'<div class="tile"><span>'+label+'</span><strong>'+esc(value)+'</strong><small>'+esc(detail)+'</small></div>';
+ const tile=(key,value,detail='')=>'<button type="button" class="tile" data-performance-metric="'+key+'" aria-haspopup="dialog"><span>'+
+   performanceMetrics[key][0]+'</span><strong>'+esc(value)+'</strong><small>'+esc(detail)+'</small></button>';
+ const combined=stats.realized+stats.unrealized;
  const summary='<div class="monitorTiles performanceTiles">'+
-   tile('Win rate',performancePercent(stats.winRate,true),stats.closed+' closed trades')+
-   tile('Target-hit rate',performancePercent(stats.targetRate,true),stats.targetSample+' closed trades with a target')+
-   tile('Average net return',performancePercent(stats.average),stats.closed+' closed trades')+
-   tile('Signal sample',stats.sample)+tile('Open trades',stats.open)+'</div>';
+   tile('realized',money(stats.realized))+tile('unrealized',money(stats.completeMarks?stats.unrealized:null))+
+   tile('combined',money(stats.completeMarks?combined:null),performancePercent(stats.filled&&stats.completeMarks?combined/(stats.filled*10):null))+
+   tile('win',performancePercent(stats.winRate,true),stats.closed+' closed trades')+
+   tile('hit',performancePercent(stats.targetRate,true),stats.filled+' filled orders')+
+   tile('average',performancePercent(stats.average),stats.closed+' closed trades')+
+   tile('sample',stats.sample)+tile('open',stats.open)+
+   tile('shortest',performanceDuration(stats.completed[0]))+tile('longest',performanceDuration(stats.completed.at(-1)))+'</div>';
  const comparisonBody=(entryPerformanceView==='comparison'
    ?'<p class="small">A 70+ comparison uses the first qualifying breakout for each rule independently. It can include the same breakout as the 75+ group.</p>'
    :entryPerformanceView==='historical'?'<p class="small">Historical replay of archived alerts. Entry rules changed during this period.</p>':
@@ -930,23 +983,24 @@ function renderEntryPerformance(){
        '<br><small>'+esc(money(row.exitPrice))+' · '+date(row.exitAt)+'</small>'):'';
    return '<tr><th scope="row">'+esc(row.symbol)+'</th><td>'+date(row.publishedAt)+'</td><td>'+esc(scores)+'</td><td>'+
      esc(money(row.entryPrice))+(row.entryAt?'<br><small>'+date(row.entryAt)+'</small>':'')+'</td><td>'+
-     esc(money(row.target))+'</td><td>'+esc(performanceStatuses[row.status]||'Data pending')+outcome+'</td></tr>';
+     esc(money(row.profitExitPrice))+'</td><td>'+esc(performanceStatuses[row.status]||'Data pending')+outcome+'</td></tr>';
  }).join('');
  const results=rows?'<div class="performanceScroll" tabindex="0" role="region" aria-label="Signal outcomes">'+
    '<table><thead><tr><th scope="col">Ticker</th><th scope="col">Published</th><th scope="col">Technical scores</th>'+
-   '<th scope="col">First modeled entry</th><th scope="col">Weekly target</th><th scope="col">Outcome after costs</th></tr></thead>'+
+   '<th scope="col">First modeled entry</th><th scope="col">1% profit exit price</th><th scope="col">Outcome after costs</th></tr></thead>'+
    '<tbody>'+rows+'</tbody></table></div>':'<p role="status">No signals in this view yet.</p>';
  settingsPanel.innerHTML=top+summary+comparisonBody+comparison+results+
    (forecasts.length>entryPerformanceLimit?'<button id="moreEntryPerformance">Show more signals</button>':'')+
-   '<details class="performanceComparison"><summary>How outcomes are measured</summary><p class="small">The modeled entry uses the first regular-session five-minute bar opening after publication. Exits use the target, the next bar open after a 15-minute close below the breakout level, or the close of the fifth following trading session. Trades with unavailable prices or entries outside the target-to-invalidation range are excluded from closed-trade statistics.</p>'+
-   '<p class="small">Win rate counts closed trades with a positive net return. Target-hit rate uses only closed trades with a target. Each modeled round trip includes '+esc(data.costBps)+' basis points in estimated costs. Open trades show a mark-to-market return.</p></details>'+
+   '<details class="performanceComparison"><summary>How outcomes are measured</summary><p class="small">Each stock can have one open order per view. Orders stay open until the price reaches a 1% net gain after costs. The weekly target remains an entry-planning reference.</p>'+
+   '<p class="small">This is a profit-only model. The closed-order win rate excludes all open positions, including positions with unrealized losses.</p>'+
+   '<p class="small">Estimated round-trip costs: '+esc(data.costBps)+' basis points. Legacy loss-closed orders removed at reset: '+esc(data.removedLossOrders??0)+'.</p></details>'+
    (entryPerformanceError?'<p role="status">The latest update could not load. Showing the last available scorecard.</p>':'');
 }
 function loadEntryPerformance(){
  if(entryPerformanceRequest)return entryPerformanceRequest;
  entryPerformanceRequest=loadUpdateJSON(signalFeed+'entry-performance.json?v='+Math.floor(Date.now()/60000))
    .then(result=>{
-     if(!Array.isArray(result.rows))throw Error();
+     if(!Array.isArray(result.rows)||result.performanceVersion!==2)throw Error();
      entryPerformanceData=result;
      entryPerformanceError=false;
    })
@@ -1168,6 +1222,8 @@ document.addEventListener('click',async e=>{
 });
 
 document.addEventListener('click',event=>{
+ const metric=event.target.closest('[data-performance-metric]');
+ if(metric){showPerformanceMetric(metric.dataset.performanceMetric);return}
  const button=event.target.closest('[data-performance-view], #refreshEntryPerformance, #moreEntryPerformance');
  if(!button)return;
  if(button.id==='refreshEntryPerformance'){loadEntryPerformance();return}

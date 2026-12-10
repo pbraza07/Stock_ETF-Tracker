@@ -2,11 +2,14 @@
 from datetime import datetime
 from math import isfinite
 
-from entry_setup import EASTERN, bar_closes, session_bounds
+from entry_setup import EASTERN, session_bounds
 
 LEDGER_FILE = 'entry-performance.json'
 COST_PER_SIDE = 0.0005
-FRAMES = ('1W', '1D', '1H')
+PROFIT_RATE = 0.01
+PERFORMANCE_VERSION = 2
+ACTIVE = {'pending', 'open', 'dataMissing'}
+CLOSED = {'target', 'invalidation', 'review', 'stop'}
 
 
 def observations(raw):
@@ -29,61 +32,69 @@ def net_return(entry, exit_price):
     return round(100 * (exit_price * (1 - COST_PER_SIDE) / (entry * (1 + COST_PER_SIDE)) - 1), 4)
 
 
-def resolve(row, bars, now):
-    """Replay only bars that could have been traded after publication."""
-    if row['status'] not in ('pending', 'open'):
+def reset_ledger(ledger):
+    """Remove legacy loss-closed orders and replay retained positions once."""
+    if ledger.get('performanceVersion') == PERFORMANCE_VERSION:
+        return
+    retained = []
+    removed = 0
+    for row in ledger['rows']:
+        if row['status'] in CLOSED and row.get('netReturn', 0) < 0:
+            removed += 1
+            continue
+        signal = {key: row[key] for key in (
+            'id', 'symbol', 'publishedAt', 'scores', 'target', 'invalidation', 'cohort')}
+        signal['status'] = 'pending'
+        if row['status'] != 'noTrade' and row.get('entryPrice') and row.get('entryAt'):
+            signal.update(entryPrice=row['entryPrice'], entryAt=row['entryAt'], status='open')
+        retained.append(signal)
+    ledger.update(rows=retained, performanceVersion=PERFORMANCE_VERSION,
+                  profitPercent=100 * PROFIT_RATE, removedLossOrders=removed)
+
+
+def update_row(row, bars, now):
+    """Advance a paper position using completed regular-session bars only."""
+    if row['status'] not in ACTIVE or not bars:
         return row
 
-    published = row['publishedAt']
-    day = datetime.fromtimestamp(published, EASTERN).date()
-    sessions = session_bounds(day)
-    end = [close for start, close in sessions if datetime.fromtimestamp(start, EASTERN).date() > day][4]
-    stop = row['invalidation']
-    target = row['target']
-    result = dict(row, reviewAt=end)
-    for start, close in sessions:
-        if close <= published or close > end:
+    result = dict(row)
+    cursor = row.get('markAt', row.get('entryAt', row['publishedAt'] + 1))
+    day = datetime.fromtimestamp(cursor, EASTERN).date()
+    for start, close in session_bounds(day):
+        if close <= cursor or start >= now:
             continue
-        quarter_hours = set(bar_closes(start, close, 900))
-        for stamp in range(start, close, 300):
-            if stamp <= published:
+        for stamp in range(start, min(close, now - 299), 300):
+            if stamp < cursor:
                 continue
-            if stamp + 300 > now:
-                return result
             if stamp not in bars:
-                result['status'] = 'dataMissing' if now >= end else result['status']
                 return result
-
             opening, high, _, closing = bars[stamp]
             if 'entryPrice' not in result:
-                result.update(entryPrice=opening, entryAt=stamp)
-                if opening <= stop or (target is not None and opening >= target):
-                    return dict(result, status='noTrade')
-                result['status'] = 'open'
+                result.update(entryPrice=opening, entryAt=stamp, status='open')
             entry = result['entryPrice']
-
-            if target is not None and high >= target and not result.get('exitNextBar'):
+            # Use the exact threshold for qualification. The UI rounds display prices.
+            target = entry * (1 + PROFIT_RATE) * (1 + COST_PER_SIDE) / (1 - COST_PER_SIDE)
+            result['profitExitPrice'] = target
+            if high >= target:
                 exit_price = max(opening, target)
-                return dict(result, status='target', exitPrice=exit_price, exitAt=stamp,
+                # Intrabar hits are only known at the bar close.
+                exit_at = stamp if opening >= target else stamp + 300
+                return dict(result, status='target', exitPrice=exit_price, exitAt=exit_at,
                             netReturn=net_return(entry, exit_price))
-            if result.pop('exitNextBar', False):
-                return dict(result, status='invalidation', exitPrice=opening, exitAt=stamp,
-                            netReturn=net_return(entry, opening))
-            if stamp + 300 == end:
-                status = 'invalidation' if closing < stop else 'review'
-                return dict(result, status=status, exitPrice=closing, exitAt=end,
-                            netReturn=net_return(entry, closing))
-            if stamp + 300 in quarter_hours and closing < stop:
-                result['exitNextBar'] = True
             result.update(markPrice=closing, markAt=stamp + 300, netReturn=net_return(entry, closing))
     return result
 
 
-def update_row(row, bars, now):
-    if row['status'] not in ('pending', 'open', 'dataMissing'):
-        return row
-    # Rebuild from the immutable publication snapshot so retries and corrected
-    # or late market candles produce the same result without double-counting.
-    original = {key: row[key] for key in (
-        'id', 'symbol', 'publishedAt', 'scores', 'target', 'invalidation', 'cohort')}
-    return resolve(dict(original, status='pending'), bars, now)
+def update_symbol(rows, bars, now):
+    """Model one position per ticker independently in each scorecard cohort."""
+    occupied = {}
+    for row in sorted(rows, key=lambda item: (item['publishedAt'], item['id'])):
+        cohort = row['cohort']
+        earlier = occupied.get(cohort)
+        if earlier and (earlier['status'] in ACTIVE or earlier['exitAt'] > row['publishedAt']):
+            for key in ('entryPrice', 'entryAt', 'profitExitPrice', 'markPrice', 'markAt', 'netReturn', 'exitPrice', 'exitAt'):
+                row.pop(key, None)
+            row['status'] = 'skippedOpen'
+        elif row['status'] in ACTIVE or row['status'] == 'target':
+            row.update(update_row(row, bars, now))
+            occupied[cohort] = row

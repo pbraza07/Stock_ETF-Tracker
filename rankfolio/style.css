@@ -175,3 +175,7 @@ button.entryBadge::after{content:'›';padding-left:5px;font-size:.9rem}
 .performanceScroll td{min-width:86px}.performanceScroll small{font-size:.72rem}
 .performanceComparison{margin:12px 0}.performanceComparison summary{cursor:pointer;font-weight:600}
 .performanceTabs button{min-width:0;flex:1;padding:6px 4px;white-space:normal}
+
+.performanceTiles button.tile{cursor:pointer;text-align:center;color:inherit}
+.performanceTiles button.tile:hover{border-color:#17756e;background:#e8f5f2}
+.performanceDialog{width:min(940px,calc(100% - 24px));max-width:none;max-height:85vh;overflow:auto}
