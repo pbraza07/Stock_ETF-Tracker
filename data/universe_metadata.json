@@ -1,19 +1,17 @@
 {
-  "refreshed_at_et": "2026-12-09T02:35:43.013824-05:00",
-  "refreshed_at_display_et": "Dec 09, 2026 02:35:43 AM EST",
+  "refreshed_at_et": "2026-12-10T06:11:58.698736-05:00",
+  "refreshed_at_display_et": "Dec 10, 2026 06:11:58 AM EST",
   "timezone": "America/New_York",
   "source": "Nasdaq Stock Screener",
   "stock_market_cap_rule": "> $100B",
-  "stock_count": 164,
+  "stock_count": 165,
   "etf_count": 213,
   "added_count": 1,
-  "removed_count": 1,
+  "removed_count": 0,
   "added_symbols": [
-    "ICE"
+    "EQIX"
   ],
-  "removed_symbols": [
-    "MPC"
-  ],
+  "removed_symbols": [],
   "analyst_rating_change_count": 0,
   "analyst_rating_changes": []
 }
