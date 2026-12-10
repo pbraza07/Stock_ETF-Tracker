@@ -20,7 +20,7 @@ Closed orders|Ordens encerradas
 Net return|Retorno líquido
 No orders have closed at the profit target yet|Nenhuma ordem atingiu a meta de lucro
 Share of closed orders with a positive return after estimated costs. Open orders are excluded|Percentual de ordens encerradas com retorno positivo após custos estimados. Ordens abertas ficam de fora
-Share of filled orders that have reached the 1% net profit target so far. Open orders remain in the denominator|Percentual de ordens executadas que atingiram a meta de lucro líquido de 1%. Ordens abertas continuam na base de cálculo
+Share of filled orders that have reached their profit target so far. Open orders remain in the denominator|Percentual de ordens executadas que atingiram a meta de lucro. Ordens abertas continuam na base de cálculo
 Average return on closed orders after estimated costs|Retorno médio das ordens encerradas após custos estimados
 Published signals in this view, including signals skipped while a position in the same stock was open|Sinais publicados nesta visão, incluindo os ignorados quando já havia posição aberta na ação
 Filled orders with profit targets still outstanding|Ordens executadas com metas de lucro ainda pendentes
@@ -29,13 +29,22 @@ Net mark-to-market profit or loss on open orders, including estimated exit costs
 Realized profit plus open P/L. Portfolio return uses $1,000 allocated to each filled order, without reinvesting|Lucro realizado mais o resultado em aberto. O retorno usa US$ 1.000 por ordem executada, sem reinvestimento
 Elapsed time from entry to the fastest profitable exit. Closed orders are listed from shortest to longest|Tempo entre a entrada e a saída lucrativa mais rápida. As ordens encerradas aparecem da menor para a maior duração
 Elapsed time from entry to the slowest profitable exit. Closed orders are listed from longest to shortest|Tempo entre a entrada e a saída lucrativa mais demorada. As ordens encerradas aparecem da maior para a menor duração
-Each stock can have one open order per view. Orders stay open until the price reaches a 1% net gain after costs. The weekly target remains an entry-planning reference|Cada ação pode ter uma ordem aberta por visão. As ordens seguem abertas até o preço atingir ganho líquido de 1% após custos. A meta semanal é uma referência para planejar a entrada
+Each stock can have one open order per view. Orders at a new 52-week high target a 1% net gain. Other orders use 14-day ATR capped below nearby daily resistance, with at least 1.5× estimated reward to risk. Orders stay open until their profit target is reached. The weekly target remains an entry-planning reference|Cada ação pode ter uma ordem aberta por visão. Novas máximas de 52 semanas têm meta de ganho líquido de 1%. Outras ordens usam ATR de 14 dias, limitado abaixo da resistência diária próxima, com retorno estimado de pelo menos 1,5 vez o risco. As ordens seguem abertas até atingir sua meta. A meta semanal continua sendo uma referência para a entrada
 This is a profit-only model. The closed-order win rate excludes all open positions, including positions with unrealized losses|A simulação só encerra com lucro. A taxa de acerto exclui todas as posições abertas, inclusive com perdas não realizadas
 Estimated round-trip costs|Custos estimados de entrada e saída
 Legacy loss-closed orders removed at reset|Ordens antigas encerradas com perda removidas na reinicialização
 Latest modeled price|Último preço simulado
 Price as of|Horário do preço
 No stock orders contribute to this tile yet|Nenhuma ordem de ação compõe este indicador ainda
+Exit strategy|Estratégia de saída
+New 52-week high · 1% net|Nova máxima de 52 semanas · 1% líquido
+Daily ATR and resistance|ATR e resistência diária
+Daily target did not qualify|Meta diária não atingiu os critérios
+Previous exit rule|Regra de saída anterior
+Awaiting daily price history|Aguardando histórico diário de preços
+Prior 52-week high|Máxima anterior de 52 semanas
+Daily resistance|Resistência diária
+14-day ATR|ATR de 14 dias
 Signal Scorecard|Histórico de sinais
 Scorecard|Histórico
 Published entries and modeled outcomes|Entradas publicadas e resultados simulados

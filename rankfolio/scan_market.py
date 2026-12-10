@@ -21,14 +21,21 @@ SOURCES=[(5,'5m','60d'),(60,'60m','2y'),(1440,'1d','10y')]
 
 STOP=Event()
 
+def performance_daily(raw, now):
+    zone=ZoneInfo(raw['meta']['exchangeTimezoneName'])
+    return [(datetime.fromtimestamp(stamp,zone).date(),high,low,close)
+            for stamp,high,low,close,_ in closed_bars(raw,1440,1440,now,ohlcv=True)]
+
+
 def scan(symbol, previous_monthly=None, track_performance=False):
-    if STOP.is_set():return symbol,-1,[],{},[],{}
+    if STOP.is_set():return symbol,-1,[],{},[],{},[]
     now=time.time()
     events=[]
     frames=0
     scores={}
     weekly_bars=[]
     trade_bars={}
+    daily_bars=[]
     for source,interval,period in SOURCES:
         if STOP.is_set():break
         try:
@@ -44,6 +51,8 @@ def scan(symbol, previous_monthly=None, track_performance=False):
                     events.append(dict(e,symbol=symbol,frame=frame,score=e['rate'],
                                        id=f"{symbol}/{frame}/{e['side']}/{e['time']}"))
             if source==1440:
+                if track_performance:
+                    daily_bars=performance_daily(raw,now)
                 weekly_bars=completed_long_bars(raw,'1W',now)
                 scores['1W']=score_bars(weekly_bars)
             if source==5 and scores.get('15M'):
@@ -63,7 +72,7 @@ def scan(symbol, previous_monthly=None, track_performance=False):
         except (OSError,ValueError,KeyError,TypeError,IndexError):
             pass
     frames+=sum(bool(scores.get(frame)) for frame in ('1W','1Mo'))
-    return symbol,frames,events,scores,weekly_bars[-120:],trade_bars
+    return symbol,frames,events,scores,weekly_bars[-120:],trade_bars,daily_bars
 
 def grade_change(symbol, previous, current, now):
     fresh = [frame for frame, reading in current.items()
@@ -129,10 +138,10 @@ def main():
     candidates=[]
     monthly_scores=[score_index.get(symbol,{}).get('1Mo') for symbol in symbols]
     with ThreadPoolExecutor(max_workers=6) as pool:
-        for symbol,frames,events,scores,weekly_bars,trade_bars in pool.map(
+        for symbol,frames,events,scores,weekly_bars,trade_bars,daily_bars in pool.map(
                 scan,symbols,monthly_scores,(s in active for s in symbols)):
             if symbol in active:
-                update_symbol(orders[symbol],trade_bars,int(time.time()))
+                update_symbol(orders[symbol],trade_bars,int(time.time()),daily_bars)
             if scores:
                 previous_scores=score_index.setdefault(symbol,{})
                 detected_at=int(time.time())
@@ -169,7 +178,9 @@ def main():
     for symbol in sorted(active.difference(symbols)):
         try:
             raw=chart(symbol,'5m','60d',int(time.time()//300))
-            update_symbol(orders[symbol],observations(raw),int(time.time()))
+            now=int(time.time())
+            daily=chart(symbol,'1d','10y',now//300)
+            update_symbol(orders[symbol],observations(raw),now,performance_daily(daily,now))
         except (OSError, ValueError, KeyError, TypeError, IndexError):
             pass
     feed=STATE/'recent.json'

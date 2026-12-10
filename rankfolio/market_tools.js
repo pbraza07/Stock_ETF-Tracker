@@ -904,7 +904,7 @@ const performanceDuration=row=>{
 };
 const performanceMetrics={
  win:['Win rate','Share of closed orders with a positive return after estimated costs. Open orders are excluded.'],
- hit:['Target-hit rate','Share of filled orders that have reached the 1% net profit target so far. Open orders remain in the denominator.'],
+ hit:['Target-hit rate','Share of filled orders that have reached their profit target so far. Open orders remain in the denominator.'],
  average:['Average net return','Average return on closed orders after estimated costs.'],
  sample:['Signal sample','Published signals in this view, including signals skipped while a position in the same stock was open.'],
  open:['Open trades','Filled orders with profit targets still outstanding.'],
@@ -923,6 +923,11 @@ function performanceScores(row){
  return ['1W','1D','1H'].map(frame=>frame+' '+(Number.isFinite(row.scores?.[frame])
    ?format.format(row.scores[frame]):'—')).join(' · ');
 }
+function performanceExitStrategy(row){
+ if(row.profitStrategy==='yearHigh')return 'New 52-week high · 1% net';
+ if(row.profitStrategy==='daily')return Number.isFinite(row.profitExitPrice)?'Daily ATR and resistance':'Daily target did not qualify';
+ return completedPerformance.has(row.status)?'Previous exit rule':'Awaiting daily price history';
+}
 function performanceOrderDetails(row){
  const status=performanceStatuses[row.status]||'Data pending';
  const field=(label,value)=>'<div><dt>'+label+'</dt><dd>'+value+'</dd></div>';
@@ -930,7 +935,10 @@ function performanceOrderDetails(row){
  details+=field('Technical scores',esc(performanceScores(row)));
  if(Number.isFinite(row.entryPrice)){
    details+=field('Trade price',esc(money(row.entryPrice)))+field('Time opened',performanceDate(row.entryAt))+
-     field('1% profit exit price',esc(money(row.profitExitPrice)));
+     field('Profit exit price',esc(money(row.profitExitPrice)))+field('Exit strategy',performanceExitStrategy(row));
+   if(Number.isFinite(row.priorYearHigh))details+=field('Prior 52-week high',esc(money(row.priorYearHigh)));
+   if(Number.isFinite(row.dailyResistance))details+=field('Daily resistance',esc(money(row.dailyResistance)));
+   if(Number.isFinite(row.dailyAtr))details+=field('14-day ATR',esc(money(row.dailyAtr)));
    if(completedPerformance.has(row.status)){
      details+=field('Profit exit price',esc(money(row.exitPrice)))+field('Time closed',performanceDate(row.exitAt))+
        field('Order duration',esc(performanceDuration(row)));
@@ -1012,15 +1020,15 @@ function renderEntryPerformance(){
        '<br><small>'+esc(money(row.exitPrice))+' · '+date(row.exitAt)+'</small>'):'';
    return '<tr><th scope="row">'+esc(row.symbol)+'</th><td>'+date(row.publishedAt)+'</td><td>'+esc(scores)+'</td><td>'+
      esc(money(row.entryPrice))+(row.entryAt?'<br><small>'+date(row.entryAt)+'</small>':'')+'</td><td>'+
-     esc(money(row.profitExitPrice))+'</td><td>'+esc(performanceStatuses[row.status]||'Data pending')+outcome+'</td></tr>';
+     esc(money(row.profitExitPrice))+(row.entryPrice?'<br><small>'+performanceExitStrategy(row)+'</small>':'')+'</td><td>'+esc(performanceStatuses[row.status]||'Data pending')+outcome+'</td></tr>';
  }).join('');
  const results=rows?'<div class="performanceScroll" tabindex="0" role="region" aria-label="Signal outcomes">'+
    '<table><thead><tr><th scope="col">Ticker</th><th scope="col">Published</th><th scope="col">Technical scores</th>'+
-   '<th scope="col">First modeled entry</th><th scope="col">1% profit exit price</th><th scope="col">Outcome after costs</th></tr></thead>'+
+   '<th scope="col">First modeled entry</th><th scope="col">Profit exit price</th><th scope="col">Outcome after costs</th></tr></thead>'+
    '<tbody>'+rows+'</tbody></table></div>':'<p role="status">No signals in this view yet.</p>';
  settingsPanel.innerHTML=top+summary+comparisonBody+comparison+results+
    (forecasts.length>entryPerformanceLimit?'<button id="moreEntryPerformance">Show more signals</button>':'')+
-   '<details class="performanceComparison"><summary>How outcomes are measured</summary><p class="small">Each stock can have one open order per view. Orders stay open until the price reaches a 1% net gain after costs. The weekly target remains an entry-planning reference.</p>'+
+   '<details class="performanceComparison"><summary>How outcomes are measured</summary><p class="small">Each stock can have one open order per view. Orders at a new 52-week high target a 1% net gain. Other orders use 14-day ATR capped below nearby daily resistance, with at least 1.5× estimated reward to risk. Orders stay open until their profit target is reached. The weekly target remains an entry-planning reference.</p>'+
    '<p class="small">This is a profit-only model. The closed-order win rate excludes all open positions, including positions with unrealized losses.</p>'+
    '<p class="small">Estimated round-trip costs: '+esc(data.costBps)+' basis points. Legacy loss-closed orders removed at reset: '+esc(data.removedLossOrders??0)+'.</p></details>'+
    (entryPerformanceError?'<p role="status">The latest update could not load. Showing the last available scorecard.</p>':'');
