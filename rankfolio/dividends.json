@@ -6,7 +6,7 @@
   "historical": false,
   "payDate": "2026-11-16",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 1.07
@@ -52,13 +52,13 @@
   "trailingCash": 6.6
  },
  "ACWI": {
-  "amount": 1.00972,
+  "amount": 1.009719,
   "exDate": "2026-06-15",
   "frequency": "Semiannual",
   "historical": false,
   "payDate": "2026-06-18",
   "payments": 2,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 2.245
@@ -70,7 +70,7 @@
   "historical": false,
   "payDate": "2026-12-21",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 4.4
@@ -82,19 +82,19 @@
   "historical": false,
   "payDate": "2027-01-01",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 6.8
  },
  "AIA": {
-  "amount": 0.51454,
+  "amount": 0.514539,
   "exDate": "2026-06-15",
   "frequency": "Semiannual",
   "historical": false,
   "payDate": "2026-06-18",
   "payments": 2,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 2.14
@@ -106,7 +106,7 @@
   "historical": false,
   "payDate": "2026-03-31",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 0.095
@@ -118,7 +118,7 @@
   "historical": false,
   "payDate": "2026-12-10",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 2.05
@@ -136,13 +136,13 @@
   "trailingCash": 0
  },
  "AMGN": {
-  "amount": 2.52,
-  "exDate": "2026-11-20",
+  "amount": 2.64,
+  "exDate": "2027-02-12",
   "frequency": "Quarterly",
   "historical": false,
-  "payDate": "2026-12-11",
+  "payDate": "2027-03-05",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 10.08
@@ -180,13 +180,13 @@
   "status": "none"
  },
  "ASML": {
-  "amount": 1.78145,
+  "amount": 2.095824,
   "exDate": "2026-10-27",
   "frequency": "Quarterly",
   "historical": false,
   "payDate": "2026-11-04",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 7.91216
@@ -198,7 +198,7 @@
   "historical": false,
   "payDate": "2026-09-30",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 2.6
@@ -306,7 +306,7 @@
   "historical": false,
   "payDate": "2026-12-04",
   "payments": 12,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 2.129
@@ -342,7 +342,7 @@
   "historical": false,
   "payDate": "2026-12-31",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 1.26
@@ -416,13 +416,13 @@
   "status": "none"
  },
  "BSVO": {
-  "amount": 0.35394,
+  "amount": 0.3539387,
   "exDate": "2025-12-16",
   "frequency": "Annual",
   "historical": false,
   "payDate": "2025-12-18",
   "payments": 1,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 0.354
@@ -518,7 +518,7 @@
   "historical": false,
   "payDate": "2026-12-30",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 11.3
@@ -554,7 +554,7 @@
   "historical": false,
   "payDate": "2026-12-04",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 35.71
@@ -606,7 +606,7 @@
   "historical": false,
   "payDate": "2027-01-20",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 1.67
@@ -726,7 +726,7 @@
   "historical": false,
   "payDate": "2026-09-30",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 0.739
@@ -948,13 +948,13 @@
   "trailingCash": 4.3
  },
  "DVY": {
-  "amount": 1.32914,
+  "amount": 1.329141,
   "exDate": "2026-09-15",
   "frequency": "Quarterly",
   "historical": false,
   "payDate": "2026-09-18",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 5.341
@@ -1038,7 +1038,7 @@
   "historical": false,
   "payDate": "2026-12-16",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 20.64
@@ -1098,7 +1098,7 @@
   "historical": false,
   "payDate": "2025-12-19",
   "payments": 1,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 0.156
@@ -1116,13 +1116,13 @@
   "trailingCash": 4.4
  },
  "EUFN": {
-  "amount": 1.13682,
+  "amount": 1.136816,
   "exDate": "2026-06-15",
   "frequency": "Semiannual",
   "historical": false,
   "payDate": "2026-06-18",
   "payments": 2,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 1.653
@@ -1326,7 +1326,7 @@
   "historical": false,
   "payDate": "2026-09-30",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 1.75
@@ -1354,7 +1354,7 @@
   "historical": false,
   "payDate": "2026-06-30",
   "payments": 2,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 0.13
@@ -1378,7 +1378,7 @@
   "historical": false,
   "payDate": "2026-09-30",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 1.521
@@ -1426,7 +1426,7 @@
   "historical": false,
   "payDate": "2026-12-30",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 3.25
@@ -1462,7 +1462,7 @@
   "historical": false,
   "payDate": "2026-12-14",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 0.87
@@ -1474,7 +1474,7 @@
   "historical": false,
   "payDate": "2026-12-14",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 0.87
@@ -1486,7 +1486,7 @@
   "historical": false,
   "payDate": "2026-09-30",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 1.547
@@ -1852,13 +1852,13 @@
   "trailingCash": 1.653
  },
  "IMCV": {
-  "amount": 0.51794,
+  "amount": 0.517938,
   "exDate": "2026-09-15",
   "frequency": "Quarterly",
   "historical": false,
   "payDate": "2026-09-18",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 1.826
@@ -1882,7 +1882,7 @@
   "historical": true,
   "payDate": "2024-09-01",
   "payments": null,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 0
@@ -1906,7 +1906,7 @@
   "historical": false,
   "payDate": "2026-09-25",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 2.003
@@ -1946,7 +1946,7 @@
   "historical": false,
   "payDate": "2026-09-18",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 0.919
@@ -2114,7 +2114,7 @@
   "historical": false,
   "payDate": "2025-12-18",
   "payments": 1,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 0.523
@@ -2150,7 +2150,7 @@
   "historical": false,
   "payDate": "2026-09-25",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 2.449
@@ -2174,7 +2174,7 @@
   "historical": false,
   "payDate": "2026-12-01",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 0.88
@@ -2226,7 +2226,7 @@
   "historical": false,
   "payDate": "2026-12-17",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 6.4
@@ -2274,7 +2274,7 @@
   "historical": false,
   "payDate": "2027-01-06",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 1.18
@@ -2310,7 +2310,7 @@
   "historical": false,
   "payDate": "2026-09-24",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 4.41
@@ -2346,7 +2346,7 @@
   "historical": false,
   "payDate": "2026-12-31",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 2.86
@@ -2406,7 +2406,7 @@
   "historical": false,
   "payDate": "2026-12-22",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 2.1
@@ -2518,7 +2518,7 @@
   "historical": false,
   "payDate": "2026-10-29",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 0.24
@@ -2542,7 +2542,7 @@
   "historical": false,
   "payDate": "2027-03-11",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 3.71
@@ -2566,7 +2566,7 @@
   "historical": false,
   "payDate": "2026-10-29",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 0.565
@@ -2634,7 +2634,7 @@
   "historical": false,
   "payDate": "2026-12-23",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 0.76
@@ -2670,7 +2670,7 @@
   "historical": false,
   "payDate": "2026-09-30",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 1.977
@@ -2706,7 +2706,7 @@
   "historical": false,
   "payDate": "2026-09-22",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 0.513
@@ -2742,7 +2742,7 @@
   "historical": false,
   "payDate": "2026-06-29",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 0.635
@@ -2786,7 +2786,7 @@
   "historical": false,
   "payDate": "2027-01-06",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 5.8625
@@ -2810,7 +2810,7 @@
   "historical": false,
   "payDate": "2026-09-25",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 0.753
@@ -2858,7 +2858,7 @@
   "historical": false,
   "payDate": "2026-09-25",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 0.967
@@ -2922,7 +2922,7 @@
   "historical": true,
   "payDate": "2025-09-26",
   "payments": null,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 0
@@ -2982,7 +2982,7 @@
   "historical": false,
   "payDate": "2026-12-17",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 3.65
@@ -3018,19 +3018,19 @@
   "historical": false,
   "payDate": "2026-10-08",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 3.091
  },
  "QVAL": {
-  "amount": 0.24147,
+  "amount": 0.2414726,
   "exDate": "2026-09-28",
   "frequency": "Quarterly",
   "historical": false,
   "payDate": "2026-09-30",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 0.879
@@ -3054,7 +3054,7 @@
   "historical": false,
   "payDate": "2026-09-30",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 0.68
@@ -3066,7 +3066,7 @@
   "historical": false,
   "payDate": "2026-12-03",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 3.76
@@ -3096,13 +3096,13 @@
   "trailingCash": 1.529
  },
  "RING": {
-  "amount": 0.52641,
+  "amount": 0.526407,
   "exDate": "2026-06-15",
   "frequency": "Semiannual",
   "historical": false,
   "payDate": "2026-06-18",
   "payments": 2,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 0.903
@@ -3250,7 +3250,7 @@
   "historical": false,
   "payDate": "2026-11-27",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 2.49
@@ -3374,7 +3374,7 @@
   "historical": false,
   "payDate": "2025-12-26",
   "payments": 1,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 1.105
@@ -3412,13 +3412,13 @@
   "status": "none"
  },
  "SNY": {
-  "amount": 2.41895,
+  "amount": 2.422477,
   "exDate": "2026-05-04",
   "frequency": "Annual",
   "historical": false,
   "payDate": "2026-06-03",
   "payments": 1,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 2.41895
@@ -3448,13 +3448,13 @@
   "trailingCash": 0.12996
  },
  "SOXX": {
-  "amount": 0.10835,
+  "amount": 0.325046,
   "exDate": "2026-09-15",
   "frequency": "Quarterly",
   "historical": false,
   "payDate": "2026-09-18",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 0.417332
@@ -3654,7 +3654,7 @@
   "historical": false,
   "payDate": "2027-01-07",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 2.96
@@ -3750,7 +3750,7 @@
   "historical": false,
   "payDate": "2027-03-11",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 4.23
@@ -3814,7 +3814,7 @@
   "historical": false,
   "payDate": "2026-11-10",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 5.78
@@ -3974,7 +3974,7 @@
   "historical": false,
   "payDate": "2026-09-25",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 3.503
@@ -4062,7 +4062,7 @@
   "historical": false,
   "payDate": "2026-09-22",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 3.721
@@ -4086,7 +4086,7 @@
   "historical": false,
   "payDate": "2026-12-17",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 0.6
@@ -4134,7 +4134,7 @@
   "historical": false,
   "payDate": "2027-01-04",
   "payments": 4,
-  "provider": "Stock Analysis",
+  "provider": "Nasdaq",
   "status": "reported",
   "trailingAsOf": "2026-12-10",
   "trailingCash": 0.9775
