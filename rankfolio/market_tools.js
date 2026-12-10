@@ -885,7 +885,7 @@ function summarizePerformance(rows){
  const realized=completed.reduce((sum,row)=>sum+row.netReturn*10,0);
  const marked=opened.filter(row=>Number.isFinite(row.netReturn));
  const unrealized=marked.reduce((sum,row)=>sum+row.netReturn*10,0);
- return {sample:rows.length,closed:completed.length,open:opened.length,filled,completed,realized,unrealized,
+ return {sample:rows.length,closed:completed.length,open:opened.length,filled,completed,opened,realized,unrealized,
    completeMarks:marked.length===opened.length,
    winRate:completed.length?completed.filter(row=>row.netReturn>0).length/completed.length:null,
    targetRate:filled?completed.length/filled:null,
@@ -898,7 +898,7 @@ function performancePercent(value,fraction=false){
 }
 const performanceDate=t=>Number.isFinite(t)?esc(changeTime.format(t*1000)):'—';
 const performanceDuration=row=>{
- if(!row)return '—';
+ if(!row||!Number.isFinite(row.exitAt)||!Number.isFinite(row.entryAt))return '—';
  const minutes=Math.floor((row.exitAt-row.entryAt)/60);
  return [Math.floor(minutes/1440)+'d',Math.floor(minutes%1440/60)+'h',minutes%60+'m'].filter(x=>!/^0[dh]$/.test(x)).join(' ');
 };
@@ -918,24 +918,54 @@ const entryPerformanceDialog=document.createElement('dialog');
 entryPerformanceDialog.className='strategyDialog performanceDialog';
 entryPerformanceDialog.setAttribute('aria-labelledby','performanceMetricTitle');
 document.body.append(entryPerformanceDialog);
+function performanceScores(row){
+ const format=new Intl.NumberFormat(rankfolioLocale,{maximumFractionDigits:2});
+ return ['1W','1D','1H'].map(frame=>frame+' '+(Number.isFinite(row.scores?.[frame])
+   ?format.format(row.scores[frame]):'—')).join(' · ');
+}
+function performanceOrderDetails(row){
+ const status=performanceStatuses[row.status]||'Data pending';
+ const field=(label,value)=>'<div><dt>'+label+'</dt><dd>'+value+'</dd></div>';
+ let details=field('Published',performanceDate(row.publishedAt));
+ details+=field('Technical scores',esc(performanceScores(row)));
+ if(Number.isFinite(row.entryPrice)){
+   details+=field('Trade price',esc(money(row.entryPrice)))+field('Time opened',performanceDate(row.entryAt))+
+     field('1% profit exit price',esc(money(row.profitExitPrice)));
+   if(completedPerformance.has(row.status)){
+     details+=field('Profit exit price',esc(money(row.exitPrice)))+field('Time closed',performanceDate(row.exitAt))+
+       field('Order duration',esc(performanceDuration(row)));
+   }else if(row.status==='open'){
+     details+=field('Latest modeled price',esc(money(row.markPrice)))+field('Price as of',performanceDate(row.markAt));
+   }
+   if(row.status==='open'||completedPerformance.has(row.status)){
+     details+=field('Net return',esc(performancePercent(row.netReturn)))+
+       field(row.status==='open'?'Open P/L':'Realized profit',esc(money(Number.isFinite(row.netReturn)?row.netReturn*10:null)));
+   }
+ }
+ return '<li class="performanceOrder"><header><strong>'+esc(row.symbol)+'</strong><span>'+esc(status)+'</span></header>'+
+   '<dl>'+details+'</dl></li>';
+}
 function showPerformanceMetric(key){
  const metric=performanceMetrics[key];
  if(!metric||!entryPerformanceData)return;
  const rows=entryPerformanceData.rows.filter(row=>row.cohort===entryPerformanceView);
  const stats=summarizePerformance(rows);
- const closed=stats.completed.slice();
- if(key==='longest')closed.reverse();
- const included=key==='sample'?rows.length:key==='open'||key==='unrealized'?stats.open:
-   key==='combined'||key==='hit'?stats.filled:stats.closed;
- const orders=key==='shortest'||key==='longest'?(
-   closed.length?'<div class="performanceScroll" tabindex="0" role="region" aria-label="Closed orders"><table><thead><tr>'+
-   ['Ticker','Trade price','Profit exit price','Net return','Time opened','Time closed','Order duration'].map(label=>'<th scope="col">'+label+'</th>').join('')+
-   '</tr></thead><tbody>'+closed.map(row=>'<tr><th scope="row">'+esc(row.symbol)+'</th><td>'+esc(money(row.entryPrice))+
-   '</td><td>'+esc(money(row.exitPrice))+'</td><td>'+esc(performancePercent(row.netReturn))+'</td><td>'+performanceDate(row.entryAt)+
-   '</td><td>'+performanceDate(row.exitAt)+'</td><td>'+esc(performanceDuration(row))+'</td></tr>').join('')+'</tbody></table></div>':
-   '<p>No orders have closed at the profit target yet.</p>'):'';
+ const recent=(a,b)=>b.publishedAt-a.publishedAt;
+ let orders;
+ switch(key){
+   case 'sample': orders=rows.slice().sort(recent);break;
+   case 'open':
+   case 'unrealized': orders=stats.opened.slice().sort(recent);break;
+   case 'combined':
+   case 'hit': orders=[...stats.completed,...stats.opened].sort(recent);break;
+   case 'shortest': orders=stats.completed;break;
+   case 'longest': orders=stats.completed.slice().reverse();break;
+   default: orders=stats.completed.slice().sort(recent);
+ }
+ const list=orders.length?'<ul class="performanceOrders">'+orders.map(performanceOrderDetails).join('')+'</ul>':
+   '<p>No stock orders contribute to this tile yet.</p>';
  entryPerformanceDialog.innerHTML='<form method="dialog"><button class="strategyClose" aria-label="Close">×</button></form>'+
-   '<h2 id="performanceMetricTitle">'+metric[0]+'</h2><p>'+metric[1]+'</p><p><strong>Sample size</strong> '+included+'</p>'+orders;
+   '<h2 id="performanceMetricTitle">'+metric[0]+'</h2><p>'+metric[1]+'</p><p><strong>Sample size</strong> '+orders.length+'</p>'+list;
  entryPerformanceDialog.showModal();
 }
 
@@ -976,8 +1006,7 @@ function renderEntryPerformance(){
    }).join('')+'</tbody></table></div></details>':'';
  const rows=forecasts.slice(0,entryPerformanceLimit).map(row=>{
    const date=t=>Number.isFinite(t)?esc(changeTime.format(t*1000)):'—';
-   const scores=['1W','1D','1H'].map(frame=>frame+' '+(Number.isFinite(row.scores?.[frame])
-     ?new Intl.NumberFormat(rankfolioLocale,{maximumFractionDigits:2}).format(row.scores[frame]):'—')).join(' · ');
+   const scores=performanceScores(row);
    const outcome=(row.status==='open'||completedPerformance.has(row.status))&&Number.isFinite(row.netReturn)?'<br><strong>'+esc(performancePercent(row.netReturn))+'</strong>'+
      (row.status==='open'?'<small> · Mark to market</small>':
        '<br><small>'+esc(money(row.exitPrice))+' · '+date(row.exitAt)+'</small>'):'';

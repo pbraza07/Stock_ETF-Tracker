@@ -33,6 +33,9 @@ Each stock can have one open order per view. Orders stay open until the price re
 This is a profit-only model. The closed-order win rate excludes all open positions, including positions with unrealized losses|A simulação só encerra com lucro. A taxa de acerto exclui todas as posições abertas, inclusive com perdas não realizadas
 Estimated round-trip costs|Custos estimados de entrada e saída
 Legacy loss-closed orders removed at reset|Ordens antigas encerradas com perda removidas na reinicialização
+Latest modeled price|Último preço simulado
+Price as of|Horário do preço
+No stock orders contribute to this tile yet|Nenhuma ordem de ação compõe este indicador ainda
 Signal Scorecard|Histórico de sinais
 Scorecard|Histórico
 Published entries and modeled outcomes|Entradas publicadas e resultados simulados

@@ -179,3 +179,10 @@ button.entryBadge::after{content:'›';padding-left:5px;font-size:.9rem}
 .performanceTiles button.tile{cursor:pointer;text-align:center;color:inherit}
 .performanceTiles button.tile:hover{border-color:#17756e;background:#e8f5f2}
 .performanceDialog{width:min(940px,calc(100% - 24px));max-width:none;max-height:85vh;overflow:auto}
+
+.performanceOrders{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:10px}
+.performanceOrder{border:1px solid #dce6e4;border-radius:10px;padding:10px 12px;min-width:0}
+.performanceOrder header{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.performanceOrder header span,.performanceOrder dt{font-size:.8rem;color:#465861}
+.performanceOrder dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:8px 12px;margin:8px 0 0}
+.performanceOrder dd{margin:2px 0 0;font-size:.88rem;overflow-wrap:anywhere}
