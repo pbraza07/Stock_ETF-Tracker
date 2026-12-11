@@ -5,6 +5,8 @@ from math import floor, isfinite
 from statistics import mean
 from zoneinfo import ZoneInfo
 
+from technical_score import WEIGHTS
+
 EASTERN = ZoneInfo("America/New_York")
 LOOKBACK = 20
 ENTRY_MIN_SCORE = 75
@@ -159,6 +161,8 @@ def entry_confirmation(symbol, previous, current, detected_at, weekly_bars=(), *
     scores = {frame: reading["score"] for frame in ENTRY_FRAMES
               if (reading := readings.get(frame)) and reading["time"] >= context["expected"][frame]}
     weighted = round(sum(scores[f]*w for f, w in ENTRY_WEIGHTS.items())/100, 2) if len(scores)==6 else None
+    current_rules = weighted is not None and all(readings[frame].get("weights") == WEIGHTS for frame in ENTRY_FRAMES)
     return dict(kind="entry", symbol=symbol, time=detected_at, trigger=trigger,
+                entryRules="six-frame-v1" if current_rules else None,
                 id=event_id, exitPlan=plan,
                 scores=scores, weightedScore=weighted, entryChecks=context.get("entryChecks"))

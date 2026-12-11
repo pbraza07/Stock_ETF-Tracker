@@ -25,7 +25,7 @@ def record(event, published, cohort):
     return {
         'id': event['id'], 'symbol': event['symbol'], 'publishedAt': published,
         'scores': event.get('scores') or {}, 'weightedScore': event.get('weightedScore'),
-        'entryChecks': event.get('entryChecks'), 'target': (event.get('exitPlan') or {}).get('target'),
+        'entryChecks': event.get('entryChecks'), 'entryRules': event.get('entryRules'), 'target': (event.get('exitPlan') or {}).get('target'),
         'invalidation': event['trigger']['level'], 'cohort': cohort, 'status': 'pending',
     }
 
