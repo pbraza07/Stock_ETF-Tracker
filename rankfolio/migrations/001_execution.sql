@@ -44,4 +44,9 @@ CREATE TABLE IF NOT EXISTS rankfolio.broker_order (
     average_fill_price numeric CHECK (average_fill_price > 0),
     updated_at timestamptz NOT NULL DEFAULT now()
 );
+CREATE TABLE IF NOT EXISTS rankfolio.remembered_device (
+    token_hash text PRIMARY KEY,
+    owner_id text NOT NULL REFERENCES rankfolio.broker_connection(owner_id) ON DELETE CASCADE,
+    expires_at timestamptz NOT NULL
+);
 COMMIT;
