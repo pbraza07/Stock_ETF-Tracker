@@ -802,7 +802,7 @@ function renderEntryTrackerResults(){
    }).join('');
    const empty=scoreIndexLoaded?(entryTrackerSector?'No current stocks in this status for the selected sector.':
      'No current stocks in this status.'):scoreIndexError?'Entry data is unavailable.':'Loading entries…';
-   return section((state==='confirmed'?'Entry Confirmed':'Watch Entry')+(scoreIndexLoaded?' ('+items.length+')':''),rows,empty);
+   return section((state==='confirmed'?'V2 Entry Confirmed':'V2 Watch Entry')+(scoreIndexLoaded?' ('+items.length+')':''),rows,empty);
  }).join('');
  const confirmations=(gradeHistoryEvents||[]).filter(event=>event.kind==='entry'&&event.time>now-86400&&
    Number.isFinite(event.trigger?.time)&&symbols.has(event.symbol)&&entryPerformanceData&&!livePositions.get(event.symbol)?.open&&!skippedEntryIds.has(event.id)).sort((a,b)=>b.time-a.time);
@@ -812,7 +812,27 @@ function renderEntryTrackerResults(){
  const emptyRecent=gradeHistoryError?'Recent confirmations could not load.':gradeHistoryEvents?
    (entryTrackerSector?'No confirmations in the past 24 hours for the selected sector.':
      'No confirmations recorded in the past 24 hours.'):'Loading recent confirmations…';
- const html=section('Recent confirmations',recent,emptyRecent)+primary;
+ const ledger=entryPerformanceData;
+ const performance=[
+   ['V1','v1-live','three-frame-v1'],
+   ['V2','live','six-frame-v1'],
+ ].map(([version,cohort,rules])=>{
+   if(!ledger)return section(version+' · Modeled performance','',entryPerformanceError?'Performance data could not load.':'Loading performance…');
+   const records=ledger.rows.filter(record=>record.cohort===cohort&&record.entryRules===rules&&symbols.has(record.symbol));
+   const stats=summarizePerformance(records);
+   const pending=records.filter(record=>['pending','dataMissing'].includes(record.status)).length;
+   const recentRows=records.filter(record=>record.publishedAt>now-86400&&record.status!=='skippedOpen')
+     .sort((a,b)=>b.publishedAt-a.publishedAt).map(record=>{
+       const status=record.status==='target'?'Target hit':record.status==='open'?'Open':'Awaiting modeled data';
+       const result=Number.isFinite(record.netReturn)?' · '+performancePercent(record.netReturn):'';
+       return row(record.symbol,time(record.publishedAt)+' · '+status+result);
+     }).join('');
+   const totals='<p class="small">'+stats.filled+' entries · '+pending+' pending · '+stats.open+' open · '+stats.closed+' closed</p>'+
+     '<p class="small">Realized '+esc(money(stats.realized))+' · Open P/L '+esc(money(stats.completeMarks?stats.unrealized:null))+'</p>';
+   return '<section><h3>'+version+' · Modeled performance</h3>'+totals+
+     (recentRows?'<ul class="gradeHistoryList">'+recentRows+'</ul>':'<p class="small">No confirmations in the past 24 hours.</p>')+'</section>';
+ }).join('');
+ const html=performance+section('Recent V2 confirmations',recent,emptyRecent)+primary;
  if(target.dataset.rendered===html)return;
  const active=document.activeElement;
  const group=[...target.children].indexOf(active?.closest('section'));
@@ -1150,7 +1170,7 @@ function loadEntryPerformance(){
      drawSignalDetail();
      entryPerformanceError=false;
    })
-   .catch(()=>{entryPerformanceError=true})
+   .catch(()=>{entryPerformanceError=true;renderEntryTrackerResults()})
    .finally(()=>{
      entryPerformanceRequest=null;
      if(settingsOpen&&settingsView==='entryPerformance')renderEntryPerformance();
