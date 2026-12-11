@@ -1,15 +1,22 @@
 {
-  "refreshed_at_et": "2026-12-10T13:48:52.253080-05:00",
-  "refreshed_at_display_et": "Dec 10, 2026 01:48:52 PM EST",
+  "refreshed_at_et": "2026-12-11T00:25:01.947141-05:00",
+  "refreshed_at_display_et": "Dec 11, 2026 12:25:01 AM EST",
   "timezone": "America/New_York",
   "source": "Nasdaq Stock Screener",
   "stock_market_cap_rule": "> $100B",
-  "stock_count": 165,
+  "stock_count": 159,
   "etf_count": 213,
   "added_count": 0,
-  "removed_count": 0,
+  "removed_count": 6,
   "added_symbols": [],
-  "removed_symbols": [],
+  "removed_symbols": [
+    "BNS",
+    "EQIX",
+    "MRNA",
+    "MRSH",
+    "RIO",
+    "SNOW"
+  ],
   "analyst_rating_change_count": 0,
   "analyst_rating_changes": []
 }
