@@ -13,13 +13,34 @@ from entry_setup import entry_confirmation, entry_context
 from entry_performance import ACTIVE, COST_PER_SIDE, LEDGER_FILE, entry_blocked, observations, record, reset_ledger, update_symbol
 from market_clock import CLOSE_GRACE, INTERVAL, OFFSET
 from quotes import chart
-from technical_score import SCORE_FRAMES, completed_long_bars, long_scorecard, monthly_history, score_bars, scorecard
-from trade_signals import FRAMES, closed_bars, analyze
+from technical_score import SCORE_FRAMES, completed_long_bars, long_scorecard, monthly_history, overhead_resistance, score_bars, scorecard
+from trade_signals import FRAMES, closed_bars, analyze, ema
 
 STATE=Path(os.getenv('RF_STATE','signal-data'))
 SOURCES=[(5,'5m','60d'),(60,'60m','2y'),(1440,'1d','10y')]
 
 STOP=Event()
+
+SECTOR_ETFS = {
+    'communication services': 'XLC', 'consumer cyclical': 'XLY', 'consumer discretionary': 'XLY',
+    'consumer defensive': 'XLP', 'consumer staples': 'XLP', 'energy': 'XLE',
+    'financial services': 'XLF', 'financials': 'XLF', 'healthcare': 'XLV', 'health care': 'XLV',
+    'industrials': 'XLI', 'technology': 'XLK', 'information technology': 'XLK',
+    'basic materials': 'XLB', 'materials': 'XLB', 'real estate': 'XLRE', 'utilities': 'XLU',
+}
+
+
+def benchmark_direction(symbol, now):
+    try:
+        raw = chart(symbol, '1d', '3mo', now//300)
+        closes = [close for _, close in closed_bars(raw,1440,1440,now)]
+        if len(closes) < 21:
+            return None
+        trend = ema(closes,20)
+        return closes[-1] > trend[-1] > trend[-2]
+    except (OSError, ValueError, KeyError, TypeError, IndexError):
+        return None
+
 
 def performance_daily(raw, now):
     zone=ZoneInfo(raw['meta']['exchangeTimezoneName'])
@@ -36,6 +57,7 @@ def scan(symbol, previous_monthly=None, track_performance=False):
     weekly_bars=[]
     trade_bars={}
     daily_bars=[]
+    daily_highs=[]
     for source,interval,period in SOURCES:
         if STOP.is_set():break
         try:
@@ -53,6 +75,7 @@ def scan(symbol, previous_monthly=None, track_performance=False):
             if source==1440:
                 if track_performance:
                     daily_bars=performance_daily(raw,now)
+                daily_highs=[bar[1] for bar in closed_bars(raw,1440,1440,now,ohlcv=True)][-60:]
                 weekly_bars=completed_long_bars(raw,'1W',now)
                 scores['1W']=score_bars(weekly_bars)
             if source==5 and scores.get('15M'):
@@ -63,7 +86,7 @@ def scan(symbol, previous_monthly=None, track_performance=False):
                 break
         except (OSError,ValueError,KeyError,TypeError,IndexError):pass
     month_start=datetime.fromtimestamp(now, ZoneInfo('America/New_York')).replace(day=1,hour=0,minute=0,second=0,microsecond=0)
-    if previous_monthly and previous_monthly['time']>=month_start.timestamp():
+    if previous_monthly and previous_monthly.get('weights') and previous_monthly['time']>=month_start.timestamp():
         scores['1Mo']=previous_monthly
     elif not STOP.is_set():
         try:
@@ -71,6 +94,13 @@ def scan(symbol, previous_monthly=None, track_performance=False):
             scores['1Mo']=long_scorecard(monthly,'1Mo',now)
         except (OSError,ValueError,KeyError,TypeError,IndexError):
             pass
+    entry = (scores.get('15M') or {}).get('entry')
+    daily = scores.get('1D')
+    if entry and entry.get('close') and daily and daily_highs:
+        price = entry['close']
+        resistance = overhead_resistance(daily_highs, price)
+        entry['entryChecks'] = dict(atrPct=100*daily['atr']/price, resistance=resistance,
+                                    roomPct=100*(resistance/price-1) if resistance else None)
     frames+=sum(bool(scores.get(frame)) for frame in ('1W','1Mo'))
     return symbol,frames,events,scores,weekly_bars[-120:],trade_bars,daily_bars
 
@@ -79,6 +109,9 @@ def grade_change(symbol, previous, current, now):
              if reading and (previous.get(frame) or {}).get('time',0)<reading['time']]
     if not fresh:
         return None
+    if any(reading and (prior := previous.get(frame)) and prior.get('weights') != reading.get('weights')
+           for frame, reading in current.items()):
+        return None  # Establish a baseline before reporting changes under new weights.
     before = {f:r['score'] for f,r in previous.items() if r}
     after = before | {f:r['score'] for f,r in current.items()
              if r and r['time'] >= (previous.get(f) or {}).get('time',0)}
@@ -105,7 +138,9 @@ def main():
         print('Outside an automatic scan window');return
     STATE.mkdir(parents=True,exist_ok=True)
     with (Path(__file__).resolve().parents[1]/'data/market_snapshot.csv').open() as f:
-        symbols=sorted({r['Symbol'] for r in csv.DictReader(f) if r['Type']=='Stock'})
+        sectors={r['Symbol']: SECTOR_ETFS.get(r['Sector'].strip().lower())
+                 for r in csv.DictReader(f) if r['Type']=='Stock'}
+    symbols=sorted(sectors)
     last=STATE/'status.json'
     previous=json.loads(last.read_text()) if last.exists() else {}
     scan_slot=started//INTERVAL if market_session and started % INTERVAL >= OFFSET else None
@@ -136,6 +171,9 @@ def main():
         orders.setdefault(row['symbol'],[]).append(row)
     active={symbol for symbol,rows in orders.items() if any(row['status'] in ACTIVE for row in rows)}
     candidates=[]
+    benchmarks = sorted({'SPY', 'QQQ'} | {etf for etf in sectors.values() if etf})
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        directions = dict(zip(benchmarks, pool.map(benchmark_direction, benchmarks, [started]*len(benchmarks))))
     monthly_scores=[score_index.get(symbol,{}).get('1Mo') for symbol in symbols]
     with ThreadPoolExecutor(max_workers=6) as pool:
         for symbol,frames,events,scores,weekly_bars,trade_bars,daily_bars in pool.map(
@@ -145,6 +183,13 @@ def main():
             if scores:
                 previous_scores=score_index.setdefault(symbol,{})
                 detected_at=int(time.time())
+                entry = (scores.get('15M') or {}).get('entry')
+                if entry:
+                    sector_etf = sectors[symbol]
+                    entry.setdefault('entryChecks', {}).update(
+                        market={etf: directions.get(etf) for etf in ('SPY', 'QQQ', sector_etf) if etf},
+                        sectorETF=sector_etf,
+                    )
                 grade_event=grade_change(symbol,previous_scores,scores,detected_at)
                 entry_event=entry_confirmation(symbol,previous_scores,scores,detected_at,weekly_bars) if market_session else None
                 symbol_orders=orders.get(symbol, ())

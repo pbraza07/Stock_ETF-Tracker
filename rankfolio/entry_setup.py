@@ -8,7 +8,8 @@ from zoneinfo import ZoneInfo
 EASTERN = ZoneInfo("America/New_York")
 LOOKBACK = 20
 ENTRY_MIN_SCORE = 75
-ENTRY_FRAMES = ("1H", "1D", "30M", "15M", "1W", "1Mo")
+ENTRY_WEIGHTS = {"1H": 25, "1D": 25, "30M": 20, "15M": 15, "1W": 10, "1Mo": 5}
+ENTRY_FRAMES = tuple(ENTRY_WEIGHTS)
 
 
 @lru_cache(maxsize=8)
@@ -155,7 +156,9 @@ def entry_confirmation(symbol, previous, current, detected_at, weekly_bars=(), *
         return None
     context = readings["15M"]["entry"]
     plan = weekly_exit_plan(context.get("close"), trigger["level"], weekly_bars, detected_at)
+    scores = {frame: reading["score"] for frame in ENTRY_FRAMES
+              if (reading := readings.get(frame)) and reading["time"] >= context["expected"][frame]}
+    weighted = round(sum(scores[f]*w for f, w in ENTRY_WEIGHTS.items())/100, 2) if len(scores)==6 else None
     return dict(kind="entry", symbol=symbol, time=detected_at, trigger=trigger,
                 id=event_id, exitPlan=plan,
-                scores={frame: readings[frame]["score"] for frame in ENTRY_FRAMES
-                        if (readings.get(frame) or {}).get("time", 0) >= context["expected"][frame]})
+                scores=scores, weightedScore=weighted, entryChecks=context.get("entryChecks"))

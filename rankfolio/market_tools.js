@@ -226,7 +226,8 @@ function scoreReadings(symbol){
    return [frame,current&&(!cached||current.time>=cached.time)?current:cached];
  });
 }
-const entryFrames=['1H','1D','30M','15M','1W','1Mo'];
+const entryWeights={'1H':25,'1D':25,'30M':20,'15M':15,'1W':10,'1Mo':5};
+const entryFrames=Object.keys(entryWeights);
 const entryMinScore=75;
 const entryNames={confirmed:'ENTRY CONFIRMED',watch:'WATCH ENTRY',none:'NO ENTRY SETUP',pending:'DATA PENDING',position:'POSITION OPEN'};
 function evaluateEntry(readings,now){
@@ -237,6 +238,8 @@ function evaluateEntry(readings,now){
    const fresh=score!==null&&reading.time>=context?.expected?.[frame];
    return {frame,reading,score,fresh,passed:fresh&&Math.round(score)>=70};
  });
+ const weightedScore=checks.every(c=>c.fresh)?
+   Math.round(checks.reduce((total,c)=>total+c.score*entryWeights[c.frame],0))/100:null;
  const bullish=checks.filter(c=>c.passed).length;
  const missing=checks.filter(c=>!c.fresh).map(c=>c.frame+' grade needs its latest completed bar.');
  if(!context||now>=context.expires)missing.push('Waiting for the latest 15M entry data.');
@@ -251,7 +254,7 @@ function evaluateEntry(readings,now){
  const rank=state==='confirmed'?({5:'STRONG ENTRY',6:'PREMIUM ENTRY'})[bullish]:
    bullish===3?'MONITORING':undefined;
  const cause=bullish+'/6 timeframes are Buy or Strong Buy. '+(waiting[0]||'The 1H and 1D scores are 75+ and the 15M breakout is holding.');
- return {state,rank,cause,checks,missing:[...waiting,...missing],context};
+ return {state,rank,cause,checks,missing:[...waiting,...missing],context,weightedScore};
 }
 function entryResult(symbol){
  const {open,closedAt}=livePositions.get(symbol)||{};
@@ -299,9 +302,25 @@ entryDialog.className='strategyDialog entryDialog';
 entryDialog.setAttribute('aria-labelledby','entryTitle');
 entryDialog.innerHTML='<form method="dialog"><button class="strategyClose" aria-label="Close entry details">×</button></form><h2 id="entryTitle"></h2><div id="entryBreakdown"></div>';
 document.body.append(entryDialog);
+function entryContextDetails(context, weightedScore){
+ const assessment=context?.entryChecks;
+ const score=Number.isFinite(weightedScore)?weightedScore+'/100':'Awaiting six current scores';
+ if(!assessment)return '<p>Weighted entry score · '+score+'</p>';
+ const {atrPct,roomPct,resistance,market,sectorETF}=assessment;
+ const atr=Number.isFinite(atrPct)?atrPct.toFixed(2)+'% daily ATR · '+
+   (atrPct>=1?'At least 1% daily range':atrPct*Math.sqrt(5)>=1?'1% within estimated five-day range':'Below 1% estimated five-day range'):'Unavailable';
+ const room=Number.isFinite(roomPct)?roomPct.toFixed(2)+'% to '+money(resistance)+' · '+
+   (roomPct>=1?'At least 1% room':'Less than 1% room'):Number.isFinite(atrPct)?'No overhead swing high found in the last 60 daily bars':'Unavailable';
+ const benchmarks=Object.entries(market||{}).map(([symbol,bullish])=>symbol+' '+(bullish===null?'unavailable':bullish?'supportive':'not supportive'));
+ if(!sectorETF)benchmarks.push('Sector benchmark unavailable');
+ return '<p>Weighted entry score · '+score+'</p><dl>'+
+   '<dt>Volatility (ATR14)</dt><dd>'+esc(atr)+'</dd>'+
+   '<dt>Market direction</dt><dd>'+esc(benchmarks.join(' · '))+'</dd>'+
+   '<dt>Resistance distance</dt><dd>'+esc(room)+'</dd></dl>';
+}
 function renderEntryDetail(){
  const {stock}=entryDialog.dataset;
- const {state,rank,cause,checks,missing,context}=entryResult(stock);
+ const {state,rank,cause,checks,missing,context,weightedScore}=entryResult(stock);
  if(state==='position'||!checks?.length){
    $('entryTitle').textContent=stock;
    $('entryBreakdown').innerHTML='<span class="entryBadge '+state+'">'+(rank||entryNames[state])+'</span><p>'+esc(cause)+'</p>';
@@ -318,13 +337,13 @@ function renderEntryDetail(){
    ' · Target uses one 14-week ATR above the confirmation close, capped just below the nearest high from the past 13 completed weeks. The plan is saved at confirmation.</p>':'';
  $('entryTitle').textContent=stock+' entry setup';
  $('entryBreakdown').innerHTML='<span class="entryBadge '+state+'">'+(rank||entryNames[state])+'</span>'+
-   exitDetails+'<h3>Why this status</h3><p>'+esc(cause)+'</p>'+
+   exitDetails+entryContextDetails(context,weightedScore)+'<h3>Why this status</h3><p>'+esc(cause)+'</p>'+
    (event?'<p class="small">'+(context.trigger?'15M breakout at ':'Breakout failed at ')+esc(chartTime(event.time))+
      ' · closed '+esc(money(event.close))+' · level '+esc(money(event.level))+'</p>':'')+
    '<h3>Conditions</h3><ul class="entryConditions">'+checks.map(({frame,reading,score,fresh,passed})=>{
      const grade=score===null?'No grade':scoreGrade(Math.round(score))[0]+' · '+score+'/100';
      const status=!fresh?'Data pending':passed?'Bullish':'Below Buy';
-     return '<li><strong>'+frame+'</strong><span>'+esc(grade)+'</span><b>'+status+'</b>'+
+     return '<li><strong>'+frame+' ('+entryWeights[frame]+'%)</strong><span>'+esc(grade)+'</span><b>'+status+'</b>'+
        (reading?.time?'<small>Bar closed '+esc(chartTime(reading.time))+'</small>':'')+'</li>';
    }).join('')+'</ul>'+
    '<p><strong>Entry level</strong> '+esc(money(context?.level))+'</p>'+
@@ -369,11 +388,13 @@ function scoreBox(symbol,expanded=false){
  const [label,tone]=scoreGrade(score);
  const summary='<span class="technicalGrade '+tone+'"><small>Technical grade</small><strong>'+label+' · '+score+'/100</strong><small>'+available.length+'/'+readings.length+' selected timeframes scored</small></span>';
  if(!expanded)return summary;
- const weights=Object.entries(scoreWeights);
+
  return summary+'<p class="small">Selected timeframes count equally. Scores measure technical conditions on closed bars. Missing volume is scored as neutral.</p>'+readings.map(([frame,r])=>{
    if(!r)return '<p>'+frame+' · Insufficient data</p>';
    const n=Math.round(r.score),[grade,color]=scoreGrade(n);
-   return '<details class="scoreBreakdown"><summary class="'+color+'">'+frame+' · '+grade+' · '+n+'/100</summary><p class="small">Bar closed '+esc(chartTime(r.time))+'</p><dl>'+weights.map(([name,weight])=>'<dt>'+name+' ('+weight+'%)</dt><dd>'+esc(r.components[name]??'Unavailable')+'</dd>').join('')+'</dl></details>';
+   const weights=Object.entries(r.weights||scoreWeights);
+   const dmi=Number.isFinite(r.adx)?'<p class="small">ADX '+r.adx+' · '+'+DI '+r.plusDI+' · −DI '+r.minusDI+'</p>':'';
+   return '<details class="scoreBreakdown"><summary class="'+color+'">'+frame+' · '+grade+' · '+n+'/100</summary><p class="small">Bar closed '+esc(chartTime(r.time))+'</p>'+dmi+'<dl>'+weights.map(([name,weight])=>'<dt>'+name+' ('+weight+'%)</dt><dd>'+esc(r.components[name]??'Unavailable')+'</dd>').join('')+'</dl></details>';
  }).join('');
 }
 const strategyNames={call:'Covered Call',put:'Cash-Secured Put'};
@@ -756,8 +777,8 @@ function renderEntryTrackerResults(){
  const symbols=new Set(Object.keys(data.stocks).filter(symbol=>
    !entryTrackerSector||data.stocks[symbol].sector===entryTrackerSector).sort());
  for(const symbol of symbols){
-   const {state,context,cause}=entryResult(symbol);
-   if(state==='confirmed'||state==='watch')current[state].push({symbol,context,cause});
+   const {state,context,cause,weightedScore}=entryResult(symbol);
+   if(state==='confirmed'||state==='watch')current[state].push({symbol,context,cause,weightedScore});
  }
  const stamp=monitorStatus?.finished;
  $('entryScanSummary').textContent=(stamp?'Latest scan · '+changeTime.format(stamp*1000)+'. ':'')+
@@ -769,11 +790,11 @@ function renderEntryTrackerResults(){
  const section=(title,rows,empty)=>'<section><h3>'+title+'</h3>'+
    (rows?'<ul class="gradeHistoryList">'+rows+'</ul>':'<p class="small">'+empty+'</p>')+'</section>';
  const primary=Object.entries(current).map(([state,items])=>{
-   const rows=items.map(({symbol,context,cause})=>{
+   const rows=items.sort((a,b)=>(b.weightedScore??-1)-(a.weightedScore??-1)).map(({symbol,context,cause,weightedScore})=>{
      const trigger=context?.trigger;
      const info=trigger?time(trigger.time)+' · Closed '+money(trigger.close)+' · Level '+money(trigger.level):
        'Entry level '+money(context?.level)+' · '+cause;
-     return row(symbol,info,entryBadge(symbol));
+     return row(symbol,(Number.isFinite(weightedScore)?'Weighted score '+weightedScore+'/100 · ':'')+info,entryBadge(symbol));
    }).join('');
    const empty=scoreIndexLoaded?(entryTrackerSector?'No current stocks in this status for the selected sector.':
      'No current stocks in this status.'):scoreIndexError?'Entry data is unavailable.':'Loading entries…';

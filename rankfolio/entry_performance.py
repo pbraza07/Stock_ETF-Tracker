@@ -24,7 +24,8 @@ def observations(raw):
 def record(event, published, cohort):
     return {
         'id': event['id'], 'symbol': event['symbol'], 'publishedAt': published,
-        'scores': event.get('scores') or {}, 'target': (event.get('exitPlan') or {}).get('target'),
+        'scores': event.get('scores') or {}, 'weightedScore': event.get('weightedScore'),
+        'entryChecks': event.get('entryChecks'), 'target': (event.get('exitPlan') or {}).get('target'),
         'invalidation': event['trigger']['level'], 'cohort': cohort, 'status': 'pending',
     }
 
