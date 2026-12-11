@@ -203,3 +203,7 @@ initial = json.dumps(payload, allow_nan=False, separators=(',', ':')).replace('<
 app_script = (OUT/'app.js').read_text().replace("fetch('market.json').then(r=>{if(!r.ok)throw Error();return r.json()})", 'Promise.resolve(' + initial + ')')
 script = '\n'.join([(OUT/'i18n.js').read_text(), (OUT/'language.js').read_text(), app_script, (OUT/'market_tools.js').read_text()])
 (OUT/'index.html').write_text(page.replace('</body>', '<script>' + script + '</script></body>'))
+
+callback_dir = OUT / 'api' / 'schwab'
+callback_dir.mkdir(parents=True, exist_ok=True)
+shutil.copy(Path(__file__).with_name('schwab_callback.html'), callback_dir / 'callback.html')

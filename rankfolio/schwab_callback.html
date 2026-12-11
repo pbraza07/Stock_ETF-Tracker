@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><title>RankFolio Schwab connection</title><h1>RankFolio Schwab connection</h1><p id="status">Start at the connection link to authorize your account.</p><a href="https://rankfolio-quotes.onrender.com/api/schwab/connect">Connect to Schwab</a><script>
+const params=new URLSearchParams(location.search);
+history.replaceState(null,'',location.pathname);
+if(params.has('error'))document.querySelector('#status').textContent='Schwab authorization was declined.';
+else if(params.get('code') && params.get('state')){
+ const form=document.createElement('form');
+ form.method='POST';
+ form.action='https://rankfolio-quotes.onrender.com/api/schwab/callback';
+ for(const name of ['code','state']){
+  const field=document.createElement('input');
+  field.type='hidden';field.name=name;field.value=params.get(name);form.append(field);
+ }
+ document.body.append(form);form.submit();
+}
+</script></html>
