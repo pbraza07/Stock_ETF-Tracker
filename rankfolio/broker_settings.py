@@ -1,0 +1,141 @@
+"""Schwab authorization storage and first-party account settings."""
+import base64
+import hashlib
+import hmac
+import html
+import json
+import os
+import re
+import subprocess
+import time
+from decimal import Decimal, InvalidOperation
+from http.cookies import SimpleCookie
+from urllib.parse import parse_qs
+
+PATH = '/api/schwab/settings'
+ORIGIN = 'https://rankfolio-quotes.onrender.com'
+SECTORS = ('Basic Materials', 'Consumer Discretionary', 'Consumer Staples', 'Energy',
+           'Finance', 'Health Care', 'Industrials', 'Real Estate', 'Technology',
+           'Telecommunications', 'Utilities')
+
+def secret():
+    return bytes.fromhex(os.environ['RF_BROKER_STORAGE_KEY'])
+
+def digest(purpose, value):
+    return hmac.new(secret(), (purpose + ':' + value).encode(), hashlib.sha256).hexdigest()
+
+def seal(value):
+    # The versioned envelope contains nonce, authentication tag and ciphertext.
+    script = """const c=require('node:crypto'),fs=require('node:fs');
+const iv=c.randomBytes(12), key=Buffer.from(process.env.RF_BROKER_STORAGE_KEY,'hex');
+const cipher=c.createCipheriv('aes-256-gcm',key,iv);
+const data=Buffer.concat([cipher.update(fs.readFileSync(0)),cipher.final()]);
+process.stdout.write(Buffer.concat([Buffer.from([1]),iv,cipher.getAuthTag(),data]).toString('hex'));"""
+    return subprocess.run(['node','-e',script], input=json.dumps(value), text=True,
+                          capture_output=True, check=True, timeout=5).stdout
+
+def sql(statement):
+    result = subprocess.run(['psql','--dbname',os.environ['DATABASE_URL'],'-XqAt',
+                             '--set','ON_ERROR_STOP=1'],input=statement,text=True,
+                            capture_output=True,check=True,timeout=12)
+    return result.stdout.strip()
+
+def persist(tokens, account):
+    if not tokens.get('refresh_token') or not tokens.get('access_token'):
+        raise ValueError('Incomplete grant')
+    account_hash = account['hashValue']
+    if not account_hash:
+        raise ValueError('Empty account')
+    owner = digest('account', account_hash)
+    encrypted = seal(dict(tokens, received_at=int(time.time())))
+    encrypted_hash = seal(account_hash)
+    sql(f"""INSERT INTO rankfolio.broker_connection
+        (owner_id,encrypted_credentials,encrypted_account_hash,last_account_read)
+        VALUES ('{owner}',decode('{encrypted}','hex'),decode('{encrypted_hash}','hex'),now())
+        ON CONFLICT(owner_id) DO UPDATE SET encrypted_credentials=excluded.encrypted_credentials,
+        encrypted_account_hash=excluded.encrypted_account_hash,last_account_read=now(),
+        reconnect_required=false;""")
+    return owner
+
+def cookie(owner):
+    payload = owner + '.' + str(int(time.time()) + 7*86400)
+    return '__Host-rfowner=' + payload + '.' + digest('session',payload) + '; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=604800'
+
+def identity(handler):
+    try:
+        token = SimpleCookie(handler.headers.get('Cookie',''))['__Host-rfowner'].value
+        owner, expiry, sig = token.split('.')
+        if (re.fullmatch('[0-9a-f]{64}',owner) and int(expiry)>time.time()
+                and hmac.compare_digest(sig,digest('session',owner+'.'+expiry))):
+            return owner
+    except (ValueError, KeyError):
+        pass
+
+def settings(owner):
+    value = sql(f"""SELECT json_build_object('mode',sizing_mode,'shares',shares,'dollars',dollars,
+        'symbols',symbols,'sectors',sectors,'live',enabled_at IS NOT NULL)
+        FROM rankfolio.trading_settings WHERE owner_id='{owner}';""")
+    return json.loads(value) if value else dict(mode='shares',shares=1,dollars=10000,symbols=[],sectors=[],live=False)
+
+def save(owner, fields):
+    mode = fields['mode'][0]
+    shares = int(fields['shares'][0])
+    dollars = Decimal(fields['dollars'][0])
+    symbols = list(dict.fromkeys(s.upper().strip() for s in fields.get('symbols',[''])[0].split(',') if s.strip()))
+    sectors = list(dict.fromkeys(fields.get('sector',[])))
+    if (mode not in ('shares','dollars') or not 0<shares<=2147483647 or
+        not dollars.is_finite() or not 0<dollars<=Decimal('999999999999.99') or dollars.as_tuple().exponent < -2 or
+        any(not re.fullmatch(r'[A-Z][A-Z0-9.\-]{0,14}',s) for s in symbols) or
+        any(s not in SECTORS for s in sectors)):
+        raise ValueError('Invalid settings')
+    def array(values):
+        return 'ARRAY['+','.join("'"+s+"'" for s in values)+']::text[]'
+    enabled = 'now()' if fields.get('live')==['on'] else 'NULL'
+    sql(f"""INSERT INTO rankfolio.trading_settings AS s
+        (owner_id,sizing_mode,shares,dollars,symbols,sectors,enabled_at)
+        VALUES ('{owner}','{mode}',{shares},{dollars:f},{array(symbols)},{array(sectors)},{enabled})
+        ON CONFLICT(owner_id) DO UPDATE SET sizing_mode=excluded.sizing_mode,shares=excluded.shares,
+        dollars=excluded.dollars,symbols=excluded.symbols,sectors=excluded.sectors,
+        enabled_at=CASE WHEN excluded.enabled_at IS NULL THEN NULL ELSE coalesce(s.enabled_at,excluded.enabled_at) END;""")
+
+def page(handler, status, body):
+    document = ('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+         '<title>RankFolio trading settings</title><style>body{font:17px system-ui;max-width:38rem;margin:auto;padding:1.4rem;color:#17252b}label{display:block;margin:.6rem 0}input,select,button{font:inherit}button{padding:.55rem 1rem}</style>'
+         '<h1>RankFolio trading settings</h1>'+body+'<p><a href="https://rankfolio.onrender.com">Return to RankFolio</a></p></html>').encode()
+    handler.send_response(status)
+    for key,value in [('Content-Type','text/html; charset=utf-8'),('Cache-Control','no-store'),
+                      ('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'"),
+                      ('Referrer-Policy','no-referrer'),('Content-Length',str(len(document)))]:
+        handler.send_header(key,value)
+    handler.end_headers()
+    handler.wfile.write(document)
+
+def dashboard(handler):
+    owner = identity(handler)
+    if not owner:
+        return page(handler,401,'<p>Connect your Schwab account to load its saved settings.</p><a href="/api/schwab/connect">Connect to Schwab</a>')
+    saved = ''
+    try:
+        if handler.command=='POST':
+            if handler.headers.get('Origin')!=ORIGIN:
+                return page(handler,403,'Open this dashboard to save settings.')
+            length=int(handler.headers.get('Content-Length','0'))
+            if not 0<length<=8192:
+                return page(handler,400,'Invalid form size.')
+            save(owner,parse_qs(handler.rfile.read(length).decode(),max_num_fields=30))
+            saved='<p role="status">Trading settings saved on the server.</p>'
+        p=settings(owner)
+    except (ValueError,KeyError,InvalidOperation):
+        return page(handler,400,'Check the order size, symbols and sectors and try again.')
+    except (OSError,subprocess.SubprocessError):
+        return page(handler,503,'RankFolio could not access the saved settings. Please retry.')
+    options=''.join(f'<option value="{v}" {"selected" if p["mode"]==v else ""}>{label}</option>' for v,label in [('shares','Whole shares'),('dollars','Investment dollars')])
+    checks=''.join(f'<label><input type="checkbox" name="sector" value="{s}" {"checked" if s in p["sectors"] else ""}> {s}</label>' for s in SECTORS)
+    return page(handler,200,saved+f"""<p>Schwab authorization saved. Automatic order routing is inactive.</p>
+        <form method="post"><label>Size each order by <select name="mode">{options}</select></label>
+        <label>Whole shares <input name="shares" type="number" min="1" required value="{p['shares'] or 1}"></label>
+        <label>Investment dollars <input name="dollars" type="number" step=".01" min=".01" required value="{p['dollars'] or 10000}"></label>
+        <label>Stock symbols <input name="symbols" value="{html.escape(', '.join(p['symbols']),quote=True)}"></label>
+        <fieldset><legend>Eligible sectors</legend>{checks}</fieldset><p>A confirmed entry must match a selected symbol or sector.</p>
+        <label><input type="checkbox" name="live" {'checked' if p['live'] else ''}> Request live trading</label>
+        <button>Save trading settings</button></form>""")
