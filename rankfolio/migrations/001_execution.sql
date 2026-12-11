@@ -49,4 +49,5 @@ CREATE TABLE IF NOT EXISTS rankfolio.remembered_device (
     owner_id text NOT NULL REFERENCES rankfolio.broker_connection(owner_id) ON DELETE CASCADE,
     expires_at timestamptz NOT NULL
 );
+ALTER TABLE rankfolio.trading_settings ADD COLUMN IF NOT EXISTS versions text[] NOT NULL DEFAULT ARRAY['V2'];
 COMMIT;
