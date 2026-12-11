@@ -727,7 +727,7 @@ function renderTradingSettings(){
  let prefs={};
  try{prefs=JSON.parse(localStorage.getItem(tradePreferenceKey))||{}}catch{}
  const sectors=[...new Set(Object.values(data.stocks).map(stock=>stock.sector).filter(Boolean))].sort();
- settingsPanel.innerHTML=settingsTabs()+'<h2>Trading settings</h2><strong style="color:#aa2020">Live order routing: Disconnected</strong><p><a href="https://rankfolio-quotes.onrender.com/api/schwab/settings">Open Schwab account settings</a> to connect Schwab and save your order size, symbols, sectors and live-trading preference on the server.</p><h3>Device preview</h3>'+
+ settingsPanel.innerHTML=settingsTabs()+'<h2>Trading settings</h2>'+liveTradeStatus+'<p><a href="https://rankfolio-quotes.onrender.com/api/schwab/settings">Open Schwab account settings</a> to connect Schwab and save your order size, symbols, sectors and live-trading preference on the server.</p><h3>Device preview</h3>'+
  '<form id="tradePrefs"><div class="gradeHistoryControls"><label>Size each order by<select name="mode"><option value="dollars">Investment dollars (USD)</option><option value="shares">Whole shares</option></select></label>'+
  '<label><span id="sizeUnit"></span><input name="size" type="number" required></label>'+
  '<label>Stock symbols, separated by commas<input name="symbols" placeholder="AAPL, MSFT"></label></div>'+
@@ -756,20 +756,24 @@ function renderTradingSettings(){
  form.onsubmit=event=>{event.preventDefault();const tickers=symbols();if(tickers.some(symbol=>!Object.hasOwn(data.stocks,symbol))){fields.symbols.setCustomValidity('Choose symbols from the RankFolio stock list.');fields.symbols.reportValidity();return}
  try{localStorage.setItem(tradePreferenceKey,JSON.stringify({...sizes,versions:new FormData(form).getAll('version'),mode:fields.mode.value,symbols:tickers,sectors:selectedSectors(),live:fields.live.checked}));form.querySelector('[role=status]').textContent='Device preview saved.'}catch{form.querySelector('[role=status]').textContent='Unable to save settings on this device.'}};
 }
-let entryTrackerSector='';
+let entryTrackerSector='', entryTrackerVersion='V2';
+const liveTradeStatus='<p role="status" style="color:#aa2020;font-weight:700">Live trading disabled · Order router inactive</p>';
 function renderEntryTracker(){
  const sectors=[...new Set(Object.values(data.stocks).map(stock=>stock.sector).filter(Boolean))].sort();
  const options=sectors.map(sector=>'<option value="'+esc(sector)+'"'+
    (sector===entryTrackerSector?' selected':'')+'>'+esc(sector)+'</option>').join('');
- settingsPanel.innerHTML=settingsTabs()+'<h2>Entry Tracker</h2><p class="small" id="entryScanSummary"></p>'+
+ settingsPanel.innerHTML=settingsTabs()+'<h2>Entry Tracker</h2>'+liveTradeStatus+'<p class="small" id="entryScanSummary"></p>'+
    '<div class="gradeHistoryControls"><label>Sector<select id="entryTrackerSector"><option value="">All sectors</option>'+
-   options+'</select></label></div>'+
+   options+'</select></label><label>Entry strategy<select id="entryTrackerVersion">'+
+   ['V1','V2'].map(v=>'<option'+(v===entryTrackerVersion?' selected':'')+'>'+v+'</option>').join('')+
+   '</select></label></div>'+
    '<div class="monitorActions"><button id="refreshEntryTracker">Refresh entries</button></div><div id="entryTrackerResults"></div>';
  renderEntryTrackerResults();
 }
 settingsPanel.addEventListener('change',event=>{
- if(event.target.id!=='entryTrackerSector')return;
- entryTrackerSector=event.target.value;
+ if(event.target.id==='entryTrackerVersion')entryTrackerVersion=event.target.value;
+ else if(event.target.id==='entryTrackerSector')entryTrackerSector=event.target.value;
+ else return;
  renderEntryTrackerResults();
 });
 function renderEntryTrackerResults(){
@@ -832,7 +836,23 @@ function renderEntryTrackerResults(){
    return '<section><h3>'+version+' · Modeled performance</h3>'+totals+
      (recentRows?'<ul class="gradeHistoryList">'+recentRows+'</ul>':'<p class="small">No confirmations in the past 24 hours.</p>')+'</section>';
  }).join('');
- const html=performance+section('Recent V2 confirmations',recent,emptyRecent)+primary;
+ const legacyRows=(entryPerformanceData?.rows||[]).filter(r=>r.cohort==='v1-live'&&r.entryRules==='three-frame-v1'&&symbols.has(r.symbol)&&r.status!=='skippedOpen');
+ const legacyRecent=legacyRows.filter(r=>r.publishedAt>now-86400).sort((a,b)=>b.publishedAt-a.publishedAt)
+   .map(r=>row(r.symbol,'Confirmed '+time(r.publishedAt))).join('');
+ const legacyPositions=new Set(legacyRows.filter(r=>['open','pending','dataMissing'].includes(r.status)).map(r=>r.symbol));
+ const legacy={confirmed:[],watch:[]};
+ for(const symbol of symbols){
+   const reading=publishedScores?.[symbol]?.['15M']?.v1Tracker;
+   const context=reading?.context;
+   if(!context||context.invalidated||now>=context.expires||legacyPositions.has(symbol))continue;
+   legacy[reading.confirmed?'confirmed':'watch'].push(row(symbol,'Breakout level '+money(context.level)));
+ }
+ const legacyCurrent=Object.entries(legacy).map(([state,rows])=>section(
+   (state==='confirmed'?'V1 Entry Confirmed':'V1 Watch Entry')+' ('+rows.length+')',
+   rows.join(''),'No current V1 stocks in this status.')).join('');
+ const html=performance+(entryTrackerVersion==='V1'
+   ? section('Recent V1 confirmations',legacyRecent,entryPerformanceData?'No V1 confirmations in the past 24 hours.':'Loading V1 confirmations…')+legacyCurrent
+   : section('Recent V2 confirmations',recent,emptyRecent)+primary);
  if(target.dataset.rendered===html)return;
  const active=document.activeElement;
  const group=[...target.children].indexOf(active?.closest('section'));
