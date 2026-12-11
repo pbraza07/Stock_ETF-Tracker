@@ -9,8 +9,8 @@ from zoneinfo import ZoneInfo
 
 SCORE_FRAMES = (*FRAMES, "1W", "1Mo")
 
-WEIGHTS = {'RSI':10, 'MACD':12, 'EMA 20/50/200':25, 'Relative volume':20,
-           'Bollinger Bands':5, 'Room to resistance':15, 'ADX with +DI/−DI':10, 'Stochastic RSI':3}
+WEIGHTS = {'RSI':10, 'MACD':20, 'EMA 20/50/200':20, 'Relative volume':20,
+           'Bollinger Bands':5, 'Room to resistance':15, 'ADX with +DI/−DI':5, 'Stochastic RSI':5}
 
 
 def overhead_resistance(highs, reference):
