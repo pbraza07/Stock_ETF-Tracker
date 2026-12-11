@@ -75,4 +75,13 @@ CREATE TABLE IF NOT EXISTS rankfolio.routing_signal (
     PRIMARY KEY (cohort, signal_id)
 );
 CREATE INDEX IF NOT EXISTS routing_signal_published_at ON rankfolio.routing_signal (published_at);
+CREATE TABLE IF NOT EXISTS rankfolio.routing_restart_simulation (
+    run_id text PRIMARY KEY,
+    submissions integer NOT NULL DEFAULT 0,
+    accepted_order_id bigint,
+    recovered_order_id bigint,
+    submit_pid integer,
+    recovery_pid integer,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
 COMMIT;
