@@ -192,6 +192,10 @@ def main():
             if scores:
                 previous_scores=score_index.setdefault(symbol,{})
                 detected_at=int(time.time())
+                if scores.get('15M'):
+                    context = (legacy.get('15M') or {}).get('entry')
+                    trigger = entry_setup_v1.confirmed_breakout(legacy, detected_at) if context else None
+                    scores['15M']['v1Tracker'] = dict(context=context, confirmed=bool(trigger))
                 entry = (scores.get('15M') or {}).get('entry')
                 if entry:
                     sector_etf = sectors[symbol]
