@@ -6,6 +6,7 @@ import html
 import json
 import os
 import re
+import secrets
 import subprocess
 import time
 from decimal import Decimal, InvalidOperation
@@ -57,17 +58,31 @@ def persist(tokens, account):
         reconnect_required=false;""")
     return owner
 
+DEVICE_SECONDS = 365 * 86400
+
+def device_cookie(token, age=DEVICE_SECONDS):
+    return f'__Host-rfowner={token}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age={age}'
+
 def cookie(owner):
-    payload = owner + '.' + str(int(time.time()) + 7*86400)
-    return '__Host-rfowner=' + payload + '.' + digest('session',payload) + '; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=604800'
+    token = secrets.token_hex(32)
+    sql(f"""INSERT INTO rankfolio.remembered_device (token_hash,owner_id,expires_at)
+        VALUES ('{digest("device",token)}','{owner}',now()+interval '365 days');""")
+    return device_cookie(token)
 
 def identity(handler):
     try:
         token = SimpleCookie(handler.headers.get('Cookie',''))['__Host-rfowner'].value
+        if re.fullmatch('[0-9a-f]{64}',token):
+            key = digest('device',token)
+            owner = sql(f"""UPDATE rankfolio.remembered_device SET expires_at=now()+interval '365 days'
+                WHERE token_hash='{key}' AND expires_at>now() RETURNING owner_id;""")
+            return (owner, device_cookie(token), key) if owner else None
+        # Upgrade a still-valid session issued by the previous release.
         owner, expiry, sig = token.split('.')
         if (re.fullmatch('[0-9a-f]{64}',owner) and int(expiry)>time.time()
                 and hmac.compare_digest(sig,digest('session',owner+'.'+expiry))):
-            return owner
+            header = cookie(owner)
+            return owner, header, digest('device',SimpleCookie(header)['__Host-rfowner'].value)
     except (ValueError, KeyError):
         pass
 
@@ -98,11 +113,13 @@ def save(owner, fields):
         dollars=excluded.dollars,symbols=excluded.symbols,sectors=excluded.sectors,
         enabled_at=CASE WHEN excluded.enabled_at IS NULL THEN NULL ELSE coalesce(s.enabled_at,excluded.enabled_at) END;""")
 
-def page(handler, status, body):
+def page(handler, status, body, session_cookie=None):
     document = ('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
          '<title>RankFolio trading settings</title><style>body{font:17px system-ui;max-width:38rem;margin:auto;padding:1.4rem;color:#17252b}label{display:block;margin:.6rem 0}input,select,button{font:inherit}button{padding:.55rem 1rem}</style>'
          '<h1>RankFolio trading settings</h1>'+body+'<p><a href="https://rankfolio.onrender.com">Return to RankFolio</a></p></html>').encode()
     handler.send_response(status)
+    if session_cookie:
+        handler.send_header("Set-Cookie",session_cookie)
     for key,value in [('Content-Type','text/html; charset=utf-8'),('Cache-Control','no-store'),
                       ('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'"),
                       ('Referrer-Policy','no-referrer'),('Content-Length',str(len(document)))]:
@@ -111,9 +128,13 @@ def page(handler, status, body):
     handler.wfile.write(document)
 
 def dashboard(handler):
-    owner = identity(handler)
-    if not owner:
+    try:
+        session = identity(handler)
+    except (OSError,subprocess.SubprocessError):
+        return page(handler,503,'Phone session storage is temporarily unavailable. Please retry.')
+    if not session:
         return page(handler,401,'<p>Connect your Schwab account to load its saved settings.</p><a href="/api/schwab/connect">Connect to Schwab</a>')
+    owner, header, key = session
     saved = ''
     try:
         if handler.command=='POST':
@@ -122,7 +143,11 @@ def dashboard(handler):
             length=int(handler.headers.get('Content-Length','0'))
             if not 0<length<=8192:
                 return page(handler,400,'Invalid form size.')
-            save(owner,parse_qs(handler.rfile.read(length).decode(),max_num_fields=30))
+            fields=parse_qs(handler.rfile.read(length).decode(),max_num_fields=30)
+            if fields.get('action') == ['forget']:
+                sql(f"DELETE FROM rankfolio.remembered_device WHERE token_hash='{key}';")
+                return page(handler,200,'This phone was signed out. Your account preferences remain saved.',device_cookie('',0))
+            save(owner,fields)
             saved='<p role="status">Trading settings saved on the server.</p>'
         p=settings(owner)
     except (ValueError,KeyError,InvalidOperation):
@@ -138,4 +163,6 @@ def dashboard(handler):
         <label>Stock symbols <input name="symbols" value="{html.escape(', '.join(p['symbols']),quote=True)}"></label>
         <fieldset><legend>Eligible sectors</legend>{checks}</fieldset><p>A confirmed entry must match a selected symbol or sector.</p>
         <label><input type="checkbox" name="live" {'checked' if p['live'] else ''}> Request live trading</label>
-        <button>Save trading settings</button></form>""")
+        <button>Save trading settings</button></form>
+        <p>Your settings stay saved until you edit them. <a href="/api/schwab/connect">Renew Schwab authorization</a></p>
+        <form method="post"><button name="action" value="forget">Forget this device</button></form>""",header)
