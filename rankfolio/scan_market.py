@@ -22,9 +22,9 @@ SOURCES=[(5,'5m','60d'),(60,'60m','2y'),(1440,'1d','10y')]
 STOP=Event()
 
 SECTOR_ETFS = {
-    'communication services': 'XLC', 'consumer cyclical': 'XLY', 'consumer discretionary': 'XLY',
+    'communication services': 'XLC', 'telecommunications': 'XLC', 'consumer cyclical': 'XLY', 'consumer discretionary': 'XLY',
     'consumer defensive': 'XLP', 'consumer staples': 'XLP', 'energy': 'XLE',
-    'financial services': 'XLF', 'financials': 'XLF', 'healthcare': 'XLV', 'health care': 'XLV',
+    'financial services': 'XLF', 'finance': 'XLF', 'financials': 'XLF', 'healthcare': 'XLV', 'health care': 'XLV',
     'industrials': 'XLI', 'technology': 'XLK', 'information technology': 'XLK',
     'basic materials': 'XLB', 'materials': 'XLB', 'real estate': 'XLRE', 'utilities': 'XLU',
 }
