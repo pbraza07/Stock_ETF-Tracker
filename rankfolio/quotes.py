@@ -232,5 +232,30 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+def initialize_execution_store():
+    """Install the isolated trade tables without interrupting quote availability."""
+    import subprocess
+    from pathlib import Path
+
+    database_url = os.environ.get('DATABASE_URL')
+    if not database_url:
+        print('Schwab execution storage: database configuration missing', flush=True)
+        return
+    migration = Path(__file__).with_name('migrations') / '001_execution.sql'
+    try:
+        subprocess.run(
+            ['psql', '-X', '--set', 'ON_ERROR_STOP=1', '--file', str(migration)],
+            env={**os.environ, 'PGDATABASE': database_url, 'PGCONNECT_TIMEOUT': '8'},
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30, check=True,
+        )
+    except FileNotFoundError:
+        print('Schwab execution storage: psql unavailable', flush=True)
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+        print('Schwab execution storage: migration failed', flush=True)
+    else:
+        print('Schwab execution storage: tables ready', flush=True)
+
+
 if __name__=='__main__':
+    initialize_execution_store()
     ThreadingHTTPServer(('0.0.0.0',int(os.environ.get('PORT','8001'))),Handler).serve_forever()
