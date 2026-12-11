@@ -50,4 +50,21 @@ CREATE TABLE IF NOT EXISTS rankfolio.remembered_device (
     expires_at timestamptz NOT NULL
 );
 ALTER TABLE rankfolio.trading_settings ADD COLUMN IF NOT EXISTS versions text[] NOT NULL DEFAULT ARRAY['V2'];
+CREATE TABLE IF NOT EXISTS rankfolio.routing_intent (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    owner_id text NOT NULL REFERENCES rankfolio.broker_connection(owner_id),
+    signal_id text NOT NULL,
+    symbol text NOT NULL,
+    side text NOT NULL CHECK (side IN ('BUY', 'SELL')),
+    quantity integer NOT NULL CHECK (quantity > 0),
+    limit_price numeric NOT NULL CHECK (limit_price > 0),
+    reserved_at timestamptz NOT NULL DEFAULT now(),
+    broker_order_id text,
+    broker_snapshot jsonb,
+    terminal_at timestamptz,
+    UNIQUE (owner_id, signal_id, side),
+    UNIQUE (owner_id, broker_order_id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS routing_intent_active_side
+ON rankfolio.routing_intent (owner_id, symbol, side) WHERE terminal_at IS NULL;
 COMMIT;
