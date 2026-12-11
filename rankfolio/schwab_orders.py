@@ -1,9 +1,10 @@
 """Single-leg Schwab equity orders. Persist intent before calling submit()."""
 import json
 import re
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR
 from urllib.error import HTTPError
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 API = 'https://api.schwabapi.com/trader/v1/accounts'
@@ -74,3 +75,40 @@ class EquityOrders:
         if str(order.get('orderId')) != str(order_id):
             raise ValueError('Broker order ID mismatch')
         return order
+
+    def recovery_candidates(self, reservation, *, now):
+        """Read matching orders. A match alone cannot prove who submitted it."""
+        start = datetime.fromisoformat(reservation['reserved_at'])
+        if start.tzinfo is None or now.tzinfo is None or start > now:
+            raise ValueError('Invalid reservation time')
+        end = min(now, start + timedelta(minutes=5))
+        if end <= start:
+            return []
+        stamp = lambda value: value.astimezone(timezone.utc).isoformat(timespec='milliseconds')
+        query = urlencode({'fromEnteredTime': stamp(start), 'toEnteredTime': stamp(end),
+                           'maxResults': 3000})
+        with self.open(Request(self.url + '?' + query, headers=self.headers), timeout=15) as response:
+            orders = json.load(response)
+        if not isinstance(orders, list) or len(orders) >= 3000:
+            raise ReconciliationRequired('Broker order history may be incomplete')
+        expected = limit_order(reservation['symbol'], reservation['side'],
+                               reservation['quantity'], reservation['limit_price'])
+        matches = []
+        for order in orders:
+            if (order.get('orderType') != 'LIMIT' or order.get('orderStrategyType') != 'SINGLE'
+                    or order.get('session') != expected['session']
+                    or order.get('duration') != expected['duration']
+                    or order.get('price') is None):
+                continue
+            legs = order.get('orderLegCollection', [])
+            if len(legs) != 1:
+                continue
+            leg, = legs
+            instrument = leg.get('instrument', {})
+            if (instrument.get('assetType') == 'EQUITY'
+                    and instrument.get('symbol') == reservation['symbol']
+                    and leg.get('instruction') == reservation['side']
+                    and leg.get('quantity') == reservation['quantity']
+                    and Decimal(str(order['price'])) == Decimal(expected['price'])):
+                matches.append(order)
+        return matches
