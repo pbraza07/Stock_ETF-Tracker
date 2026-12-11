@@ -67,4 +67,12 @@ CREATE TABLE IF NOT EXISTS rankfolio.routing_intent (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS routing_intent_active_side
 ON rankfolio.routing_intent (owner_id, symbol, side) WHERE terminal_at IS NULL;
+CREATE TABLE IF NOT EXISTS rankfolio.routing_signal (
+    cohort text NOT NULL CHECK (cohort IN ('v1-live', 'live')),
+    signal_id text NOT NULL,
+    published_at timestamptz NOT NULL,
+    payload jsonb NOT NULL,
+    PRIMARY KEY (cohort, signal_id)
+);
+CREATE INDEX IF NOT EXISTS routing_signal_published_at ON rankfolio.routing_signal (published_at);
 COMMIT;
