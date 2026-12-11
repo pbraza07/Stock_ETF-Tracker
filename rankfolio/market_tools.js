@@ -727,13 +727,13 @@ function renderTradingSettings(){
  let prefs={};
  try{prefs=JSON.parse(localStorage.getItem(tradePreferenceKey))||{}}catch{}
  const sectors=[...new Set(Object.values(data.stocks).map(stock=>stock.sector).filter(Boolean))].sort();
- settingsPanel.innerHTML=settingsTabs()+'<h2>Trading settings</h2><p><a href="https://rankfolio-quotes.onrender.com/api/schwab/settings">Open Schwab account settings</a> to connect Schwab and save your order size, symbols, sectors and live-trading preference on the server.</p><h3>Device preview</h3>'+
+ settingsPanel.innerHTML=settingsTabs()+'<h2>Trading settings</h2><strong style="color:#aa2020">Live order routing: Disconnected</strong><p><a href="https://rankfolio-quotes.onrender.com/api/schwab/settings">Open Schwab account settings</a> to connect Schwab and save your order size, symbols, sectors and live-trading preference on the server.</p><h3>Device preview</h3>'+
  '<form id="tradePrefs"><div class="gradeHistoryControls"><label>Size each order by<select name="mode"><option value="dollars">Investment dollars (USD)</option><option value="shares">Whole shares</option></select></label>'+
  '<label><span id="sizeUnit"></span><input name="size" type="number" required></label>'+
  '<label>Stock symbols, separated by commas<input name="symbols" placeholder="AAPL, MSFT"></label></div>'+
- '<fieldset><legend>Eligible sectors</legend>'+sectors.map(sector=>'<label style="display:block"><input type="checkbox" name="sector" value="'+esc(sector)+'"> '+esc(sector)+'</label>').join('')+'</fieldset>'+
+ '<fieldset><legend>Eligible sectors</legend><label><input type="checkbox" data-all> Select all sectors</label>'+sectors.map(sector=>'<label style="display:block"><input type="checkbox" name="sector" value="'+esc(sector)+'"> '+esc(sector)+'</label>').join('')+'</fieldset>'+
  '<p>A confirmed entry must match a selected symbol or sector. An empty filter qualifies no stocks.</p>'+
- '<label><input type="checkbox" name="live"> Request live trading</label><p>This preview is saved on this device. Open Schwab account settings above to manage your server preferences.</p>'+
+ '<fieldset><legend>Entry strategy</legend><label><input type="checkbox" name="version" value="V1"> V1 · Previous</label> <label><input type="checkbox" name="version" value="V2"> V2 · Current</label></fieldset><label><input type="checkbox" name="live"> Request live trading</label><p>This preview is saved on this device. Open Schwab account settings above to manage your server preferences.</p>'+
  '<button type="submit">Save device preview</button><p role="status"></p></form><h3>Matching confirmed entries</h3><p id="tradeMatches"></p>';
  const form=$('tradePrefs'),fields=form.elements;
  fields.mode.value=prefs.mode==='shares'?'shares':'dollars';
@@ -743,6 +743,10 @@ function renderTradingSettings(){
  fields.symbols.value=(prefs.symbols||[]).join(', ');
  fields.live.checked=prefs.live===true;
  form.querySelectorAll('[name=sector]').forEach(box=>box.checked=(prefs.sectors||[]).includes(box.value));
+ const boxes=[...form.querySelectorAll('[name=sector]')], master=form.querySelector('[data-all]');
+ function sync(){const n=boxes.filter(b=>b.checked).length;master.checked=n>0&&n===boxes.length;master.indeterminate=n>0&&n<boxes.length}
+ form.addEventListener('input',e=>{if(e.target===master)boxes.forEach(b=>b.checked=master.checked);sync()});sync();
+ form.querySelectorAll('[name=version]').forEach(b=>b.checked=(prefs.versions||['V2']).includes(b.value));
  const symbols=()=>fields.symbols.value.toUpperCase().split(',').map(s=>s.trim()).filter(Boolean);
  const selectedSectors=()=>new FormData(form).getAll('sector');
  function preview(){const tickers=symbols(),active=selectedSectors();$('tradeMatches').textContent=Object.entries(data.stocks).filter(([symbol,stock])=>(tickers.includes(symbol)||active.includes(stock.sector))&&entryResult(symbol).state==='confirmed').map(([symbol])=>symbol).join(', ')||'—'}
@@ -750,7 +754,7 @@ function renderTradingSettings(){
  fields.mode.onchange=showSize;
  form.oninput=event=>{fields.symbols.setCustomValidity('');if(event.target===fields.size&&fields.size.validity.valid)sizes[fields.mode.value]=Number(fields.size.value);preview()};
  form.onsubmit=event=>{event.preventDefault();const tickers=symbols();if(tickers.some(symbol=>!Object.hasOwn(data.stocks,symbol))){fields.symbols.setCustomValidity('Choose symbols from the RankFolio stock list.');fields.symbols.reportValidity();return}
- try{localStorage.setItem(tradePreferenceKey,JSON.stringify({...sizes,mode:fields.mode.value,symbols:tickers,sectors:selectedSectors(),live:fields.live.checked}));form.querySelector('[role=status]').textContent='Device preview saved.'}catch{form.querySelector('[role=status]').textContent='Unable to save settings on this device.'}};
+ try{localStorage.setItem(tradePreferenceKey,JSON.stringify({...sizes,versions:new FormData(form).getAll('version'),mode:fields.mode.value,symbols:tickers,sectors:selectedSectors(),live:fields.live.checked}));form.querySelector('[role=status]').textContent='Device preview saved.'}catch{form.querySelector('[role=status]').textContent='Unable to save settings on this device.'}};
 }
 let entryTrackerSector='';
 function renderEntryTracker(){
@@ -1111,7 +1115,10 @@ function renderEntryPerformance(){
    '<table><thead><tr><th scope="col">Ticker</th><th scope="col">Published</th><th scope="col">Technical scores</th>'+
    '<th scope="col">First modeled entry</th><th scope="col">Profit exit price</th><th scope="col">Outcome after costs</th></tr></thead>'+
    '<tbody>'+rows+'</tbody></table></div>':'<p role="status">No orders with complete data under the current rules.</p>';
- settingsPanel.innerHTML=top+summary+comparisonBody+comparison+results+
+ const previous=data.rows.filter(r=>r.cohort===entryPerformanceView&&!r.entryRules&&Object.keys(r.scores||{}).length===3&&['1H','1D','1W'].every(k=>Number.isFinite(r.scores[k])&&r.scores[k]>=(entryPerformanceView==='comparison'?70:75))&&['yearHigh','daily'].includes(r.profitStrategy)&&r.entryPrice>0&&(r.status==='open'||completedPerformance.has(r.status))&&Number.isFinite(r.netReturn));
+ const versionsPanel='<div class="monitorTiles">'+[['V1 · Previous three timeframes',previous],['V2 · Current six timeframes',forecasts]].map(([name,rows])=>{
+ const s=summarizePerformance(rows);return '<section class="tile"><strong>'+name+'</strong><p>'+s.filled+' entries · '+s.closed+' closed · '+s.open+' open</p><p>Realized '+money(s.realized)+' · Open P/L '+money(s.unrealized)+'</p><p>Combined '+money(s.realized+s.unrealized)+' · Average closed return '+performancePercent(s.average)+'</p></section>'}).join('')+'</div>';
+ settingsPanel.innerHTML=top+versionsPanel+summary+comparisonBody+comparison+results+
    (forecasts.length>entryPerformanceLimit?'<button id="moreEntryPerformance">Show more signals</button>':'')+
    '<details class="performanceComparison"><summary>How outcomes are measured</summary><p class="small">Each stock can have one open order per view. Orders at a new 52-week high target a 1% net gain. Other orders use 14-day ATR capped below nearby daily resistance, with at least 1.5× estimated reward to risk. Orders stay open until their profit target is reached. The weekly target remains an entry-planning reference.</p>'+
    '<p class="small">This is a profit-only model. The closed-order win rate excludes all open positions, including positions with unrealized losses.</p>'+
