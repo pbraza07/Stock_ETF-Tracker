@@ -199,7 +199,8 @@ def entry_notifications(events, now):
         messages.append((event['time'], dict(id=event['id'], symbol=symbol,
                          title=f'{symbol} · Entry confirmed',
                          body=exit_summary+f"15M closed at ${trigger['close']:,.2f} above ${trigger['level']:,.2f} at {bar_time}. "
-                              "1W, 1D and 1H are Buy or better.")))
+                              + ("1H and 1D are 75+ with at least four bullish timeframes."
+                               if "15M" in event.get("scores", {}) else "1W, 1D and 1H are Buy or better."))))
     return messages
 
 

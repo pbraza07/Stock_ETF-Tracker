@@ -226,7 +226,7 @@ function scoreReadings(symbol){
    return [frame,current&&(!cached||current.time>=cached.time)?current:cached];
  });
 }
-const entryFrames=['1W','1D','1H','15M'];
+const entryFrames=['1H','1D','30M','15M','1W','1Mo'];
 const entryMinScore=75;
 const entryNames={confirmed:'ENTRY CONFIRMED',watch:'WATCH ENTRY',none:'NO ENTRY SETUP',pending:'DATA PENDING',position:'POSITION OPEN'};
 function evaluateEntry(readings,now){
@@ -234,26 +234,24 @@ function evaluateEntry(readings,now){
  const checks=entryFrames.map(frame=>{
    const reading=readings?.[frame];
    const score=Number.isFinite(reading?.score)?reading.score:null;
-   const fresh=score!==null&&(!context||reading.time>=context.expected[frame]);
-   return {frame,reading,score,fresh,passed:fresh&&(frame==='15M'||score>=entryMinScore)};
+   const fresh=score!==null&&reading.time>=context?.expected?.[frame];
+   return {frame,reading,score,fresh,passed:fresh&&Math.round(score)>=70};
  });
+ const bullish=checks.filter(c=>c.passed).length;
  const missing=checks.filter(c=>!c.fresh).map(c=>c.frame+' grade needs its latest completed bar.');
- const waiting=checks.filter(c=>c.fresh&&!c.passed).map(c=>c.frame+' score needs '+entryMinScore+' or higher · currently '+c.score+'/100.');
- const expired=context&&now>=context.expires;
- if(!context||expired)missing.push('Waiting for the latest 15M entry data.');
- else{
-   if(!Number.isFinite(context.level))missing.push('Need 20 prior complete 15M candles and a complete trigger candle.');
-   if(!context.trigger)waiting.push(Number.isFinite(context.level)?
-     'Need a closed 15M candle above '+money(context.level)+'.':'Need a confirmed 15M breakout.');
- }
- let state='pending',cause=missing[0];
- if(!missing.length){
-   if(Math.round(checks[0].score)<70){state='none';cause='The weekly grade is below Buy (70+).'}
-   else if(context.invalidated){state='none';cause='A 15M candle closed back below the prior breakout level of '+money(context.invalidated.level)+'.'}
-   else if(!waiting.length){state='confirmed';cause='The 1W, 1D and 1H scores are all '+entryMinScore+' or higher, and the 15M breakout is holding.'}
-   else{state='watch';cause=context.trigger?'A 15M breakout is holding; higher-timeframe confirmation is pending.':'The weekly grade is bullish; the entry conditions below are still pending.'}
- }
- return {state,cause,checks,missing:[...missing,...waiting],context};
+ if(!context||now>=context.expires)missing.push('Waiting for the latest 15M entry data.');
+ if(!context||now>=context.expires||checks.some(c=>['1H','1D','15M'].includes(c.frame)&&!c.fresh)||
+    (bullish<4&&missing.length))return {state:'pending',cause:missing[0],checks,missing,context};
+ const waiting=checks.slice(0,2).filter(c=>c.score<entryMinScore)
+   .map(c=>c.frame+' score needs '+entryMinScore+' or higher · currently '+c.score+'/100.');
+ if(bullish<4)waiting.push('At least four timeframes must be Buy or Strong Buy.');
+ if(!context.trigger||!Number.isFinite(context.level))waiting.push('Need a confirmed 15M breakout.');
+ if(context.invalidated)waiting.push('The 15M breakout failed after a close below the breakout level.');
+ const state=waiting.length?(bullish>=4?'watch':'none'):'confirmed';
+ const rank=state==='confirmed'?({5:'STRONG ENTRY',6:'PREMIUM ENTRY'})[bullish]:
+   bullish===3?'MONITORING':undefined;
+ const cause=bullish+'/6 timeframes are Buy or Strong Buy. '+(waiting[0]||'The 1H and 1D scores are 75+ and the 15M breakout is holding.');
+ return {state,rank,cause,checks,missing:[...waiting,...missing],context};
 }
 function entryResult(symbol){
  const {open,closedAt}=livePositions.get(symbol)||{};
@@ -279,11 +277,11 @@ function entryBadgeTarget(symbol,state,context,showSavedPlan){
  return '';
 }
 function entryBadge(symbol,showSavedPlan=false){
- const {state,context}=entryResult(symbol);
+ const {state,context,rank}=entryResult(symbol);
  const target=entryBadgeTarget(symbol,state,context,showSavedPlan);
  return '<span class="entryBadgeSlot" data-entry-badge="'+esc(symbol)+'"'+(showSavedPlan?' data-show-saved-plan':'')+
    '><button type="button" class="entryBadge '+
-   state+'" data-entry-stock="'+esc(symbol)+'" aria-haspopup="dialog">'+entryNames[state]+'</button>'+
+   state+'" data-entry-stock="'+esc(symbol)+'" aria-haspopup="dialog">'+(rank||entryNames[state])+'</button>'+
    '<small class="entryTarget"'+(target?'':' hidden')+'>'+esc(target)+'</small></span>';
 }
 const entryFilter=document.createElement('label');
@@ -303,10 +301,10 @@ entryDialog.innerHTML='<form method="dialog"><button class="strategyClose" aria-
 document.body.append(entryDialog);
 function renderEntryDetail(){
  const {stock}=entryDialog.dataset;
- const {state,cause,checks,missing,context}=entryResult(stock);
+ const {state,rank,cause,checks,missing,context}=entryResult(stock);
  if(state==='position'||!checks?.length){
    $('entryTitle').textContent=stock;
-   $('entryBreakdown').innerHTML='<span class="entryBadge '+state+'">'+entryNames[state]+'</span><p>'+esc(cause)+'</p>';
+   $('entryBreakdown').innerHTML='<span class="entryBadge '+state+'">'+(rank||entryNames[state])+'</span><p>'+esc(cause)+'</p>';
    return;
  }
  const event=context?.trigger||context?.invalidated;
@@ -319,13 +317,13 @@ function renderEntryDetail(){
    '<p class="small">'+esc('Review by '+rankingDate(plan.reviewBy))+
    ' · Target uses one 14-week ATR above the confirmation close, capped just below the nearest high from the past 13 completed weeks. The plan is saved at confirmation.</p>':'';
  $('entryTitle').textContent=stock+' entry setup';
- $('entryBreakdown').innerHTML='<span class="entryBadge '+state+'">'+entryNames[state]+'</span>'+
+ $('entryBreakdown').innerHTML='<span class="entryBadge '+state+'">'+(rank||entryNames[state])+'</span>'+
    exitDetails+'<h3>Why this status</h3><p>'+esc(cause)+'</p>'+
    (event?'<p class="small">'+(context.trigger?'15M breakout at ':'Breakout failed at ')+esc(chartTime(event.time))+
      ' · closed '+esc(money(event.close))+' · level '+esc(money(event.level))+'</p>':'')+
    '<h3>Conditions</h3><ul class="entryConditions">'+checks.map(({frame,reading,score,fresh,passed})=>{
      const grade=score===null?'No grade':scoreGrade(Math.round(score))[0]+' · '+score+'/100';
-     const status=!fresh?'Data pending':frame==='15M'?'Bar available':passed?'Passed':'Pending';
+     const status=!fresh?'Data pending':passed?'Bullish':'Below Buy';
      return '<li><strong>'+frame+'</strong><span>'+esc(grade)+'</span><b>'+status+'</b>'+
        (reading?.time?'<small>Bar closed '+esc(chartTime(reading.time))+'</small>':'')+'</li>';
    }).join('')+'</ul>'+
@@ -345,9 +343,9 @@ function refreshEntryBadges(symbol){
  document.querySelectorAll('[data-entry-badge]').forEach(el=>{
    if(symbol&&el.dataset.entryBadge!==symbol)return;
    const button=el.firstElementChild;
-   const {state,context}=entryResult(el.dataset.entryBadge);
+   const {state,context,rank}=entryResult(el.dataset.entryBadge);
    button.className='entryBadge '+state;
-   button.textContent=entryNames[state];
+   button.textContent=(rank||entryNames[state]);
    const target=el.querySelector('.entryTarget');
    target.textContent=entryBadgeTarget(el.dataset.entryBadge,state,context,el.hasAttribute('data-show-saved-plan'));
    target.hidden=!target.textContent;
@@ -970,7 +968,7 @@ entryPerformanceDialog.setAttribute('aria-labelledby','performanceMetricTitle');
 document.body.append(entryPerformanceDialog);
 function performanceScores(row){
  const format=new Intl.NumberFormat(rankfolioLocale,{maximumFractionDigits:2});
- return ['1W','1D','1H'].map(frame=>frame+' '+(Number.isFinite(row.scores?.[frame])
+ return (Object.keys(row.scores||{}).length>3?entryFrames:['1W','1D','1H']).map(frame=>frame+' '+(Number.isFinite(row.scores?.[frame])
    ?format.format(row.scores[frame]):'—')).join(' · ');
 }
 function performanceExitStrategy(row){
@@ -1052,7 +1050,7 @@ function renderEntryPerformance(){
  const comparisonBody=(entryPerformanceView==='comparison'
    ?'<p class="small">A 70+ comparison uses the first qualifying breakout for each rule independently. It can include the same breakout as the 75+ group.</p>'
    :entryPerformanceView==='historical'?'<p class="small">Historical replay of archived alerts. Entry rules changed during this period.</p>':
-   '<p class="small">The weekly, daily and hourly grades must each reach 75. Outcomes are simulated from market prices.</p>');
+   '<p class="small">New signals require four bullish timeframes, 1H and 1D scores of at least 75, and a 15M breakout. Earlier signals used the rules in effect when published. Outcomes are simulated from market prices.</p>');
  const comparison=entryPerformanceView!=='historical'?'<details class="performanceComparison"'+(entryPerformanceView==='comparison'?' open':'')+
    '><summary>Compare 75+ and 70+ rules</summary><p class="small">Tracking since '+esc(changeTime.format(data.startedAt*1000))+'</p>'+
    '<div class="performanceScroll"><table><thead><tr><th scope="col">Rule</th><th scope="col">Signals</th><th scope="col">Closed</th><th scope="col">Win rate</th><th scope="col">Target-hit rate</th><th scope="col">Average net return</th></tr></thead><tbody>'+

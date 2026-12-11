@@ -1,13 +1,14 @@
 """Regular-session price breakout metadata for the stock entry badge."""
 from datetime import datetime, timedelta
 from functools import lru_cache
-from math import isfinite
+from math import floor, isfinite
 from statistics import mean
 from zoneinfo import ZoneInfo
 
 EASTERN = ZoneInfo("America/New_York")
 LOOKBACK = 20
 ENTRY_MIN_SCORE = 75
+ENTRY_FRAMES = ("1H", "1D", "30M", "15M", "1W", "1Mo")
 
 
 @lru_cache(maxsize=8)
@@ -35,6 +36,8 @@ def entry_context(raw, now):
     monday = (local - timedelta(days=local.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
     expected = {
         "1W": int(monday.timestamp()),
+        "1Mo": int(local.replace(day=1, hour=0, minute=0, second=0, microsecond=0).timestamp()),
+        "30M": max(stamp for start, end in sessions for stamp in bar_closes(start, end, 1800) if stamp <= now),
         "1D": max(end for _, end in sessions if end <= now),
         "1H": max(stamp for start, end in sessions for stamp in bar_closes(start, end, 3600) if stamp <= now),
         "15M": time,
@@ -86,13 +89,20 @@ def confirmed_breakout(readings, now, minimum_score=ENTRY_MIN_SCORE):
     trigger = context.get("trigger")
     if not trigger or not isfinite(context.get("level") or 0) or not context.get("level"):
         return None
-    for frame in ("1W", "1D", "1H", "15M"):
+    scores = {}
+    for frame in ENTRY_FRAMES:
         reading = readings.get(frame) or {}
         score = reading.get("score")
-        if score is None or not isfinite(score) or reading.get("time", 0) < context["expected"][frame]:
-            return None
-        if frame != "15M" and score < minimum_score:
-            return None
+        expected = context["expected"].get(frame)
+        if expected is None or score is None or not isfinite(score) or reading.get("time", 0) < expected:
+            if frame in ("1H", "1D", "15M"):
+                return None
+            continue
+        scores[frame] = score
+    if any(scores[frame] < minimum_score for frame in ("1H", "1D")):
+        return None
+    if sum(floor(score + 0.5) >= 70 for score in scores.values()) < 4:
+        return None
     return trigger
 
 
@@ -147,4 +157,5 @@ def entry_confirmation(symbol, previous, current, detected_at, weekly_bars=(), *
     plan = weekly_exit_plan(context.get("close"), trigger["level"], weekly_bars, detected_at)
     return dict(kind="entry", symbol=symbol, time=detected_at, trigger=trigger,
                 id=event_id, exitPlan=plan,
-                scores={frame: readings[frame]["score"] for frame in ("1W", "1D", "1H")})
+                scores={frame: readings[frame]["score"] for frame in ENTRY_FRAMES
+                        if (readings.get(frame) or {}).get("time", 0) >= context["expected"][frame]})
