@@ -268,6 +268,15 @@ def initialize_execution_store():
         print('Schwab execution storage: tables ready', flush=True)
 
 
+def run_routing_restart_simulation():
+    from routing_restart_simulation import run
+
+    try:
+        run()
+    except Exception as error:
+        print(f'Routing restart simulation failed: {type(error).__name__}', flush=True)
+
+
 def stage_scanner_signals():
     from routing_inbox import stage
 
@@ -283,4 +292,5 @@ if __name__=='__main__':
     initialize_execution_store()
     if os.environ.get('DATABASE_URL'):
         threading.Thread(target=stage_scanner_signals, daemon=True).start()
+        threading.Thread(target=run_routing_restart_simulation, daemon=True).start()
     ThreadingHTTPServer(('0.0.0.0',int(os.environ.get('PORT','8001'))),Handler).serve_forever()
