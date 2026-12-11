@@ -1,4 +1,5 @@
 """Schwab personal account authorization and initial read-only synchronization."""
+import broker_settings
 import base64
 import json
 import os
@@ -69,10 +70,17 @@ def callback(handler):
         auth = base64.b64encode(credentials.encode()).decode()
         data = urlencode(dict(grant_type='authorization_code', code=code, redirect_uri=CALLBACK)).encode()
         with urlopen(Request(API+'/v1/oauth/token', data=data, headers={'Authorization':'Basic '+auth}), timeout=15) as res:
-            token = json.load(res)['access_token']
+            tokens = json.load(res)
+            token = tokens['access_token']
         with urlopen(Request(API+'/trader/v1/accounts?fields=positions', headers={'Authorization':'Bearer '+token}), timeout=15) as res:
             accounts = json.load(res)
-        positions = sum(len(account['securitiesAccount'].get('positions', [])) for account in accounts)
+        with urlopen(Request(API+'/trader/v1/accounts/accountNumbers', headers={'Authorization':'Bearer '+token}), timeout=15) as res:
+            linked = json.load(res)
+        if len(linked) != 1:
+            return respond(handler, 409, 'Authorize one Schwab account to use its personal trading settings.')
+        if not any(str(a['securitiesAccount']['accountNumber']) == str(linked[0]['accountNumber']) for a in accounts):
+            raise ValueError('Account mismatch')
+        owner = broker_settings.persist(tokens, linked[0])
     except Exception:
-        return respond(handler, 502, 'Schwab could not complete the account read. Start a new connection.')
-    respond(handler, 200, f'Initial account read completed. Accounts: {len(accounts)}. Positions: {positions}.')
+        return respond(handler, 502, 'Could not verify and save the Schwab connection. Start a new connection.')
+    respond(handler, 303, '', [('Location', broker_settings.PATH), ('Set-Cookie', broker_settings.cookie(owner))])
