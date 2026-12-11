@@ -244,14 +244,21 @@ def initialize_execution_store():
     migration = Path(__file__).with_name('migrations') / '001_execution.sql'
     try:
         subprocess.run(
-            ['psql', '-X', '--set', 'ON_ERROR_STOP=1', '--file', str(migration)],
+            ['psql', '--dbname', database_url, '-X', '--set', 'ON_ERROR_STOP=1', '--file', str(migration)],
             env={**os.environ, 'PGDATABASE': database_url, 'PGCONNECT_TIMEOUT': '8'},
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30, check=True,
+            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=30, check=True,
         )
     except FileNotFoundError:
         print('Schwab execution storage: psql unavailable', flush=True)
-    except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
-        print('Schwab execution storage: migration failed', flush=True)
+    except subprocess.TimeoutExpired:
+        print('Schwab execution storage: database timeout', flush=True)
+    except subprocess.CalledProcessError as error:
+        detail = error.stderr.decode(errors='replace').lower()
+        categories = ('permission denied', 'password authentication failed',
+                      'could not translate host name', 'connection refused',
+                      'does not exist', 'invalid uri', 'timeout expired')
+        reason = next((item for item in categories if item in detail), 'database error')
+        print('Schwab execution storage: ' + reason, flush=True)
     else:
         print('Schwab execution storage: tables ready', flush=True)
 
