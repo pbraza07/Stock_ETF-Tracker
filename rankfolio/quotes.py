@@ -1,5 +1,6 @@
 """Read-only quote service. The static rankings load independently."""
 import json
+import schwab_connection
 from uuid import uuid4
 import math
 import os
@@ -132,6 +133,8 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_POST(self):
+        if self.path=='/api/schwab/callback':
+            return schwab_connection.callback(self)
         try:
             length=int(self.headers.get('Content-Length',0))
             if length<1 or length>(2000000 if self.path=='/push/checkpoint' else 6000):
@@ -159,6 +162,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(503,{'error':'Push service unavailable'})
 
     def do_GET(self):
+        if self.path=='/api/schwab/connect':
+            return schwab_connection.connect(self)
         if self.path=='/push/status':
             try:return self.send_json(200,push.status())
             except Exception:return self.send_json(503,{'error':'Push status unavailable'})
