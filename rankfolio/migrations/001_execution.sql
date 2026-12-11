@@ -1,0 +1,47 @@
+BEGIN;
+CREATE SCHEMA IF NOT EXISTS rankfolio;
+CREATE TABLE IF NOT EXISTS rankfolio.broker_connection (
+    owner_id text PRIMARY KEY,
+    encrypted_credentials bytea NOT NULL,
+    encrypted_account_hash bytea,
+    last_account_read timestamptz,
+    reconnect_required boolean NOT NULL DEFAULT false
+);
+CREATE TABLE IF NOT EXISTS rankfolio.trading_settings (
+    owner_id text PRIMARY KEY REFERENCES rankfolio.broker_connection,
+    sizing_mode text NOT NULL CHECK (sizing_mode IN ('shares','dollars')),
+    shares integer CHECK (shares > 0),
+    dollars numeric CHECK (dollars > 0),
+    symbols text[] NOT NULL DEFAULT '{}',
+    sectors text[] NOT NULL DEFAULT '{}',
+    enabled_at timestamptz,
+    CHECK ((sizing_mode = 'shares' AND shares IS NOT NULL) OR
+           (sizing_mode = 'dollars' AND dollars IS NOT NULL))
+);
+CREATE TABLE IF NOT EXISTS rankfolio.trade (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    owner_id text NOT NULL REFERENCES rankfolio.broker_connection,
+    signal_id text NOT NULL,
+    symbol text NOT NULL CHECK (symbol <> '' AND symbol = upper(trim(symbol))),
+    published_at timestamptz NOT NULL,
+    reserved_at timestamptz NOT NULL DEFAULT now(),
+    requested_shares integer NOT NULL CHECK (requested_shares > 0),
+    exit_rule jsonb NOT NULL,
+    completed_at timestamptz,
+    UNIQUE (owner_id, signal_id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS trade_active_symbol
+ON rankfolio.trade (owner_id, symbol) WHERE completed_at IS NULL;
+CREATE TABLE IF NOT EXISTS rankfolio.broker_order (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    trade_id bigint NOT NULL REFERENCES rankfolio.trade,
+    side text NOT NULL CHECK (side IN ('BUY','SELL')),
+    quantity integer NOT NULL CHECK (quantity > 0),
+    limit_price numeric CHECK (limit_price > 0),
+    broker_order_id text,
+    status text NOT NULL,
+    filled_quantity numeric NOT NULL DEFAULT 0 CHECK (filled_quantity BETWEEN 0 AND quantity),
+    average_fill_price numeric CHECK (average_fill_price > 0),
+    updated_at timestamptz NOT NULL DEFAULT now()
+);
+COMMIT;
