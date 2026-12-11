@@ -88,9 +88,9 @@ def identity(handler):
 
 def settings(owner):
     value = sql(f"""SELECT json_build_object('mode',sizing_mode,'shares',shares,'dollars',dollars,
-        'symbols',symbols,'sectors',sectors,'live',enabled_at IS NOT NULL)
+        'symbols',symbols,'sectors',sectors,'live',enabled_at IS NOT NULL,'versions',versions)
         FROM rankfolio.trading_settings WHERE owner_id='{owner}';""")
-    return json.loads(value) if value else dict(mode='shares',shares=1,dollars=10000,symbols=[],sectors=[],live=False)
+    return json.loads(value) if value else dict(mode='shares',shares=1,dollars=10000,symbols=[],sectors=[],versions=['V2'],live=False)
 
 def save(owner, fields):
     mode = fields['mode'][0]
@@ -105,15 +105,23 @@ def save(owner, fields):
         raise ValueError('Invalid settings')
     def array(values):
         return 'ARRAY['+','.join("'"+s+"'" for s in values)+']::text[]'
+    versions = list(dict.fromkeys(fields.get('version',[])))
+    if any(v not in ('V1','V2') for v in versions): raise ValueError('Invalid strategy')
     enabled = 'now()' if fields.get('live')==['on'] else 'NULL'
     sql(f"""INSERT INTO rankfolio.trading_settings AS s
-        (owner_id,sizing_mode,shares,dollars,symbols,sectors,enabled_at)
-        VALUES ('{owner}','{mode}',{shares},{dollars:f},{array(symbols)},{array(sectors)},{enabled})
+        (owner_id,sizing_mode,shares,dollars,symbols,sectors,versions,enabled_at)
+        VALUES ('{owner}','{mode}',{shares},{dollars:f},{array(symbols)},{array(sectors)},{array(versions)},{enabled})
         ON CONFLICT(owner_id) DO UPDATE SET sizing_mode=excluded.sizing_mode,shares=excluded.shares,
-        dollars=excluded.dollars,symbols=excluded.symbols,sectors=excluded.sectors,
+        dollars=excluded.dollars,symbols=excluded.symbols,sectors=excluded.sectors,versions=excluded.versions,
         enabled_at=CASE WHEN excluded.enabled_at IS NULL THEN NULL ELSE coalesce(s.enabled_at,excluded.enabled_at) END;""")
 
+SECTOR_SCRIPT = """const boxes=[...form.querySelectorAll('[name=sector]')], master=form.querySelector('[data-all]');
+ function sync(){const n=boxes.filter(b=>b.checked).length;master.checked=n>0&&n===boxes.length;master.indeterminate=n>0&&n<boxes.length}
+ form.addEventListener('input',e=>{if(e.target===master)boxes.forEach(b=>b.checked=master.checked);sync()});sync();"""
+
 def page(handler, status, body, session_cookie=None):
+    nonce=secrets.token_urlsafe(18)
+    body=body.replace("<!--controls-->", '<script nonce="'+nonce+'">const form=document.querySelector("form");'+SECTOR_SCRIPT+'</script>')
     document = ('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
          '<title>RankFolio trading settings</title><style>body{font:17px system-ui;max-width:38rem;margin:auto;padding:1.4rem;color:#17252b}label{display:block;margin:.6rem 0}input,select,button{font:inherit}button{padding:.55rem 1rem}</style>'
          '<h1>RankFolio trading settings</h1>'+body+'<p><a href="https://rankfolio.onrender.com">Return to RankFolio</a></p></html>').encode()
@@ -121,7 +129,7 @@ def page(handler, status, body, session_cookie=None):
     if session_cookie:
         handler.send_header("Set-Cookie",session_cookie)
     for key,value in [('Content-Type','text/html; charset=utf-8'),('Cache-Control','no-store'),
-                      ('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'"),
+                      ('Content-Security-Policy',f"default-src 'none'; script-src 'nonce-{nonce}'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'"),
                       ('Referrer-Policy','no-referrer'),('Content-Length',str(len(document)))]:
         handler.send_header(key,value)
     handler.end_headers()
@@ -156,13 +164,14 @@ def dashboard(handler):
         return page(handler,503,'RankFolio could not access the saved settings. Please retry.')
     options=''.join(f'<option value="{v}" {"selected" if p["mode"]==v else ""}>{label}</option>' for v,label in [('shares','Whole shares'),('dollars','Investment dollars')])
     checks=''.join(f'<label><input type="checkbox" name="sector" value="{s}" {"checked" if s in p["sectors"] else ""}> {s}</label>' for s in SECTORS)
-    return page(handler,200,saved+f"""<p>Schwab authorization saved. Automatic order routing is inactive.</p>
+    return page(handler,200,saved+f"""<p>Schwab authorization saved. <strong style="color:#aa2020">Live order routing: Disconnected</strong></p>
         <form method="post"><label>Size each order by <select name="mode">{options}</select></label>
         <label>Whole shares <input name="shares" type="number" min="1" required value="{p['shares'] or 1}"></label>
         <label>Investment dollars <input name="dollars" type="number" step=".01" min=".01" required value="{p['dollars'] or 10000}"></label>
         <label>Stock symbols <input name="symbols" value="{html.escape(', '.join(p['symbols']),quote=True)}"></label>
-        <fieldset><legend>Eligible sectors</legend>{checks}</fieldset><p>A confirmed entry must match a selected symbol or sector.</p>
+        <fieldset><legend>Eligible sectors</legend><label><input type="checkbox" data-all> Select all sectors</label>{checks}</fieldset><p>A confirmed entry must match a selected symbol or sector.</p>
+        <fieldset><legend>Entry strategy</legend><label><input type="checkbox" name="version" value="V1" {'checked' if 'V1' in p['versions'] else ''}> V1 · Previous</label> <label><input type="checkbox" name="version" value="V2" {'checked' if 'V2' in p['versions'] else ''}> V2 · Current</label></fieldset>
         <label><input type="checkbox" name="live" {'checked' if p['live'] else ''}> Request live trading</label>
         <button>Save trading settings</button></form>
         <p>Your settings stay saved until you edit them. <a href="/api/schwab/connect">Renew Schwab authorization</a></p>
-        <form method="post"><button name="action" value="forget">Forget this device</button></form>""",header)
+        <form method="post"><button name="action" value="forget">Forget this device</button></form><!--controls-->""",header)
