@@ -9,6 +9,8 @@ from zoneinfo import ZoneInfo
 from pathlib import Path
 from threading import Event
 from urllib.error import HTTPError
+import technical_score_v1
+import entry_setup_v1
 from entry_setup import entry_confirmation, entry_context
 from entry_performance import ACTIVE, COST_PER_SIDE, LEDGER_FILE, entry_blocked, observations, record, reset_ledger, update_symbol
 from market_clock import CLOSE_GRACE, INTERVAL, OFFSET
@@ -49,11 +51,12 @@ def performance_daily(raw, now):
 
 
 def scan(symbol, previous_monthly=None, track_performance=False):
-    if STOP.is_set():return symbol,-1,[],{},[],{},[]
+    if STOP.is_set():return symbol,-1,[],{},[],{},[],{}
     now=time.time()
     events=[]
     frames=0
     scores={}
+    legacy={}
     weekly_bars=[]
     trade_bars={}
     daily_bars=[]
@@ -67,6 +70,8 @@ def scan(symbol, previous_monthly=None, track_performance=False):
             for frame,(width,mins) in FRAMES.items():
                 if width!=source:continue
                 result=analyze(closed_bars(raw,width,mins,now),mins,now)
+                if frame in ('1H','1D'):
+                    legacy[frame]=technical_score_v1.scorecard(raw,width,mins,now)
                 scores[frame]=scorecard(raw,width,mins,now)
                 if scores[frame]:frames+=1
                 for e in result['signals']:
@@ -77,8 +82,10 @@ def scan(symbol, previous_monthly=None, track_performance=False):
                     daily_bars=performance_daily(raw,now)
                 daily_highs=[bar[1] for bar in closed_bars(raw,1440,1440,now,ohlcv=True)][-60:]
                 weekly_bars=completed_long_bars(raw,'1W',now)
+                legacy['1W']=technical_score_v1.score_bars(weekly_bars)
                 scores['1W']=score_bars(weekly_bars)
             if source==5 and scores.get('15M'):
+                legacy['15M']={'time':scores['15M']['time'],'entry':entry_setup_v1.entry_context(raw,now)}
                 scores['15M']['entry']=entry_context(raw,now)
         except HTTPError as exc:
             if exc.code==429:
@@ -102,7 +109,7 @@ def scan(symbol, previous_monthly=None, track_performance=False):
         entry['entryChecks'] = dict(atrPct=100*daily['atr']/price, resistance=resistance,
                                     roomPct=100*(resistance/price-1) if resistance else None)
     frames+=sum(bool(scores.get(frame)) for frame in ('1W','1Mo'))
-    return symbol,frames,events,scores,weekly_bars[-120:],trade_bars,daily_bars
+    return symbol,frames,events,scores,weekly_bars[-120:],trade_bars,daily_bars,legacy
 
 def grade_change(symbol, previous, current, now):
     fresh = [frame for frame, reading in current.items()
@@ -176,7 +183,7 @@ def main():
         directions = dict(zip(benchmarks, pool.map(benchmark_direction, benchmarks, [started]*len(benchmarks))))
     monthly_scores=[score_index.get(symbol,{}).get('1Mo') for symbol in symbols]
     with ThreadPoolExecutor(max_workers=6) as pool:
-        for symbol,frames,events,scores,weekly_bars,trade_bars,daily_bars in pool.map(
+        for symbol,frames,events,scores,weekly_bars,trade_bars,daily_bars,legacy in pool.map(
                 scan,symbols,monthly_scores,(s in active for s in symbols)):
             if symbol in active:
                 update_symbol(orders[symbol],trade_bars,int(time.time()),daily_bars)
@@ -193,6 +200,11 @@ def main():
                 grade_event=grade_change(symbol,previous_scores,scores,detected_at)
                 entry_event=entry_confirmation(symbol,previous_scores,scores,detected_at,weekly_bars) if market_session else None
                 symbol_orders=orders.get(symbol, ())
+                if market_session:
+                    old_event=entry_setup_v1.entry_confirmation(symbol,{},legacy,detected_at,weekly_bars)
+                    if old_event and not entry_blocked(symbol_orders,'v1-live',old_event['trigger']['time']):
+                        old_event['entryRules']='three-frame-v1'
+                        candidates.append(('v1-live',old_event))
                 if entry_event and entry_blocked(symbol_orders,'live',entry_event['trigger']['time']):
                     entry_event=None
                 if entry_event:
