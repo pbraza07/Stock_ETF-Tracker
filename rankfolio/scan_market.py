@@ -85,7 +85,9 @@ def scan(symbol, previous_monthly=None, track_performance=False):
                 legacy['1W']=technical_score_v1.score_bars(weekly_bars)
                 scores['1W']=score_bars(weekly_bars)
             if source==5 and scores.get('15M'):
-                legacy['15M']={'time':scores['15M']['time'],'entry':entry_setup_v1.entry_context(raw,now)}
+                legacy['15M']=technical_score_v1.scorecard(raw,5,15,now)
+                if legacy['15M']:
+                    legacy['15M']['entry']=entry_setup_v1.entry_context(raw,now)
                 scores['15M']['entry']=entry_context(raw,now)
         except HTTPError as exc:
             if exc.code==429:
