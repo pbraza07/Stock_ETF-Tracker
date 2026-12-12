@@ -1,0 +1,186 @@
+"""Poll confirmed scanner entries and reconcile durable Schwab reservations."""
+import base64
+import json
+import os
+import subprocess
+import time
+from datetime import datetime, timezone
+from decimal import Decimal
+from functools import lru_cache
+from urllib.parse import urlencode
+from urllib.request import Request, build_opener
+
+from broker_settings import digest, seal, sql
+from routing_profit import EASTERN, profit_exit_plan
+from routing_submission import submit_selected_entry
+from schwab_orders import EquityOrders, NoRedirect, limit_order
+
+transport = build_opener(NoRedirect())
+FINAL = {'FILLED','CANCELED','EXPIRED','REJECTED'}
+
+
+def read(request):
+    with transport.open(request,timeout=12) as response:
+        return json.load(response)
+
+
+def rows(query):
+    return json.loads(sql("SELECT coalesce(json_agg(q),'[]') FROM ("+query+") q;"))
+
+
+def unpack(cipher):
+    script = """const c=require('crypto'),b=Buffer.from(require('fs').readFileSync(0,'utf8'),'hex');
+if(b[0]!==1)throw Error('version');
+const d=c.createDecipheriv('aes-256-gcm',Buffer.from(process.env.RF_BROKER_STORAGE_KEY,'hex'),b.subarray(1,13));
+d.setAuthTag(b.subarray(13,29));process.stdout.write(Buffer.concat([d.update(b.subarray(29)),d.final()]));"""
+    return json.loads(subprocess.run(['node','-e',script],input=cipher,text=True,capture_output=True,
+                                     check=True,timeout=5).stdout)
+
+
+def broker_for(config):
+    account = unpack(config['account'])
+    owner = digest('account',account)
+    if owner != config['owner_id']:
+        raise ValueError('Account mismatch')
+    cipher = config['cipher']
+    grant = unpack(cipher)
+    if time.time()+90 >= grant['received_at']+int(grant['expires_in']):
+        auth = os.environ['SCHWAB_CLIENT_ID']+':'+os.environ['SCHWAB_CLIENT_SECRET']
+        update = read(Request('https://api.schwabapi.com/v1/oauth/token',
+            data=urlencode(dict(grant_type='refresh_token',refresh_token=grant['refresh_token'])).encode(),
+            headers={'Authorization':'Basic '+base64.b64encode(auth.encode()).decode()}))
+        update.setdefault('refresh_token',grant['refresh_token'])
+        if not update['access_token'] or not update['expires_in']:
+            raise ValueError('Incomplete token refresh')
+        update['received_at'] = int(time.time())
+        if not sql(f"""UPDATE rankfolio.broker_connection SET encrypted_credentials=decode('{seal(update)}','hex')
+                   WHERE owner_id='{owner}' AND encrypted_credentials=decode('{cipher}','hex') RETURNING 1;"""):
+            raise RuntimeError('Authorization changed')
+        grant = update
+    return EquityOrders(account,grant['access_token'])
+
+
+def account_state(broker):
+    return read(Request(broker.url.removesuffix('/orders')+'?fields=positions',
+                        headers=broker.headers))['securitiesAccount']
+
+
+def position(account,symbol):
+    return sum(p['longQuantity']-p['shortQuantity'] for p in account.get('positions',[])
+               if p['instrument']['symbol']==symbol)
+
+
+def target(chart,signal,price,stamp):
+    bars = chart(signal['symbol'],'1d','2y',int(time.time()//3600))
+    series = bars['indicators']['quote'][0]
+    daily = [(datetime.fromtimestamp(t,EASTERN).date(),h,l,c) for t,h,l,c in
+             zip(bars['timestamp'],series['high'],series['low'],series['close']) if h and l and c]
+    plan = profit_exit_plan(float(price),stamp,signal['invalidation'],daily)
+    return (plan or {}).get('profitExitPrice')
+
+
+def reconcile(i,broker,chart,enabled):
+    ident = int(i['id'])
+    if not i['broker_order_id']:
+        matches = broker.recovery_candidates(i,now=datetime.now(timezone.utc))
+        print(f'Reservation {ident} requires review ({len(matches)} candidates)',flush=True)
+        return
+    order = broker.read(i['broker_order_id'])
+    leg, = order['orderLegCollection']
+    if (leg['instrument']['symbol'],leg['instruction'],leg['quantity'])!=(i['symbol'],i['side'],i['quantity']):
+        raise ValueError('Unexpected order leg')
+    qty = Decimal(str(order['filledQuantity']))
+    if qty<0 or qty>i['quantity'] or qty!=int(qty):
+        raise ValueError('Unexpected fill quantity')
+    status = order['status']
+    data = json.dumps(dict(status=status,filled=int(qty))).encode().hex()
+    sql(f"UPDATE rankfolio.routing_intent SET broker_snapshot=convert_from(decode('{data}','hex'),'UTF8')::jsonb WHERE id={ident};")
+    if status not in FINAL:
+        return
+    if i['side']=='SELL':
+        if qty==i['quantity']:
+            sql(f"""UPDATE rankfolio.routing_intent SET terminal_at=now() WHERE terminal_at IS NULL AND
+                   (owner_id,signal_id)=(SELECT owner_id,signal_id FROM rankfolio.routing_intent WHERE id={ident});""")
+        return
+    if not qty:
+        sql(f'UPDATE rankfolio.routing_intent SET terminal_at=now() WHERE id={ident};')
+        return
+    if not enabled or not i['exit_signal']:
+        return
+    executions = [e for a in order['orderActivityCollection'] if a['activityType']=='EXECUTION' for e in a['executionLegs']]
+    if sum(e['quantity'] for e in executions)!=qty:
+        raise ValueError('Incomplete executions')
+    avg = sum(Decimal(str(e['price']))*Decimal(str(e['quantity'])) for e in executions)/qty
+    stamp = min(datetime.fromisoformat(e['time'].replace('Z','+00:00')).timestamp() for e in executions)
+    price = target(chart,i['exit_signal'],avg,stamp)
+    if not price or position(account_state(broker),i['symbol'])<qty:
+        return
+    price = Decimal(limit_order(i['symbol'],'SELL',int(qty),price)['price'])
+    sell = sql(f"""INSERT INTO rankfolio.routing_intent(owner_id,signal_id,symbol,side,quantity,limit_price)
+            SELECT i.owner_id,signal_id,symbol,'SELL',{qty},{price} FROM rankfolio.routing_intent i
+            JOIN rankfolio.trading_settings s USING(owner_id) WHERE i.id={ident} AND i.terminal_at IS NULL
+            AND s.enabled_at IS NOT NULL ON CONFLICT DO NOTHING RETURNING id;""")
+    if sell:
+        oid = int(broker.submit(i['symbol'],'SELL',int(qty),price))
+        sql(f"UPDATE rankfolio.routing_intent SET broker_order_id='{oid}' WHERE id={int(sell)};")
+
+
+@lru_cache(maxsize=1)
+def categories(hour):
+    return {k:v.get('sector') for k,v in read('https://rankfolio.onrender.com/market.json')['stocks'].items()}
+
+
+def cycle(c,broker,chart):
+    owner = c['owner_id']
+    working = rows(f"SELECT * FROM rankfolio.routing_intent WHERE owner_id='{owner}' AND terminal_at IS NULL ORDER BY id DESC")
+    for i in working:
+        reconcile(i,broker,chart,c['enabled_at'])
+    if not c['enabled_at'] or c['versions'] not in (['V1'],['V2']):
+        return
+    cohort = 'live' if c['versions']==['V2'] else 'v1-live'
+    signals = rows(f"""SELECT payload FROM rankfolio.routing_signal i JOIN rankfolio.trading_settings s
+            ON s.owner_id='{owner}' WHERE i.cohort='{cohort}' AND published_at>s.enabled_at
+            AND published_at BETWEEN now()-interval '15 minutes' AND now() ORDER BY published_at""")
+    for row in signals:
+        signal = row['payload']
+        symbol = signal['symbol']
+        if any(i['symbol']==symbol for i in working):
+            continue
+        sector = signal.get('sector')
+        if symbol not in c['symbols']:
+            sector = sector or categories(int(time.time()//3600)).get(symbol)
+            if sector not in c['sectors']:
+                continue
+        now = int(time.time())
+        meta = chart(symbol,'1m','1d',now//15)['meta']
+        regular = meta['currentTradingPeriod']['regular']
+        if not (regular['start']<=now<regular['end'] and 0<=now-meta['regularMarketTime']<=90):
+            continue
+        price = Decimal(limit_order(symbol,'BUY',1,meta['regularMarketPrice'])['price'])
+        qty = c['shares'] if c['sizing_mode']=='shares' else int(Decimal(str(c['dollars']))//price)
+        account = account_state(broker)
+        balances = account['currentBalances']
+        cash = Decimal(str(balances.get('buyingPower',balances.get('cashAvailableForTrading',0))))
+        if qty<1 or price*qty>cash or position(account,symbol) or not target(chart,signal,price,now):
+            continue
+        if submit_selected_entry(owner,signal['id'],cohort,symbol,sector,qty,price,broker):
+            break
+
+
+def run(chart):
+    print('Scanner order worker started',flush=True)
+    while True:
+        try:
+            configs = rows("""SELECT s.*,b.owner_id,encode(encrypted_account_hash,'hex') account,
+                encode(encrypted_credentials,'hex') cipher FROM rankfolio.broker_connection b
+                LEFT JOIN rankfolio.trading_settings s USING(owner_id) WHERE NOT reconnect_required
+                AND (enabled_at IS NOT NULL OR EXISTS(SELECT 1 FROM rankfolio.routing_intent i
+                    WHERE i.owner_id=b.owner_id AND terminal_at IS NULL))""")
+            for config in configs:
+                try:
+                    cycle(config,broker_for(config),chart)
+                except Exception as error:
+                    print(f'Account routing cycle failed: {type(error).__name__}',flush=True)
+        except Exception as error:
+            print(f'Worker polling failed: {type(error).__name__}',flush=True)
+        time.sleep(30)

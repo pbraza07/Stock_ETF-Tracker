@@ -84,4 +84,6 @@ CREATE TABLE IF NOT EXISTS rankfolio.routing_restart_simulation (
     recovery_pid integer,
     created_at timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE rankfolio.routing_intent ADD COLUMN IF NOT EXISTS exit_signal jsonb;
 COMMIT;
+

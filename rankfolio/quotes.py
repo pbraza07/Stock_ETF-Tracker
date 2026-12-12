@@ -291,6 +291,9 @@ def stage_scanner_signals():
 if __name__=='__main__':
     initialize_execution_store()
     if os.environ.get('DATABASE_URL'):
+        from order_worker import run
+        threading.Thread(target=run,args=(chart,),daemon=True).start()
         threading.Thread(target=stage_scanner_signals, daemon=True).start()
         threading.Thread(target=run_routing_restart_simulation, daemon=True).start()
     ThreadingHTTPServer(('0.0.0.0',int(os.environ.get('PORT','8001'))),Handler).serve_forever()
+

@@ -22,8 +22,8 @@ def submit_selected_entry(owner, signal_id, cohort, symbol, sector, quantity, pr
             SELECT convert_from(decode('{payload}','hex'),'UTF8')::jsonb AS j
         )
         INSERT INTO rankfolio.routing_intent
-            (owner_id,signal_id,symbol,side,quantity,limit_price)
-        SELECT s.owner_id,i.signal_id,j->>'symbol','BUY',{quantity},{limit_price}
+            (owner_id,signal_id,symbol,side,quantity,limit_price,exit_signal)
+        SELECT s.owner_id,i.signal_id,j->>'symbol','BUY',{quantity},{limit_price},i.payload
         FROM rankfolio.trading_settings s
         JOIN rankfolio.broker_connection b USING(owner_id)
         CROSS JOIN input
@@ -48,3 +48,4 @@ def submit_selected_entry(owner, signal_id, cohort, symbol, sector, quantity, pr
     if not attached:
         raise ReconciliationRequired('Reservation requires reconciliation')
     return broker_id
+
