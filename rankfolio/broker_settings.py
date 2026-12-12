@@ -143,15 +143,17 @@ def dashboard(handler):
     if not session:
         return page(handler,401,'<p>Connect your Schwab account to load its saved settings.</p><a href="/api/schwab/connect">Connect to Schwab</a>')
     owner, header, key = session
+    csrf = digest('settings-form', owner + ':' + key)
+    csrf_input = f'<input type="hidden" name="csrf" value="{csrf}">'
     saved = ''
     try:
         if handler.command=='POST':
-            if handler.headers.get('Origin')!=ORIGIN:
-                return page(handler,403,'Open this dashboard to save settings.')
             length=int(handler.headers.get('Content-Length','0'))
             if not 0<length<=8192:
                 return page(handler,400,'Invalid form size.')
             fields=parse_qs(handler.rfile.read(length).decode(),max_num_fields=30)
+            if not hmac.compare_digest(fields.get('csrf', [''])[0].encode(), csrf.encode()):
+                return page(handler,403,'Reload trading settings and try saving again.',header)
             if fields.get('action') == ['forget']:
                 sql(f"DELETE FROM rankfolio.remembered_device WHERE token_hash='{key}';")
                 return page(handler,200,'This phone was signed out. Your account preferences remain saved.',device_cookie('',0))
@@ -165,7 +167,7 @@ def dashboard(handler):
     options=''.join(f'<option value="{v}" {"selected" if p["mode"]==v else ""}>{label}</option>' for v,label in [('shares','Whole shares'),('dollars','Investment dollars')])
     checks=''.join(f'<label><input type="checkbox" name="sector" value="{s}" {"checked" if s in p["sectors"] else ""}> {s}</label>' for s in SECTORS)
     return page(handler,200,saved+f"""<p>Schwab authorization saved. <strong style="color:#aa2020">Live order routing: Disconnected</strong></p>
-        <form method="post"><label>Size each order by <select name="mode">{options}</select></label>
+        <form method="post">{csrf_input}<label>Size each order by <select name="mode">{options}</select></label>
         <label>Whole shares <input name="shares" type="number" min="1" required value="{p['shares'] or 1}"></label>
         <label>Investment dollars <input name="dollars" type="number" step=".01" min=".01" required value="{p['dollars'] or 10000}"></label>
         <label>Stock symbols <input name="symbols" value="{html.escape(', '.join(p['symbols']),quote=True)}"></label>
@@ -174,4 +176,4 @@ def dashboard(handler):
         <label><input type="checkbox" name="live" {'checked' if p['live'] else ''}> Request live trading</label>
         <button>Save trading settings</button></form>
         <p>Your settings stay saved until you edit them. <a href="/api/schwab/connect">Renew Schwab authorization</a></p>
-        <form method="post"><button name="action" value="forget">Forget this device</button></form><!--controls-->""",header)
+        <form method="post">{csrf_input}<button name="action" value="forget">Forget this device</button></form><!--controls-->""",header)
