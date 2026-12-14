@@ -174,6 +174,10 @@ def main():
         historical=Path(__file__).with_name('historical_entry_signals.json')
         ledger={'startedAt':started,'rows':json.loads(historical.read_text()),'costBps':COST_PER_SIDE*20000}
     reset_ledger(ledger)
+    for row in ledger['rows']:
+        if row['status'] == 'noTrade' and row.get('reason') == 'No qualifying profit target at entry':
+            row.update(status='pending', modeledReplay=True, exitPolicy='daily', target=None)
+            row.pop('reason', None)
     records={(row['cohort'],row['id']):row for row in ledger['rows']}
     orders={}
     for row in records.values():

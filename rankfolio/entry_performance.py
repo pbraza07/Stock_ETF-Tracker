@@ -56,6 +56,12 @@ def reset_ledger(ledger):
                   profitPercent=100 * PROFIT_RATE, removedLossOrders=removed)
 
 
+def one_percent_profit_plan(entry):
+    """Return a target for a 1% net gain after estimated costs."""
+    target = entry * (1 + PROFIT_RATE) * (1 + COST_PER_SIDE) / (1 - COST_PER_SIDE)
+    return dict(profitStrategy='onePercent', profitExitPrice=target)
+
+
 def profit_exit_plan(entry, entered, breakout, daily_bars, *, daily_only=False):
     """Choose a profit exit using only daily candles preceding the entry session."""
     entry_day = datetime.fromtimestamp(entered, EASTERN).date()
@@ -94,7 +100,9 @@ def daily_confirmation_plan(event, daily_bars):
     trigger = event['trigger']
     plan = profit_exit_plan(trigger['close'], event['time'], trigger['level'], daily_bars,
                             daily_only=True) or {}
-    event['exitPlan'] = dict(period='daily', target=plan.get('profitExitPrice'),
+    if plan.get('profitExitPrice') is None:
+        plan = one_percent_profit_plan(trigger['close'])
+    event['exitPlan'] = dict(period='daily', strategy=plan['profitStrategy'], target=plan['profitExitPrice'],
                              dailyAtr=plan.get('dailyAtr'), resistance=plan.get('dailyResistance'))
 
 
@@ -119,15 +127,11 @@ def update_row(row, bars, now, daily_bars=()):
             entered = result.get('entryAt', stamp)
             target = result.get('profitExitPrice')
             if not isfinite(target or 0) or (target or 0) <= entry:
-                plan = profit_exit_plan(entry, entered, row['invalidation'], daily_bars,
-                                        daily_only=row.get('exitPolicy') == 'daily')
-                target = (plan or {}).get('profitExitPrice')
-                if not isfinite(target or 0) or (target or 0) <= entry:
-                    # This confirmation never qualified as a modeled fill.
-                    for key in ('entryPrice','entryAt','markPrice','markAt','netReturn',
-                                'profitExitPrice','profitStrategy','dailyAtr','dailyResistance','priorYearHigh'):
-                        result.pop(key, None)
-                    return dict(result, status='noTrade', reason='No qualifying profit target at entry')
+                plan = (None if row.get('modeledReplay') else
+                        profit_exit_plan(entry, entered, row['invalidation'], daily_bars, daily_only=True))
+                if not plan or plan.get('profitExitPrice') is None:
+                    plan = one_percent_profit_plan(entry)
+                target = plan['profitExitPrice']
                 result.update(plan)
             result.update(entryPrice=entry, entryAt=entered, status='open')
             if target is not None and high >= target:

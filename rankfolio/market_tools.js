@@ -1044,6 +1044,7 @@ function performanceScores(row){
    ?format.format(row.scores[frame]):'—')).join(' · ');
 }
 function performanceExitStrategy(row){
+ if(row.profitStrategy==='onePercent')return '1% net profit target';
  if(row.profitStrategy==='yearHigh')return 'New 52-week high · 1% net';
  if(row.profitStrategy==='daily')return Number.isFinite(row.profitExitPrice)?'Daily ATR and resistance':'Daily target did not qualify';
  return completedPerformance.has(row.status)?'Previous exit rule':'Awaiting daily price history';
@@ -1058,6 +1059,7 @@ function performanceOrderDetails(row){
    details+=field('Time opened',performanceDate(row.entryAt));
  }
  details+=field('Technical scores',esc(performanceScores(row)));
+ if(row.modeledReplay&&row.status==='pending')details+=field('Outcome reason','Awaiting historical price replay');
  if(row.reason)details+=field('Outcome reason',esc(row.reason));
  if(!row.entryPrice&&row.exitPolicy==='daily'&&Number.isFinite(row.target))details+=field('Daily signal target',esc(money(row.target)));
  if(Number.isFinite(row.entryPrice)){
@@ -1195,7 +1197,7 @@ function renderEntryPerformance(){
    strategyMetricTiles(key,rows)+'</section>').join('');
  settingsPanel.innerHTML=top+versionsPanel+strategyDetails+comparisonBody+comparison+results+
    (forecasts.length>entryPerformanceLimit?'<button id="moreEntryPerformance">Show more signals</button>':'')+
-   '<details class="performanceComparison"><summary>How outcomes are measured</summary><p class="small">Each stock can have one open order per strategy and view. New orders use 14-day ATR from completed daily candles, capped below nearby daily resistance, with at least 1.5× estimated reward to risk. A confirmation without a qualifying target is recorded without a modeled fill.</p>'+
+   '<details class="performanceComparison"><summary>How outcomes are measured</summary><p class="small">Each stock can have one open order per strategy and view. New orders use 14-day ATR from completed daily candles, capped below nearby daily resistance, with at least 1.5× estimated reward to risk. If the daily target does not qualify, the order uses a 1% net profit target.</p>'+
    '<p class="small">This is a profit-only model. The closed-order win rate excludes all open positions, including positions with unrealized losses.</p>'+
    '<p class="small">Estimated round-trip costs: '+esc(data.costBps)+' basis points. Legacy loss-closed orders removed at reset: '+esc(data.removedLossOrders??0)+'.</p></details>'+
    (entryPerformanceError?'<p role="status">The latest update could not load. Showing the last available scorecard.</p>':'');
