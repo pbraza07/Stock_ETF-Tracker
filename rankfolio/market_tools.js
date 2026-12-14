@@ -324,6 +324,10 @@ function renderEntryDetail(){
  if(state==='position'||!checks?.length){
    $('entryTitle').textContent=stock;
    $('entryBreakdown').innerHTML='<span class="entryBadge '+state+'">'+(rank||entryNames[state])+'</span><p>'+esc(cause)+'</p>';
+   if(state==='position'&&entryPerformanceData){
+     const orders=openPerformanceOrders(entryPerformanceData.rows,'live').filter(row=>row.symbol===stock);
+     if(orders.length)$('entryBreakdown').insertAdjacentHTML('beforeend',performanceOrdersList(orders));
+   }
    return;
  }
  const event=context?.trigger||context?.invalidated;
@@ -1007,6 +1011,11 @@ function scorecardRows(rows, cohort){
    return completedPerformance.has(row.status)&&positive(row.exitPrice)&&positive(row.exitAt);
  });
 }
+function openPerformanceOrders(rows,view){
+ return rows.filter(row=>row.symbol&&row.status==='open'&&row.entryPrice>0&&
+   (row.cohort===view||(view==='live'&&row.cohort==='v1-live')))
+   .sort((a,b)=>b.publishedAt-a.publishedAt);
+}
 function summarizePerformance(rows){
  const completed=rows.filter(row=>completedPerformance.has(row.status)&&Number.isFinite(row.netReturn))
    .sort((a,b)=>(a.exitAt-a.entryAt)-(b.exitAt-b.entryAt));
@@ -1037,7 +1046,7 @@ const performanceMetrics={
  hit:['Target-hit rate','Share of filled orders that have reached their profit target so far. Open orders remain in the denominator.'],
  average:['Average net return','Average return on closed orders after estimated costs.'],
  sample:['Signal sample','Published signals eligible for a modeled entry in this view.'],
- open:['Open trades','Filled orders with profit targets still outstanding.'],
+ open:['Open trades','All open modeled positions in this view, including positions awaiting a qualifying profit target or price update.'],
  realized:['Realized profit','Net modeled profit from orders that reached the target. Dollar amounts assume $10,000 per filled order.'],
  unrealized:['Open P/L','Net mark-to-market profit or loss on open orders, including estimated exit costs. Dollar amounts assume $10,000 per filled order.'],
  combined:['Combined P/L','Realized profit plus open P/L. Portfolio return uses $10,000 allocated to each filled order, without reinvesting.'],
@@ -1062,9 +1071,14 @@ function performanceOrderDetails(row){
  const status=performanceStatuses[row.status]||'Data pending';
  const field=(label,value)=>'<div><dt>'+label+'</dt><dd>'+value+'</dd></div>';
  let details=field('Published',performanceDate(row.publishedAt));
+ if(row.status==='open'){
+   const strategy=row.entryRules==='three-frame-v1'?'V1':row.entryRules==='six-frame-v1'?'V2':null;
+   if(strategy)details+=field('Entry strategy',strategy);
+   details+=field('Time opened',performanceDate(row.entryAt));
+ }
  details+=field('Technical scores',esc(performanceScores(row)));
  if(Number.isFinite(row.entryPrice)){
-   details+=field('Profit exit price',esc(money(row.profitExitPrice)))+field('Exit strategy',performanceExitStrategy(row));
+   details+=field('Profit exit price',row.status==='open'&&!Number.isFinite(row.profitExitPrice)?'Awaiting qualifying target':esc(money(row.profitExitPrice)))+field('Exit strategy',performanceExitStrategy(row));
    if(Number.isFinite(row.priorYearHigh))details+=field('Prior 52-week high',esc(money(row.priorYearHigh)));
    if(Number.isFinite(row.dailyResistance))details+=field('Daily resistance',esc(money(row.dailyResistance)));
    if(Number.isFinite(row.dailyAtr))details+=field('14-day ATR',esc(money(row.dailyAtr)));
@@ -1091,7 +1105,7 @@ function showPerformanceMetric(key){
  let orders;
  switch(key){
    case 'sample': orders=rows.slice().sort(recent);break;
-   case 'open':
+   case 'open': orders=openPerformanceOrders(entryPerformanceData.rows,entryPerformanceView);break;
    case 'unrealized': orders=stats.opened.slice().sort(recent);break;
    case 'combined':
    case 'hit': orders=[...stats.completed,...stats.opened].sort(recent);break;
@@ -1101,8 +1115,11 @@ function showPerformanceMetric(key){
  }
  showPerformanceOrders(metric[0],metric[1],orders,'No stock orders contribute to this tile yet.');
 }
+function performanceOrdersList(orders){
+ return '<ul class="performanceOrders">'+orders.map(performanceOrderDetails).join('')+'</ul>';
+}
 function showPerformanceOrders(title,description,orders,emptyMessage){
- const list=orders.length?'<ul class="performanceOrders">'+orders.map(performanceOrderDetails).join('')+'</ul>':
+ const list=orders.length?performanceOrdersList(orders):
    '<p>'+esc(emptyMessage)+'</p>';
  entryPerformanceDialog.innerHTML='<form method="dialog"><button class="strategyClose" aria-label="Close">×</button></form>'+
    '<h2 id="performanceMetricTitle">'+esc(title)+'</h2><p>'+esc(description)+'</p><p><strong>Sample size</strong> '+orders.length+'</p>'+list;
@@ -1144,7 +1161,7 @@ function renderEntryPerformance(){
    tile('win',performancePercent(stats.winRate,true),stats.closed+' closed trades')+
    tile('hit',performancePercent(stats.targetRate,true),stats.filled+' filled orders')+
    tile('average',performancePercent(stats.average),stats.closed+' closed trades')+
-   tile('sample',stats.sample)+tile('open',stats.open)+
+   tile('sample',stats.sample)+tile('open',openPerformanceOrders(data.rows,entryPerformanceView).length)+
    tile('shortest',performanceDuration(stats.completed[0]))+tile('longest',performanceDuration(stats.completed.at(-1)))+'</div>';
  const comparisonBody=(entryPerformanceView==='comparison'
    ?'<p class="small">A 70+ comparison uses the first qualifying breakout for each rule independently. It can include the same breakout as the 75+ group.</p>'
