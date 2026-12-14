@@ -135,12 +135,12 @@ def cycle(c,broker,chart):
     working = rows(f"SELECT * FROM rankfolio.routing_intent WHERE owner_id='{owner}' AND terminal_at IS NULL ORDER BY id DESC")
     for i in working:
         reconcile(i,broker,chart,c['enabled_at'])
-    if not c['enabled_at'] or c['versions'] not in (['V1'],['V2']):
+    if not c['enabled_at'] or not c['versions']:
         return
-    cohort = 'live' if c['versions']==['V2'] else 'v1-live'
-    signals = rows(f"""SELECT payload FROM rankfolio.routing_signal i JOIN rankfolio.trading_settings s
-            ON s.owner_id='{owner}' WHERE i.cohort='{cohort}' AND published_at>s.enabled_at
-            AND published_at BETWEEN now()-interval '15 minutes' AND now() ORDER BY published_at""")
+    signals = rows(f"""SELECT i.cohort, i.payload FROM rankfolio.routing_signal i JOIN rankfolio.trading_settings s
+            ON s.owner_id='{owner}' WHERE (CASE i.cohort WHEN 'v1-live' THEN 'V1' WHEN 'live' THEN 'V2' END) = ANY(s.versions)
+            AND i.published_at>s.enabled_at
+            AND published_at BETWEEN now()-interval '15 minutes' AND now() ORDER BY i.published_at, (i.cohort = 'v1-live') DESC, i.signal_id""")
     for row in signals:
         signal = row['payload']
         symbol = signal['symbol']
@@ -163,7 +163,7 @@ def cycle(c,broker,chart):
         cash = Decimal(str(balances.get('buyingPower',balances.get('cashAvailableForTrading',0))))
         if qty<1 or price*qty>cash or position(account,symbol) or not target(chart,signal,price,now):
             continue
-        if submit_selected_entry(owner,signal['id'],cohort,symbol,sector,qty,price,broker):
+        if submit_selected_entry(owner,signal['id'],row['cohort'],symbol,sector,qty,price,broker):
             break
 
 

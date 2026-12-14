@@ -173,6 +173,7 @@ def dashboard(handler):
         <label>Stock symbols <input name="symbols" value="{html.escape(', '.join(p['symbols']),quote=True)}"></label>
         <fieldset><legend>Eligible sectors</legend><label><input type="checkbox" data-all> Select all sectors</label>{checks}</fieldset><p>A confirmed entry must match a selected symbol or sector.</p>
         <fieldset><legend>Entry strategy</legend><label><input type="checkbox" name="version" value="V1" {'checked' if 'V1' in p['versions'] else ''}> V1 · Previous</label> <label><input type="checkbox" name="version" value="V2" {'checked' if 'V2' in p['versions'] else ''}> V2 · Current</label></fieldset>
+        <p>With both versions selected, the first eligible confirmation can open the trade. V1 takes priority when both confirm at the same time.</p>
         <label><input type="checkbox" name="live" {'checked' if p['live'] else ''}> Request live trading</label>
         <button>Save trading settings</button></form>
         <p>Your settings stay saved until you edit them. <a href="/api/schwab/connect">Renew Schwab authorization</a></p>

@@ -29,7 +29,7 @@ def submit_selected_entry(owner, signal_id, cohort, symbol, sector, quantity, pr
         CROSS JOIN input
         JOIN rankfolio.routing_signal i ON i.signal_id=j->>'signal_id'
         WHERE s.owner_id='{owner}' AND s.enabled_at IS NOT NULL AND NOT b.reconnect_required
-          AND s.versions=ARRAY['{version}'] AND i.cohort='{cohort}'
+          AND '{version}'=ANY(s.versions) AND i.cohort='{cohort}'
           AND i.payload->>'symbol'=j->>'symbol'
           AND i.published_at>s.enabled_at AND i.published_at BETWEEN now()-interval '15 minutes' AND now()
           AND (j->>'symbol'=ANY(s.symbols) OR j->>'sector'=ANY(s.sectors))
