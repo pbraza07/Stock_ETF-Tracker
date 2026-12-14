@@ -7,7 +7,7 @@ from broker_settings import sql
 from schwab_orders import ReconciliationRequired, limit_order
 
 
-def submit_selected_entry(owner, signal_id, cohort, symbol, sector, quantity, price, broker):
+def submit_selected_entry(owner, signal_id, cohort, symbol, sector, quantity, price, broker, exit_price):
     """Called after account, open-position, buying-power and exit-plan checks."""
     if not re.fullmatch('[0-9a-f]{64}', owner):
         raise ValueError('Invalid owner')
@@ -16,14 +16,18 @@ def submit_selected_entry(owner, signal_id, cohort, symbol, sector, quantity, pr
         raise ValueError('Invalid signal cohort')
     version = 'V2' if cohort == 'live' else 'V1'
     # Values are encoded as JSON to keep untrusted identifiers out of SQL syntax.
-    payload = json.dumps(dict(signal_id=signal_id, symbol=symbol, sector=sector)).encode().hex()
     limit_price = Decimal(order['price'])
+    exit_price = limit_order(symbol, 'SELL', quantity, exit_price)['price']
+    if Decimal(exit_price) <= limit_price:
+        raise ValueError('Profit target must exceed entry limit')
+    payload = json.dumps(dict(signal_id=signal_id, symbol=symbol, sector=sector,
+                              reservedProfitExitPrice=exit_price)).encode().hex()
     reservation = sql(f"""WITH input AS (
             SELECT convert_from(decode('{payload}','hex'),'UTF8')::jsonb AS j
         )
         INSERT INTO rankfolio.routing_intent
             (owner_id,signal_id,symbol,side,quantity,limit_price,exit_signal)
-        SELECT s.owner_id,i.signal_id,j->>'symbol','BUY',{quantity},{limit_price},i.payload
+        SELECT s.owner_id,i.signal_id,j->>'symbol','BUY',{quantity},{limit_price},i.payload || jsonb_build_object('reservedProfitExitPrice', j->>'reservedProfitExitPrice')
         FROM rankfolio.trading_settings s
         JOIN rankfolio.broker_connection b USING(owner_id)
         CROSS JOIN input

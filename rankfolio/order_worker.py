@@ -112,7 +112,9 @@ def reconcile(i,broker,chart,enabled):
         raise ValueError('Incomplete executions')
     avg = sum(Decimal(str(e['price']))*Decimal(str(e['quantity'])) for e in executions)/qty
     stamp = min(datetime.fromisoformat(e['time'].replace('Z','+00:00')).timestamp() for e in executions)
-    price = target(chart,i['exit_signal'],avg,stamp)
+    price = i['exit_signal'].get('reservedProfitExitPrice')
+    if price is None:
+        price = target(chart,i['exit_signal'],avg,stamp)
     if not price or position(account_state(broker),i['symbol'])<qty:
         return
     price = Decimal(limit_order(i['symbol'],'SELL',int(qty),price)['price'])
@@ -161,9 +163,12 @@ def cycle(c,broker,chart):
         account = account_state(broker)
         balances = account['currentBalances']
         cash = Decimal(str(balances.get('buyingPower',balances.get('cashAvailableForTrading',0))))
-        if qty<1 or price*qty>cash or position(account,symbol) or not target(chart,signal,price,now):
+        if qty<1 or price*qty>cash or position(account,symbol):
             continue
-        if submit_selected_entry(owner,signal['id'],row['cohort'],symbol,sector,qty,price,broker):
+        exit_price = target(chart,signal,price,now)
+        if exit_price is None:
+            continue
+        if submit_selected_entry(owner,signal['id'],row['cohort'],symbol,sector,qty,price,broker,exit_price):
             break
 
 
