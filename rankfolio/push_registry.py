@@ -191,11 +191,10 @@ def entry_notifications(events, now):
         bar_time = datetime.fromtimestamp(trigger['time'], MARKET_ZONE).strftime('%-I:%M %p ET')
         plan = event.get('exitPlan')
         exit_summary = ''
-        if plan:
-            review = datetime.fromisoformat(plan['reviewBy']).strftime('%b %-d')
-            exit_summary = (f"Weekly exit target ${plan['target']:,.2f}. "
-                            f"Invalidation ${plan['invalidation']:,.2f}. Review by {review}. "
-                            if plan['target'] is not None else "No qualifying weekly exit target. ")
+        if plan and plan.get('period') == 'daily':
+            target = plan.get('target')
+            exit_summary = (f"Daily exit target ${target:,.2f}. "
+                            if target is not None else "No qualifying daily exit target. ")
         messages.append((event['time'], dict(id=event['id'], symbol=symbol,
                          title=f'{symbol} · Entry confirmed',
                          body=exit_summary+f"15M closed at ${trigger['close']:,.2f} above ${trigger['level']:,.2f} at {bar_time}. "

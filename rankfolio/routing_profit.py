@@ -6,7 +6,7 @@ EASTERN=ZoneInfo('America/New_York')
 COST_PER_SIDE = 0.0005
 PROFIT_RATE = 0.01
 
-def profit_exit_plan(entry, entered, breakout, daily_bars):
+def profit_exit_plan(entry, entered, breakout, daily_bars, *, daily_only=False):
     """Choose a profit exit using only daily candles preceding the entry session."""
     entry_day = datetime.fromtimestamp(entered, EASTERN).date()
     cutoff = entry_day - timedelta(days=365)
@@ -15,7 +15,7 @@ def profit_exit_plan(entry, entered, breakout, daily_bars):
     if not year:
         return None
     year_high = max(bar[1] for bar in year)
-    if entry > year_high:
+    if entry > year_high and not daily_only:
         if len(year) < 240 or prior[0][0] > cutoff:
             return None
         target = entry * (1 + PROFIT_RATE) * (1 + COST_PER_SIDE) / (1 - COST_PER_SIDE)

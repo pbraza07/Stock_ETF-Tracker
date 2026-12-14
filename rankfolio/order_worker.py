@@ -89,7 +89,7 @@ def target(chart,signal,price,stamp):
     series = bars['indicators']['quote'][0]
     daily = [(datetime.fromtimestamp(t,EASTERN).date(),h,l,c) for t,h,l,c in
              zip(bars['timestamp'],series['high'],series['low'],series['close']) if h and l and c]
-    plan = profit_exit_plan(float(price),stamp,signal['invalidation'],daily)
+    plan = profit_exit_plan(float(price),stamp,signal['invalidation'],daily,daily_only=True)
     return (plan or {}).get('profitExitPrice')
 
 
