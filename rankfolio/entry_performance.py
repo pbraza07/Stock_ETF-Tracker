@@ -104,16 +104,20 @@ def update_row(row, bars, now, daily_bars=()):
             if stamp not in bars:
                 return result
             opening, high, _, closing = bars[stamp]
-            if 'entryPrice' not in result:
-                result.update(entryPrice=opening, entryAt=stamp, status='open')
-            entry = result['entryPrice']
-            if 'profitStrategy' not in result:
-                plan = profit_exit_plan(entry, result['entryAt'], row['invalidation'], daily_bars)
-                result.pop('profitExitPrice', None)
-                if plan is None:
-                    return result
+            entry = result.get('entryPrice', opening)
+            entered = result.get('entryAt', stamp)
+            target = result.get('profitExitPrice')
+            if not isfinite(target or 0) or (target or 0) <= entry:
+                plan = profit_exit_plan(entry, entered, row['invalidation'], daily_bars)
+                target = (plan or {}).get('profitExitPrice')
+                if not isfinite(target or 0) or (target or 0) <= entry:
+                    # This confirmation never qualified as a modeled fill.
+                    for key in ('entryPrice','entryAt','markPrice','markAt','netReturn',
+                                'profitExitPrice','profitStrategy','dailyAtr','dailyResistance','priorYearHigh'):
+                        result.pop(key, None)
+                    return dict(result, status='noTrade', reason='No qualifying profit target at entry')
                 result.update(plan)
-            target = result['profitExitPrice']
+            result.update(entryPrice=entry, entryAt=entered, status='open')
             if target is not None and high >= target:
                 exit_price = max(opening, target)
                 # Intrabar hits are only known at the bar close.
@@ -145,5 +149,9 @@ def update_symbol(rows, bars, now, daily_bars=()):
         elif row['status'] in ACTIVE or row['status'] == 'target':
             if row['status'] in ACTIVE and 'profitStrategy' not in row:
                 row.pop('profitExitPrice', None)
-            row.update(update_row(row, bars, now, daily_bars))
-            occupied[cohort] = row
+            updated = update_row(row, bars, now, daily_bars)
+            if updated is not row:
+                row.clear()
+                row.update(updated)
+            if row['status'] in ACTIVE or row['status'] == 'target':
+                occupied[cohort] = row
