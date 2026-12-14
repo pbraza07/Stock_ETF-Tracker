@@ -27,7 +27,7 @@ def submit_selected_entry(owner, signal_id, cohort, symbol, sector, quantity, pr
         )
         INSERT INTO rankfolio.routing_intent
             (owner_id,signal_id,symbol,side,quantity,limit_price,exit_signal)
-        SELECT s.owner_id,i.signal_id,j->>'symbol','BUY',{quantity},{limit_price},i.payload || jsonb_build_object('reservedProfitExitPrice', j->>'reservedProfitExitPrice')
+        SELECT s.owner_id,i.signal_id,j->>'symbol','BUY',{quantity},{limit_price},i.payload || jsonb_build_object('reservedProfitExitPrice', j->>'reservedProfitExitPrice','buyOrderType','MARKET')
         FROM rankfolio.trading_settings s
         JOIN rankfolio.broker_connection b USING(owner_id)
         CROSS JOIN input
@@ -44,7 +44,7 @@ def submit_selected_entry(owner, signal_id, cohort, symbol, sector, quantity, pr
         return None
     reservation_id = int(reservation)
     # If this call times out or the process dies, the reservation prevents a retry.
-    broker_id = broker.submit(symbol, 'BUY', quantity, limit_price)
+    broker_id = broker.submit(symbol, 'BUY', quantity, None)
     if not re.fullmatch('[0-9]+', str(broker_id)):
         raise ReconciliationRequired('Missing broker ID after submission')
     attached = sql(f"""UPDATE rankfolio.routing_intent SET broker_order_id='{broker_id}'

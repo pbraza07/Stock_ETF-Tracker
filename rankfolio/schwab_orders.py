@@ -39,6 +39,13 @@ def limit_order(symbol, side, shares, price):
     }
 
 
+def market_buy_order(symbol, shares):
+    order = limit_order(symbol, 'BUY', shares, '1')
+    del order['price']
+    order['orderType'] = 'MARKET'
+    return order
+
+
 class EquityOrders:
     def __init__(self, account_hash, access_token, transport=None):
         if not re.fullmatch(r'[A-Za-z0-9_-]+', account_hash) or not access_token:
@@ -48,7 +55,8 @@ class EquityOrders:
         self.open = transport or build_opener(NoRedirect()).open
 
     def submit(self, symbol, side, shares, price):
-        body = json.dumps(limit_order(symbol, side, shares, price)).encode()
+        order = market_buy_order(symbol, shares) if side == 'BUY' and price is None else limit_order(symbol, side, shares, price)
+        body = json.dumps(order).encode()
         request = Request(self.url, data=body, headers=self.headers, method='POST')
         try:
             with self.open(request, timeout=15) as response:
@@ -91,14 +99,16 @@ class EquityOrders:
             orders = json.load(response)
         if not isinstance(orders, list) or len(orders) >= 3000:
             raise ReconciliationRequired('Broker order history may be incomplete')
-        expected = limit_order(reservation['symbol'], reservation['side'],
-                               reservation['quantity'], reservation['limit_price'])
+        market = (reservation.get('exit_signal') or {}).get('buyOrderType') == 'MARKET'
+        expected = (market_buy_order(reservation['symbol'], reservation['quantity']) if market else
+                    limit_order(reservation['symbol'], reservation['side'],
+                                reservation['quantity'], reservation['limit_price']))
         matches = []
         for order in orders:
-            if (order.get('orderType') != 'LIMIT' or order.get('orderStrategyType') != 'SINGLE'
+            if (order.get('orderType') != expected['orderType'] or order.get('orderStrategyType') != 'SINGLE'
                     or order.get('session') != expected['session']
                     or order.get('duration') != expected['duration']
-                    or order.get('price') is None):
+                    or (not market and order.get('price') is None)):
                 continue
             legs = order.get('orderLegCollection', [])
             if len(legs) != 1:
@@ -109,6 +119,6 @@ class EquityOrders:
                     and instrument.get('symbol') == reservation['symbol']
                     and leg.get('instruction') == reservation['side']
                     and leg.get('quantity') == reservation['quantity']
-                    and Decimal(str(order['price'])) == Decimal(expected['price'])):
+                    and (market or Decimal(str(order['price'])) == Decimal(expected['price']))):
                 matches.append(order)
         return matches

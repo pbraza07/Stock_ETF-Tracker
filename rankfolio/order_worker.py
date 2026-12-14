@@ -47,9 +47,22 @@ def broker_for(config):
     grant = unpack(cipher)
     if time.time()+90 >= grant['received_at']+int(grant['expires_in']):
         auth = os.environ['SCHWAB_CLIENT_ID']+':'+os.environ['SCHWAB_CLIENT_SECRET']
-        update = read(Request('https://api.schwabapi.com/v1/oauth/token',
+        request = Request('https://api.schwabapi.com/v1/oauth/token',
             data=urlencode(dict(grant_type='refresh_token',refresh_token=grant['refresh_token'])).encode(),
-            headers={'Authorization':'Basic '+base64.b64encode(auth.encode()).decode()}))
+            headers={'Authorization':'Basic '+base64.b64encode(auth.encode()).decode()})
+        try:
+            update = read(request)
+        except HTTPError as error:
+            if error.code == 400:
+                try:
+                    reason = json.loads(error.read(8192)).get('error')
+                except (ValueError, AttributeError):
+                    reason = None
+                if reason == 'invalid_grant':
+                    sql(f"""UPDATE rankfolio.broker_connection SET reconnect_required=true
+                            WHERE owner_id='{owner}' AND encrypted_credentials=decode('{cipher}','hex');""")
+                    print('Schwab authorization expired. Reconnect required.',flush=True)
+            raise
         update.setdefault('refresh_token',grant['refresh_token'])
         if not update['access_token'] or not update['expires_in']:
             raise ValueError('Incomplete token refresh')
@@ -114,9 +127,17 @@ def reconcile(i,broker,chart,enabled):
     avg = sum(Decimal(str(e['price']))*Decimal(str(e['quantity'])) for e in executions)/qty
     stamp = min(datetime.fromisoformat(e['time'].replace('Z','+00:00')).timestamp() for e in executions)
     price = i['exit_signal'].get('reservedProfitExitPrice')
-    if price is None:
+    # A market fill can exceed the quote used to qualify the entry.
+    minimum = avg * Decimal('1.0005') / Decimal('0.9995')
+    if (i['exit_signal'].get('buyOrderType') == 'MARKET' and
+            avg > Decimal(str(i['limit_price']))):
         price = target(chart,i['exit_signal'],avg,stamp)
-    if not price or position(account_state(broker),i['symbol'])<qty:
+    elif price is None:
+        price = target(chart,i['exit_signal'],avg,stamp)
+    if price is None or Decimal(str(price)) <= minimum:
+        print(f'Filled buy reservation {ident} needs a qualifying profit exit',flush=True)
+        return
+    if position(account_state(broker),i['symbol'])<qty:
         return
     price = Decimal(limit_order(i['symbol'],'SELL',int(qty),price)['price'])
     sell = sql(f"""INSERT INTO rankfolio.routing_intent(owner_id,signal_id,symbol,side,quantity,limit_price)
