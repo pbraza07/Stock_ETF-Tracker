@@ -1099,11 +1099,28 @@ function showPerformanceMetric(key){
    case 'longest': orders=stats.completed.slice().reverse();break;
    default: orders=stats.completed.slice().sort(recent);
  }
+ showPerformanceOrders(metric[0],metric[1],orders,'No stock orders contribute to this tile yet.');
+}
+function showPerformanceOrders(title,description,orders,emptyMessage){
  const list=orders.length?'<ul class="performanceOrders">'+orders.map(performanceOrderDetails).join('')+'</ul>':
-   '<p>No stock orders contribute to this tile yet.</p>';
+   '<p>'+esc(emptyMessage)+'</p>';
  entryPerformanceDialog.innerHTML='<form method="dialog"><button class="strategyClose" aria-label="Close">×</button></form>'+
-   '<h2 id="performanceMetricTitle">'+metric[0]+'</h2><p>'+metric[1]+'</p><p><strong>Sample size</strong> '+orders.length+'</p>'+list;
+   '<h2 id="performanceMetricTitle">'+esc(title)+'</h2><p>'+esc(description)+'</p><p><strong>Sample size</strong> '+orders.length+'</p>'+list;
  entryPerformanceDialog.showModal();
+}
+
+function scorecardStrategies(rows,forecasts){
+ const previous=rows.filter(r=>((r.cohort===entryPerformanceView&&!r.entryRules)||(entryPerformanceView==='live'&&r.cohort==='v1-live'&&r.entryRules==='three-frame-v1'))&&Object.keys(r.scores||{}).length===3&&['1H','1D','1W'].every(k=>Number.isFinite(r.scores[k])&&r.scores[k]>=(entryPerformanceView==='comparison'?70:75))&&['yearHigh','daily'].includes(r.profitStrategy)&&r.entryPrice>0&&(r.status==='open'||completedPerformance.has(r.status))&&Number.isFinite(r.netReturn));
+ return {
+   v1:{name:'V1 · Previous three timeframes',rows:previous},
+   v2:{name:'V2 · Current six timeframes',rows:forecasts}
+ };
+}
+function showStrategyOrders(key){
+ const rows=entryPerformanceData.rows;
+ const strategy=scorecardStrategies(rows,scorecardRows(rows,entryPerformanceView))[key];
+ const orders=summarizePerformance(strategy.rows).opened.sort((a,b)=>b.publishedAt-a.publishedAt);
+ showPerformanceOrders(strategy.name,'Open modeled orders',orders,'No open orders for this strategy.');
 }
 
 function renderEntryPerformance(){
@@ -1155,9 +1172,8 @@ function renderEntryPerformance(){
    '<table><thead><tr><th scope="col">Ticker</th><th scope="col">Published</th><th scope="col">Technical scores</th>'+
    '<th scope="col">First modeled entry</th><th scope="col">Profit exit price</th><th scope="col">Outcome after costs</th></tr></thead>'+
    '<tbody>'+rows+'</tbody></table></div>':'<p role="status">No orders with complete data under the current rules.</p>';
- const previous=data.rows.filter(r=>((r.cohort===entryPerformanceView&&!r.entryRules)||(entryPerformanceView==='live'&&r.cohort==='v1-live'&&r.entryRules==='three-frame-v1'))&&Object.keys(r.scores||{}).length===3&&['1H','1D','1W'].every(k=>Number.isFinite(r.scores[k])&&r.scores[k]>=(entryPerformanceView==='comparison'?70:75))&&['yearHigh','daily'].includes(r.profitStrategy)&&r.entryPrice>0&&(r.status==='open'||completedPerformance.has(r.status))&&Number.isFinite(r.netReturn));
- const versionsPanel='<div class="monitorTiles">'+[['V1 · Previous three timeframes',previous],['V2 · Current six timeframes',forecasts]].map(([name,rows])=>{
- const s=summarizePerformance(rows);return '<section class="tile"><strong>'+name+'</strong><p>'+s.filled+' entries · '+s.closed+' closed · '+s.open+' open</p><p>Realized '+money(s.realized)+' · Open P/L '+money(s.unrealized)+'</p><p>Combined '+money(s.realized+s.unrealized)+' · Average closed return '+performancePercent(s.average)+'</p></section>'}).join('')+'</div>';
+ const versionsPanel='<div class="monitorTiles">'+Object.entries(scorecardStrategies(data.rows,forecasts)).map(([key,{name,rows}])=>{
+ const s=summarizePerformance(rows);return '<button type="button" class="tile" data-performance-strategy="'+key+'" aria-haspopup="dialog"><strong>'+name+'</strong><p>'+s.filled+' entries · '+s.closed+' closed · '+s.open+' open</p><p>Realized '+money(s.realized)+' · Open P/L '+money(s.unrealized)+'</p><p>Combined '+money(s.realized+s.unrealized)+' · Average closed return '+performancePercent(s.average)+'</p></button>'}).join('')+'</div>';
  settingsPanel.innerHTML=top+versionsPanel+summary+comparisonBody+comparison+results+
    (forecasts.length>entryPerformanceLimit?'<button id="moreEntryPerformance">Show more signals</button>':'')+
    '<details class="performanceComparison"><summary>How outcomes are measured</summary><p class="small">Each stock can have one open order per view. Orders at a new 52-week high target a 1% net gain. Other orders use 14-day ATR capped below nearby daily resistance, with at least 1.5× estimated reward to risk. Orders stay open until their profit target is reached. The weekly target remains an entry-planning reference.</p>'+
@@ -1409,6 +1425,8 @@ document.addEventListener('click',async e=>{
 });
 
 document.addEventListener('click',event=>{
+ const strategy=event.target.closest('[data-performance-strategy]');
+ if(strategy){showStrategyOrders(strategy.dataset.performanceStrategy);return}
  const metric=event.target.closest('[data-performance-metric]');
  if(metric){showPerformanceMetric(metric.dataset.performanceMetric);return}
  const button=event.target.closest('[data-performance-view], #refreshEntryPerformance, #moreEntryPerformance');
