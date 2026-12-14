@@ -484,6 +484,12 @@ or higher · currently|· nota atual
 grade needs its latest completed bar|aguarda o último candle concluído
 Highest price of the prior 20 complete 15M candles. A breakout keeps its original level through the session. Updates with the published market scan|Maior preço dos 20 candles anteriores completos de 15 min. O rompimento mantém seu nível original durante a sessão. Os dados são atualizados quando a análise de mercado é publicada
 Saved weekly exit plan|Plano de saída semanal salvo
+Saved daily exit plan|Plano de saída diária salvo
+Daily exit target|Alvo diário de saída
+No qualifying daily exit target|Nenhum alvo diário de saída elegível
+Daily signal target|Alvo diário do sinal
+Outcome reason|Motivo do resultado
+No confirmations recorded in this view|Nenhuma confirmação registrada nesta visão
 Weekly exit target|Alvo semanal de saída
 Last weekly exit target|Último alvo semanal de saída
 No qualifying weekly exit target|Nenhum alvo semanal de saída elegível

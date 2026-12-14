@@ -27,6 +27,8 @@ def record(event, published, cohort):
         'scores': event.get('scores') or {}, 'weightedScore': event.get('weightedScore'),
         'entryChecks': event.get('entryChecks'), 'entryRules': event.get('entryRules'), 'target': (event.get('exitPlan') or {}).get('target'),
         'invalidation': event['trigger']['level'], 'cohort': cohort, 'status': 'pending',
+        'exitPolicy': (event.get('exitPlan') or {}).get('period'),
+        'strategyVersion': {'v1-live': 'V1', 'live': 'V2', 'comparison': 'V2'}.get(cohort),
     }
 
 
@@ -54,7 +56,7 @@ def reset_ledger(ledger):
                   profitPercent=100 * PROFIT_RATE, removedLossOrders=removed)
 
 
-def profit_exit_plan(entry, entered, breakout, daily_bars):
+def profit_exit_plan(entry, entered, breakout, daily_bars, *, daily_only=False):
     """Choose a profit exit using only daily candles preceding the entry session."""
     entry_day = datetime.fromtimestamp(entered, EASTERN).date()
     cutoff = entry_day - timedelta(days=365)
@@ -63,7 +65,7 @@ def profit_exit_plan(entry, entered, breakout, daily_bars):
     if not year:
         return None
     year_high = max(bar[1] for bar in year)
-    if entry > year_high:
+    if entry > year_high and not daily_only:
         if len(year) < 240 or prior[0][0] > cutoff:
             return None
         target = entry * (1 + PROFIT_RATE) * (1 + COST_PER_SIDE) / (1 - COST_PER_SIDE)
@@ -87,6 +89,15 @@ def profit_exit_plan(entry, entered, breakout, daily_bars):
     return dict(plan, profitExitPrice=target)
 
 
+def daily_confirmation_plan(event, daily_bars):
+    """Set the published target from daily history available at confirmation."""
+    trigger = event['trigger']
+    plan = profit_exit_plan(trigger['close'], event['time'], trigger['level'], daily_bars,
+                            daily_only=True) or {}
+    event['exitPlan'] = dict(period='daily', target=plan.get('profitExitPrice'),
+                             dailyAtr=plan.get('dailyAtr'), resistance=plan.get('dailyResistance'))
+
+
 def update_row(row, bars, now, daily_bars=()):
     """Advance a paper position using completed regular-session bars only."""
     if row['status'] not in ACTIVE or not bars:
@@ -108,7 +119,8 @@ def update_row(row, bars, now, daily_bars=()):
             entered = result.get('entryAt', stamp)
             target = result.get('profitExitPrice')
             if not isfinite(target or 0) or (target or 0) <= entry:
-                plan = profit_exit_plan(entry, entered, row['invalidation'], daily_bars)
+                plan = profit_exit_plan(entry, entered, row['invalidation'], daily_bars,
+                                        daily_only=row.get('exitPolicy') == 'daily')
                 target = (plan or {}).get('profitExitPrice')
                 if not isfinite(target or 0) or (target or 0) <= entry:
                     # This confirmation never qualified as a modeled fill.

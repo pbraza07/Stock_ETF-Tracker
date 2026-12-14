@@ -266,18 +266,16 @@ function entryResult(symbol){
  return result;
 }
 function exitTargetLabel(plan){
- return Number.isFinite(plan?.target)?'Weekly exit target '+money(plan.target):'No qualifying weekly exit target';
+ const interval=plan?.period==='daily'?'daily':'previous weekly';
+ return Number.isFinite(plan?.target)?(interval==='daily'?'Daily exit target ':'Previous weekly exit target ')+money(plan.target):
+   'No qualifying '+interval+' exit target';
 }
 function entryBadgeTarget(symbol,state,context,showSavedPlan){
  if(!entryPerformanceData||state==='position'||livePositions.has(symbol)&&!context)return '';
  const confirmation=publishedScores[symbol]?.['15M']?.confirmation;
  if(!confirmation?.exitPlan)return '';
  if(state==='confirmed'&&context?.trigger?.time===confirmation.trigger?.time)return exitTargetLabel(confirmation.exitPlan);
- if(showSavedPlan||saved.has(symbol)){
-   return Number.isFinite(confirmation.exitPlan.target)?'Last weekly exit target '+money(confirmation.exitPlan.target):
-     'Last confirmation: no qualifying weekly target';
- }
- return '';
+ return showSavedPlan||saved.has(symbol)?'Last confirmation: '+exitTargetLabel(confirmation.exitPlan):'';
 }
 function entryBadge(symbol,showSavedPlan=false){
  const {state,context,rank}=entryResult(symbol);
@@ -333,12 +331,12 @@ function renderEntryDetail(){
  const event=context?.trigger||context?.invalidated;
  const confirmation=publishedScores[stock]?.['15M']?.confirmation;
  const plan=confirmation?.exitPlan;
- const exitDetails=plan?'<h3>Saved weekly exit plan</h3><p class="small">Confirmed '+esc(changeTime.format(confirmation.time*1000))+'</p>'+
+ const exitDetails=plan?'<h3>'+(plan.period==='daily'?'Saved daily exit plan':'Previous weekly exit plan')+
+   '</h3><p class="small">Confirmed '+esc(changeTime.format(confirmation.time*1000))+'</p>'+
    '<p><strong>'+esc(exitTargetLabel(plan))+'</strong></p>'+
-   (plan.reason?'<p class="small">'+esc(plan.reason)+'</p>':'<p class="small">'+
-     esc(plan.rewardRisk+'× estimated reward to risk · Reference close '+money(plan.reference)+' · Breakout invalidation '+money(plan.invalidation))+'</p>')+
-   '<p class="small">'+esc('Review by '+rankingDate(plan.reviewBy))+
-   ' · Target uses one 14-week ATR above the confirmation close, capped just below the nearest high from the past 13 completed weeks. The plan is saved at confirmation.</p>':'';
+   (plan.reason?'<p class="small">'+esc(plan.reason)+'</p>':'')+
+   (plan.period==='daily'?'<p class="small">Uses completed daily candles, 14-day ATR and nearby daily resistance.</p>':''):'';
+
  $('entryTitle').textContent=stock+' entry setup';
  $('entryBreakdown').innerHTML='<span class="entryBadge '+state+'">'+(rank||entryNames[state])+'</span>'+
    exitDetails+entryContextDetails(context,weightedScore)+'<h3>Why this status</h3><p>'+esc(cause)+'</p>'+
@@ -816,7 +814,7 @@ function renderEntryTrackerResults(){
    Number.isFinite(event.trigger?.time)&&symbols.has(event.symbol)&&entryPerformanceData&&!livePositions.get(event.symbol)?.open&&!skippedEntryIds.has(event.id)).sort((a,b)=>b.time-a.time);
  const recent=confirmations.map(({symbol,time:detected,trigger,exitPlan})=>row(symbol,
    'Confirmed '+time(detected)+' · Breakout close '+money(trigger.close)+' at '+time(trigger.time)+
-   (exitPlan?' · '+exitTargetLabel(exitPlan)+(Number.isFinite(exitPlan.target)?' · Review by '+rankingDate(exitPlan.reviewBy):''):''))).join('');
+   (exitPlan?' · '+exitTargetLabel(exitPlan)+(exitPlan.reviewBy&&Number.isFinite(exitPlan.target)?' · Review by '+rankingDate(exitPlan.reviewBy):''):''))).join('');
  const emptyRecent=gradeHistoryError?'Recent confirmations could not load.':gradeHistoryEvents?
    (entryTrackerSector?'No confirmations in the past 24 hours for the selected sector.':
      'No confirmations recorded in the past 24 hours.'):'Loading recent confirmations…';
@@ -989,28 +987,11 @@ let entryPerformanceView='live', entryPerformanceLimit=30, entryPerformanceData,
 const performanceViews={live:'Live-tracked signals',comparison:'70+ comparison',historical:'Historical backtest'};
 const performanceStatuses={
  pending:'Awaiting entry price', open:'Open trade', target:'Target hit',
- skippedOpen:'Skipped while stock was open', dataMissing:'Incomplete price data'
+ noTrade:'No trade', skippedOpen:'Skipped while stock was open', dataMissing:'Incomplete price data'
 };
 const completedPerformance=new Set(['target']);
 const modeledInvestment=10000;
 const modeledProfit=netReturn=>Number.isFinite(netReturn)?modeledInvestment*netReturn/100:null;
-function scorecardRows(rows, cohort){
- const minimum = cohort==='comparison'?70:75;
- const positive = value=>Number.isFinite(value)&&value>0;
- return rows.filter(row=>{
-   if(row.cohort!==cohort||row.entryRules!=='six-frame-v1'||
-      !row.symbol||!positive(row.publishedAt)||!positive(row.entryAt)||
-      !positive(row.entryPrice)||!positive(row.profitExitPrice)||
-      !Number.isFinite(row.weightedScore)||!Number.isFinite(row.netReturn)||
-      !['yearHigh','daily'].includes(row.profitStrategy))return false;
-   const scores=row.scores||{};
-   if(!entryFrames.every(frame=>Number.isFinite(scores[frame]))||
-      scores['1H']<minimum||scores['1D']<minimum||
-      entryFrames.filter(frame=>Math.round(scores[frame])>=70).length<4)return false;
-   if(row.status==='open')return positive(row.markPrice)&&positive(row.markAt);
-   return completedPerformance.has(row.status)&&positive(row.exitPrice)&&positive(row.exitAt);
- });
-}
 function openPerformanceOrders(rows,view){
  return rows.filter(row=>row.symbol&&row.status==='open'&&row.entryPrice>0&&
    (row.cohort===view||(view==='live'&&row.cohort==='v1-live')))
@@ -1077,6 +1058,8 @@ function performanceOrderDetails(row){
    details+=field('Time opened',performanceDate(row.entryAt));
  }
  details+=field('Technical scores',esc(performanceScores(row)));
+ if(row.reason)details+=field('Outcome reason',esc(row.reason));
+ if(!row.entryPrice&&row.exitPolicy==='daily'&&Number.isFinite(row.target))details+=field('Daily signal target',esc(money(row.target)));
  if(Number.isFinite(row.entryPrice)){
    details+=field('Profit exit price',row.status==='open'&&!Number.isFinite(row.profitExitPrice)?'Awaiting qualifying target':esc(money(row.profitExitPrice)))+field('Exit strategy',performanceExitStrategy(row));
    if(Number.isFinite(row.priorYearHigh))details+=field('Prior 52-week high',esc(money(row.priorYearHigh)));
@@ -1100,7 +1083,7 @@ function showPerformanceMetric(key,strategyKey){
  const metric=performanceMetrics[key];
  if(!metric||!entryPerformanceData)return;
  const allRows=entryPerformanceData.rows;
- const strategy=scorecardStrategies(allRows,scorecardRows(allRows,entryPerformanceView))[strategyKey];
+ const strategy=scorecardStrategies(allRows)[strategyKey];
  if(!strategy)return;
  const rows=strategy.rows;
  const stats=summarizePerformance(rows);
@@ -1129,21 +1112,24 @@ function showPerformanceOrders(title,description,orders,emptyMessage){
  entryPerformanceDialog.showModal();
 }
 
-function scorecardStrategies(rows,forecasts){
- const previous=rows.filter(r=>((r.cohort===entryPerformanceView&&!r.entryRules)||(entryPerformanceView==='live'&&r.cohort==='v1-live'&&r.entryRules==='three-frame-v1'))&&Object.keys(r.scores||{}).length===3&&['1H','1D','1W'].every(k=>Number.isFinite(r.scores[k])&&r.scores[k]>=(entryPerformanceView==='comparison'?70:75))&&['yearHigh','daily'].includes(r.profitStrategy)&&r.entryPrice>0&&(r.status==='open'||completedPerformance.has(r.status))&&Number.isFinite(r.netReturn));
- // Keep modeled positions visible while their target or latest mark is pending.
- const open=openPerformanceOrders(rows,entryPerformanceView);
- const v1Open=open.filter(r=>r.entryRules==='three-frame-v1'||(!r.entryRules&&Object.keys(r.scores||{}).length===3));
- const v2Open=open.filter(r=>r.entryRules==='six-frame-v1'||(!r.entryRules&&
-   entryPerformanceView!=='historical'&&Object.keys(r.scores||{}).length>=4));
+function scorecardStrategies(rows,view=entryPerformanceView){
+ const v1=[], v2=[];
+ for(const row of rows){
+   if(row.cohort!==view&&!(view==='live'&&row.cohort==='v1-live'))continue;
+   const frames=Object.keys(row.scores||{}).length;
+   if(row.strategyVersion==='V1'||row.entryRules==='three-frame-v1'||row.cohort==='v1-live'||
+      (!row.strategyVersion&&!row.entryRules&&frames===3))v1.push(row);
+   else if(row.strategyVersion==='V2'||row.entryRules==='six-frame-v1'||
+           (!row.entryRules&&view!=='historical'&&frames>=4))v2.push(row);
+ }
  return {
-   v1:{name:'V1 · Previous three timeframes',rows:[...new Set([...previous,...v1Open])]},
-   v2:{name:'V2 · Current six timeframes',rows:[...new Set([...forecasts,...v2Open])]}
+   v1:{name:'V1 · Previous three timeframes',rows:v1},
+   v2:{name:'V2 · Current six timeframes',rows:v2}
  };
 }
 function showStrategyOrders(key){
  const rows=entryPerformanceData.rows;
- const strategy=scorecardStrategies(rows,scorecardRows(rows,entryPerformanceView))[key];
+ const strategy=scorecardStrategies(rows)[key];
  const orders=summarizePerformance(strategy.rows).opened.sort((a,b)=>b.publishedAt-a.publishedAt);
  showPerformanceOrders(strategy.name,'Open modeled orders',orders,'No open orders for this strategy.');
 }
@@ -1173,16 +1159,18 @@ function renderEntryPerformance(){
    settingsPanel.innerHTML=top+'<p role="status">'+(entryPerformanceError?'Scorecard data is not available yet.':'Loading signal scorecard…')+'</p>';
    return;
  }
- const forecasts=scorecardRows(data.rows,entryPerformanceView);
+ const strategies=scorecardStrategies(data.rows);
+ const forecasts=Object.entries(strategies).flatMap(([key,{rows}])=>rows.map(row=>({...row,displayVersion:key.toUpperCase()})))
+   .sort((a,b)=>b.publishedAt-a.publishedAt);
  const comparisonBody=(entryPerformanceView==='comparison'
    ?'<p class="small">A 70+ comparison uses the first qualifying breakout for each rule independently. It can include the same breakout as the 75+ group.</p>'
    :entryPerformanceView==='historical'?'<p class="small">Historical results appear here when a replay uses the current entry and profit-exit rules.</p>':
-   '<p class="small">New signals require four bullish timeframes, 1H and 1D scores of at least 75, and a 15M breakout. Only orders with complete data under the current rules are shown. Outcomes are simulated from market prices.</p>');
+   '<p class="small">New signals require four bullish timeframes, 1H and 1D scores of at least 75, and a 15M breakout. All published confirmations are tracked. Positions and returns are modeled from market prices.</p>');
  const comparison=entryPerformanceView!=='historical'?'<details class="performanceComparison"'+(entryPerformanceView==='comparison'?' open':'')+
-   '><summary>Compare 75+ and 70+ rules</summary><p class="small">Orders with complete data under the current rules</p>'+
+   '><summary>Compare 75+ and 70+ rules</summary><p class="small">V2 confirmations and modeled outcomes</p>'+
    '<div class="performanceScroll"><table><thead><tr><th scope="col">Rule</th><th scope="col">Signals</th><th scope="col">Closed</th><th scope="col">Win rate</th><th scope="col">Target-hit rate</th><th scope="col">Average net return</th></tr></thead><tbody>'+
    [['live','75+'],['comparison','70+']].map(([cohort,label])=>{
-     const m=summarizePerformance(scorecardRows(data.rows,cohort));
+     const m=summarizePerformance(scorecardStrategies(data.rows,cohort).v2.rows);
      return '<tr><th scope="row">'+label+'</th><td>'+m.sample+'</td><td>'+m.closed+'</td><td>'+esc(performancePercent(m.winRate,true))+
        '</td><td>'+esc(performancePercent(m.targetRate,true))+'</td><td>'+esc(performancePercent(m.average))+'</td></tr>';
    }).join('')+'</tbody></table></div></details>':'';
@@ -1192,22 +1180,22 @@ function renderEntryPerformance(){
    const outcome=(row.status==='open'||completedPerformance.has(row.status))&&Number.isFinite(row.netReturn)?'<br><strong>'+esc(performancePercent(row.netReturn))+'</strong>'+
      (row.status==='open'?'<small> · Mark to market</small>':
        '<br><small>'+esc(money(row.exitPrice))+' · '+date(row.exitAt)+'</small>'):'';
-   return '<tr><th scope="row">'+esc(row.symbol)+'</th><td>'+date(row.publishedAt)+'</td><td>'+esc(scores)+'</td><td>'+
+   return '<tr><th scope="row">'+esc(row.symbol)+'<br><small>'+esc(row.displayVersion)+'</small></th><td>'+date(row.publishedAt)+'</td><td>'+esc(scores)+'</td><td>'+
      (completedPerformance.has(row.status)?esc(money(row.entryPrice))+'<br><small>'+date(row.entryAt)+'</small>':'Shown after close')+'</td><td>'+
-     esc(money(row.profitExitPrice))+(row.entryPrice?'<br><small>'+performanceExitStrategy(row)+'</small>':'')+'</td><td>'+esc(performanceStatuses[row.status]||'Data pending')+outcome+'</td></tr>';
+     esc(money(row.profitExitPrice??(row.exitPolicy==='daily'?row.target:null)))+(row.entryPrice?'<br><small>'+performanceExitStrategy(row)+'</small>':'')+'</td><td>'+esc(performanceStatuses[row.status]||'Data pending')+(row.reason?'<br><small>'+esc(row.reason)+'</small>':'')+outcome+'</td></tr>';
  }).join('');
  const results=rows?'<div class="performanceScroll" tabindex="0" role="region" aria-label="Signal outcomes">'+
    '<table><thead><tr><th scope="col">Ticker</th><th scope="col">Published</th><th scope="col">Technical scores</th>'+
    '<th scope="col">First modeled entry</th><th scope="col">Profit exit price</th><th scope="col">Outcome after costs</th></tr></thead>'+
-   '<tbody>'+rows+'</tbody></table></div>':'<p role="status">No orders with complete data under the current rules.</p>';
- const versionsPanel='<div class="monitorTiles">'+Object.entries(scorecardStrategies(data.rows,forecasts)).map(([key,{name,rows}])=>{
+   '<tbody>'+rows+'</tbody></table></div>':'<p role="status">No confirmations recorded in this view.</p>';
+ const versionsPanel='<div class="monitorTiles">'+Object.entries(strategies).map(([key,{name,rows}])=>{
  const s=summarizePerformance(rows);return '<button type="button" class="tile" data-performance-strategy="'+key+'" aria-haspopup="dialog"><strong>'+name+'</strong><p>'+s.filled+' entries · '+s.closed+' closed · '+s.open+' open</p><p>Realized '+money(s.realized)+' · Open P/L '+money(s.completeMarks?s.unrealized:null)+'</p><p>Combined '+money(s.completeMarks?s.realized+s.unrealized:null)+' · Average closed return '+performancePercent(s.average)+'</p></button>'}).join('')+'</div>';
- const strategyDetails=Object.entries(scorecardStrategies(data.rows,forecasts)).map(([key,{name,rows}])=>
+ const strategyDetails=Object.entries(strategies).map(([key,{name,rows}])=>
    '<section aria-labelledby="scorecard-'+key+'"><h3 id="scorecard-'+key+'">'+esc(name)+'</h3>'+
    strategyMetricTiles(key,rows)+'</section>').join('');
  settingsPanel.innerHTML=top+versionsPanel+strategyDetails+comparisonBody+comparison+results+
    (forecasts.length>entryPerformanceLimit?'<button id="moreEntryPerformance">Show more signals</button>':'')+
-   '<details class="performanceComparison"><summary>How outcomes are measured</summary><p class="small">Each stock can have one open order per view. Orders at a new 52-week high target a 1% net gain. Other orders use 14-day ATR capped below nearby daily resistance, with at least 1.5× estimated reward to risk. Orders stay open until their profit target is reached. The weekly target remains an entry-planning reference.</p>'+
+   '<details class="performanceComparison"><summary>How outcomes are measured</summary><p class="small">Each stock can have one open order per strategy and view. New orders use 14-day ATR from completed daily candles, capped below nearby daily resistance, with at least 1.5× estimated reward to risk. A confirmation without a qualifying target is recorded without a modeled fill.</p>'+
    '<p class="small">This is a profit-only model. The closed-order win rate excludes all open positions, including positions with unrealized losses.</p>'+
    '<p class="small">Estimated round-trip costs: '+esc(data.costBps)+' basis points. Legacy loss-closed orders removed at reset: '+esc(data.removedLossOrders??0)+'.</p></details>'+
    (entryPerformanceError?'<p role="status">The latest update could not load. Showing the last available scorecard.</p>':'');

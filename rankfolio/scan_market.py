@@ -12,7 +12,7 @@ from urllib.error import HTTPError
 import technical_score_v1
 import entry_setup_v1
 from entry_setup import entry_confirmation, entry_context
-from entry_performance import ACTIVE, COST_PER_SIDE, LEDGER_FILE, entry_blocked, observations, record, reset_ledger, update_symbol
+from entry_performance import ACTIVE, COST_PER_SIDE, LEDGER_FILE, daily_confirmation_plan, observations, record, reset_ledger, update_symbol
 from market_clock import CLOSE_GRACE, INTERVAL, OFFSET
 from quotes import chart
 from technical_score import SCORE_FRAMES, completed_long_bars, long_scorecard, monthly_history, overhead_resistance, score_bars, scorecard
@@ -205,19 +205,19 @@ def main():
                     )
                 grade_event=grade_change(symbol,previous_scores,scores,detected_at)
                 entry_event=entry_confirmation(symbol,previous_scores,scores,detected_at,weekly_bars) if market_session else None
-                symbol_orders=orders.get(symbol, ())
                 if market_session:
                     old_event=entry_setup_v1.entry_confirmation(symbol,{},legacy,detected_at,weekly_bars)
-                    if old_event and not entry_blocked(symbol_orders,'v1-live',old_event['trigger']['time']):
+                    if old_event:
+                        daily_confirmation_plan(old_event,daily_bars)
                         old_event['entryRules']='three-frame-v1'
                         candidates.append(('v1-live',old_event))
-                if entry_event and entry_blocked(symbol_orders,'live',entry_event['trigger']['time']):
-                    entry_event=None
                 if entry_event:
+                    daily_confirmation_plan(entry_event,daily_bars)
                     candidates.append(('live', entry_event))
                 if market_session:
                     lower=entry_confirmation(symbol,previous_scores,scores,detected_at,weekly_bars,minimum_score=70)
-                    if lower and not entry_blocked(symbol_orders,'comparison',lower['trigger']['time']):
+                    if lower:
+                        daily_confirmation_plan(lower,daily_bars)
                         candidates.append(('comparison', lower))
                 recent.extend(event for event in (grade_event,entry_event) if event)
                 previous_confirmation=(previous_scores.get('15M') or {}).get('confirmation')
