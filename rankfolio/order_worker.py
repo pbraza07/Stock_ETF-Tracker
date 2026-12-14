@@ -12,7 +12,7 @@ from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, build_opener
 
 from broker_settings import digest, seal, sql
-from routing_profit import EASTERN, profit_exit_plan
+from routing_profit import EASTERN, one_percent_profit_plan, profit_exit_plan
 from routing_submission import submit_selected_entry
 from schwab_orders import EquityOrders, NoRedirect, limit_order
 
@@ -85,12 +85,17 @@ def position(account,symbol):
 
 
 def target(chart,signal,price,stamp):
-    bars = chart(signal['symbol'],'1d','2y',int(time.time()//3600))
-    series = bars['indicators']['quote'][0]
-    daily = [(datetime.fromtimestamp(t,EASTERN).date(),h,l,c) for t,h,l,c in
-             zip(bars['timestamp'],series['high'],series['low'],series['close']) if h and l and c]
-    plan = profit_exit_plan(float(price),stamp,signal['invalidation'],daily,daily_only=True)
-    return (plan or {}).get('profitExitPrice')
+    try:
+        bars = chart(signal['symbol'],'1d','2y',int(time.time()//3600))
+        series = bars['indicators']['quote'][0]
+        daily = [(datetime.fromtimestamp(t,EASTERN).date(),h,l,c) for t,h,l,c in
+                 zip(bars['timestamp'],series['high'],series['low'],series['close']) if h and l and c]
+        plan = profit_exit_plan(float(price),stamp,signal['invalidation'],daily,daily_only=True)
+    except (OSError, KeyError, TypeError, ValueError, IndexError):
+        plan = None
+    if not plan or plan.get('profitExitPrice') is None:
+        plan = one_percent_profit_plan(float(price))
+    return plan['profitExitPrice']
 
 
 def reconcile(i,broker,chart,enabled):

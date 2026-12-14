@@ -6,6 +6,12 @@ EASTERN=ZoneInfo('America/New_York')
 COST_PER_SIDE = 0.0005
 PROFIT_RATE = 0.01
 
+def one_percent_profit_plan(entry):
+    """Return a target for a 1% net gain after estimated costs."""
+    target = entry * (1 + PROFIT_RATE) * (1 + COST_PER_SIDE) / (1 - COST_PER_SIDE)
+    return dict(profitStrategy='onePercent', profitExitPrice=target)
+
+
 def profit_exit_plan(entry, entered, breakout, daily_bars, *, daily_only=False):
     """Choose a profit exit using only daily candles preceding the entry session."""
     entry_day = datetime.fromtimestamp(entered, EASTERN).date()

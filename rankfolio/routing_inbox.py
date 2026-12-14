@@ -25,6 +25,7 @@ def stage(now=None):
         cohort = row.get('cohort')
         stamp = row.get('publishedAt')
         if (cohort in RULES and row.get('entryRules') == RULES[cohort]
+                and not row.get('modeledReplay')
                 and type(stamp) is int and 0 <= now - stamp <= 900
                 and row.get('status') in ('pending', 'open') and row.get('id')):
             records.append(row)
