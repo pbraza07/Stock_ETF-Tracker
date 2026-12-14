@@ -1,15 +1,20 @@
 {
-  "refreshed_at_et": "2026-12-13T04:57:05.865596-05:00",
-  "refreshed_at_display_et": "Dec 13, 2026 04:57:05 AM EST",
+  "refreshed_at_et": "2026-12-14T05:37:14.442393-05:00",
+  "refreshed_at_display_et": "Dec 14, 2026 05:37:14 AM EST",
   "timezone": "America/New_York",
   "source": "Nasdaq Stock Screener",
   "stock_market_cap_rule": "> $100B",
-  "stock_count": 159,
+  "stock_count": 160,
   "etf_count": 213,
-  "added_count": 0,
-  "removed_count": 0,
-  "added_symbols": [],
-  "removed_symbols": [],
+  "added_count": 2,
+  "removed_count": 1,
+  "added_symbols": [
+    "HCA",
+    "MRSH"
+  ],
+  "removed_symbols": [
+    "DUK"
+  ],
   "analyst_rating_change_count": 0,
   "analyst_rating_changes": []
 }
