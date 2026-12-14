@@ -7,7 +7,8 @@ import time
 from datetime import datetime, timezone
 from decimal import Decimal
 from functools import lru_cache
-from urllib.parse import urlencode
+from urllib.error import HTTPError
+from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, build_opener
 
 from broker_settings import digest, seal, sql
@@ -184,6 +185,16 @@ def run(chart):
             for config in configs:
                 try:
                     cycle(config,broker_for(config),chart)
+                except HTTPError as error:
+                    endpoint = urlsplit(error.url)
+                    service = {
+                        'api.schwabapi.com': 'Schwab',
+                        'rankfolio.onrender.com': 'RankFolio catalog',
+                        'query1.finance.yahoo.com': 'Yahoo Finance',
+                    }.get(endpoint.hostname, 'external service')
+                    if endpoint.path == '/v1/oauth/token':
+                        service = 'Schwab token refresh'
+                    print(f'Account routing cycle failed: {service} HTTP {error.code}',flush=True)
                 except Exception as error:
                     print(f'Account routing cycle failed: {type(error).__name__}',flush=True)
         except Exception as error:
