@@ -824,7 +824,7 @@ function renderEntryTrackerResults(){
    ['V2','live','six-frame-v1'],
  ].map(([version,cohort,rules])=>{
    if(!ledger)return section(version+' · Modeled performance','',entryPerformanceError?'Performance data could not load.':'Loading performance…');
-   const records=ledger.rows.filter(record=>record.cohort===cohort&&record.entryRules===rules&&symbols.has(record.symbol));
+   const records=ledger.rows.filter(record=>record.cohort===cohort&&(record.entryRules===rules||(cohort==='live'&&record.entryRules==='six-frame-v2'))&&symbols.has(record.symbol));
    const stats=summarizePerformance(records);
    const pending=records.filter(record=>['pending','dataMissing'].includes(record.status)).length;
    const recentRows=records.filter(record=>record.publishedAt>now-86400&&record.status!=='skippedOpen')
@@ -1054,7 +1054,7 @@ function performanceOrderDetails(row){
  const field=(label,value)=>'<div><dt>'+label+'</dt><dd>'+value+'</dd></div>';
  let details=field('Published',performanceDate(row.publishedAt));
  if(Number.isFinite(row.entryPrice)){
-   const strategy=row.entryRules==='three-frame-v1'?'V1':row.entryRules==='six-frame-v1'?'V2':null;
+   const strategy=row.entryRules==='three-frame-v1'?'V1':['six-frame-v1','six-frame-v2'].includes(row.entryRules)?'V2':null;
    if(strategy)details+=field('Entry strategy',strategy);
    details+=field('Modeled entry price',esc(money(row.entryPrice)))+field('Time opened',performanceDate(row.entryAt));
  }
@@ -1121,7 +1121,7 @@ function scorecardStrategies(rows,view=entryPerformanceView){
    const frames=Object.keys(row.scores||{}).length;
    if(row.strategyVersion==='V1'||row.entryRules==='three-frame-v1'||row.cohort==='v1-live'||
       (!row.strategyVersion&&!row.entryRules&&frames===3))v1.push(row);
-   else if(row.strategyVersion==='V2'||row.entryRules==='six-frame-v1'||
+   else if(row.strategyVersion==='V2'||['six-frame-v1','six-frame-v2'].includes(row.entryRules)||
            (!row.entryRules&&view!=='historical'&&frames>=4))v2.push(row);
  }
  return {
