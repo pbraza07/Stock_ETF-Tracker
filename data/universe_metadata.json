@@ -1,15 +1,24 @@
 {
-  "refreshed_at_et": "2026-12-15T11:37:21.599140-05:00",
-  "refreshed_at_display_et": "Dec 15, 2026 11:37:21 AM EST",
+  "refreshed_at_et": "2026-12-16T05:09:31.862902-05:00",
+  "refreshed_at_display_et": "Dec 16, 2026 05:09:31 AM EST",
   "timezone": "America/New_York",
   "source": "Nasdaq Stock Screener",
   "stock_market_cap_rule": "> $100B",
-  "stock_count": 157,
+  "stock_count": 154,
   "etf_count": 213,
-  "added_count": 0,
-  "removed_count": 0,
-  "added_symbols": [],
-  "removed_symbols": [],
+  "added_count": 2,
+  "removed_count": 5,
+  "added_symbols": [
+    "EQIX",
+    "SNOW"
+  ],
+  "removed_symbols": [
+    "COF",
+    "CVS",
+    "GD",
+    "GSK",
+    "HCA"
+  ],
   "analyst_rating_change_count": 0,
   "analyst_rating_changes": []
 }
