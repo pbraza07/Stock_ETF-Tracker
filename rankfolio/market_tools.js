@@ -1049,16 +1049,29 @@ function performanceExitStrategy(row){
  if(row.profitStrategy==='daily')return Number.isFinite(row.profitExitPrice)?'Daily ATR and resistance':'Daily target did not qualify';
  return completedPerformance.has(row.status)?'Previous exit rule':'Awaiting daily price history';
 }
-function performanceOrderDetails(row){
- const status=performanceStatuses[row.status]||'Data pending';
+function relatedModeledTrade(signal,rows){
+ if(signal.status!=='skippedOpen')return null;
+ let position=null;
+ for(const row of rows){
+   if(row.symbol!==signal.symbol||row.cohort!==signal.cohort||
+      !Number.isFinite(row.entryAt)||row.entryAt>signal.publishedAt||
+      (row.status!=='open'&&!(completedPerformance.has(row.status)&&row.exitAt>signal.publishedAt)))continue;
+   if(!position||position.entryAt<row.entryAt)position=row;
+ }
+ return position;
+}
+function performanceOrderDetails(signal){
+ const related=relatedModeledTrade(signal,entryPerformanceData.rows);
+ const row=related||signal;
+ const status=(performanceStatuses[row.status]||'Data pending')+(related?' · Existing trade':'');
  const field=(label,value)=>'<div><dt>'+label+'</dt><dd>'+value+'</dd></div>';
- let details=field('Published',performanceDate(row.publishedAt));
+ let details=field('Published',performanceDate(signal.publishedAt));
  if(Number.isFinite(row.entryPrice)){
    const strategy=row.entryRules==='three-frame-v1'?'V1':['six-frame-v1','six-frame-v2'].includes(row.entryRules)?'V2':null;
    if(strategy)details+=field('Entry strategy',strategy);
    details+=field('Modeled entry price',esc(money(row.entryPrice)))+field('Time opened',performanceDate(row.entryAt));
  }
- details+=field('Technical scores',esc(performanceScores(row)));
+ details+=field('Technical scores',esc(performanceScores(signal)));
  if(row.modeledReplay&&row.status==='pending')details+=field('Outcome reason','Awaiting historical price replay');
  if(row.reason)details+=field('Outcome reason',esc(row.reason));
  if(!row.entryPrice&&row.exitPolicy==='daily'&&Number.isFinite(row.target))details+=field('Daily signal target',esc(money(row.target)));
@@ -1176,21 +1189,23 @@ function renderEntryPerformance(){
      return '<tr><th scope="row">'+label+'</th><td>'+m.sample+'</td><td>'+m.closed+'</td><td>'+esc(performancePercent(m.winRate,true))+
        '</td><td>'+esc(performancePercent(m.targetRate,true))+'</td><td>'+esc(performancePercent(m.average))+'</td></tr>';
    }).join('')+'</tbody></table></div></details>':'';
- const rows=forecasts.slice(0,entryPerformanceLimit).map(row=>{
+ const rows=forecasts.slice(0,entryPerformanceLimit).map(signal=>{
+   const related=relatedModeledTrade(signal,data.rows);
+   const row=related||signal;
    const filled=Number.isFinite(row.entryPrice);
    const closed=completedPerformance.has(row.status);
    const pending=row.status==='pending';
-   const status=pending&&row.modeledReplay?'Awaiting historical price replay':(performanceStatuses[row.status]||'Data pending');
+   const status=(pending&&row.modeledReplay?'Awaiting historical price replay':(performanceStatuses[row.status]||'Data pending'))+(related?' · Existing trade':'');
    const priceTime=(price,time)=>esc(money(price))+'<br><small>'+performanceDate(time)+'</small>';
    const mark=closed?priceTime(row.exitPrice,row.exitAt):row.status==='open'?priceTime(row.markPrice,row.markAt):'';
    const outcome=mark+(Number.isFinite(row.netReturn)?
      '<br><strong>'+esc(performancePercent(row.netReturn))+'</strong><br><small>'+
      (closed?'Realized P/L ':'Open P/L ')+esc(money(modeledProfit(row.netReturn)))+'</small>':'');
    const target=row.profitExitPrice??(row.exitPolicy==='daily'?row.target:null);
-   return '<tr><th scope="row">'+esc(row.symbol)+'<br><small>'+esc(row.displayVersion)+' · '+esc(status)+'</small></th>'+
-     '<td>'+performanceDate(row.publishedAt)+'</td><td>'+esc(performanceScores(row))+'</td>'+
+   return '<tr><th scope="row">'+esc(row.symbol)+'<br><small>'+esc(signal.displayVersion)+' · '+esc(status)+'</small></th>'+
+     '<td>'+performanceDate(signal.publishedAt)+'</td><td>'+esc(performanceScores(signal))+'</td>'+
      '<td>'+(filled?priceTime(row.entryPrice,row.entryAt):pending?'Awaiting modeled entry':'No modeled fill')+'</td>'+
-     '<td>'+esc(money(target))+(filled?'<br><small>'+esc(performanceExitStrategy(row))+'</small>':'')+'</td>'+
+     '<td>'+esc(money(target))+(filled?'<br><small>'+esc(performanceExitStrategy(row))+'</small>':Number.isFinite(target)?'<br><small>Signal target</small>':'')+'</td>'+
      '<td>'+(outcome||esc(row.reason||status))+(closed?'<br><small>'+esc(performanceDuration(row))+'</small>':'')+'</td></tr>';
  }).join('');
  const results=rows?'<div class="performanceScroll" tabindex="0" role="region" aria-label="Signal outcomes">'+
