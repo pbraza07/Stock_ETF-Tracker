@@ -1,24 +1,27 @@
 {
-  "refreshed_at_et": "2026-12-16T05:09:31.862902-05:00",
-  "refreshed_at_display_et": "Dec 16, 2026 05:09:31 AM EST",
+  "refreshed_at_et": "2026-12-16T22:08:47.809772-05:00",
+  "refreshed_at_display_et": "Dec 16, 2026 10:08:47 PM EST",
   "timezone": "America/New_York",
   "source": "Nasdaq Stock Screener",
   "stock_market_cap_rule": "> $100B",
-  "stock_count": 154,
+  "stock_count": 153,
   "etf_count": 213,
-  "added_count": 2,
-  "removed_count": 5,
+  "added_count": 1,
+  "removed_count": 2,
   "added_symbols": [
-    "EQIX",
-    "SNOW"
-  ],
-  "removed_symbols": [
-    "COF",
-    "CVS",
-    "GD",
-    "GSK",
     "HCA"
   ],
-  "analyst_rating_change_count": 0,
-  "analyst_rating_changes": []
+  "removed_symbols": [
+    "BMO",
+    "SNOW"
+  ],
+  "analyst_rating_change_count": 1,
+  "analyst_rating_changes": [
+    {
+      "symbol": "PDD",
+      "name": "PDD Holdings Inc. American Depositary Shares",
+      "from": "Buy",
+      "to": "Strong Buy"
+    }
+  ]
 }
