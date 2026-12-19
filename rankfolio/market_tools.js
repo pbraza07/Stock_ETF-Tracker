@@ -1027,6 +1027,7 @@ const performanceMetrics={
  hit:['Target-hit rate','Share of filled orders that have reached their profit target so far. Open orders remain in the denominator.'],
  average:['Average net return','Average return on closed orders after estimated costs.'],
  sample:['Signal sample','Published signals eligible for a modeled entry in this view.'],
+ closed:['Closed trades','Modeled orders that reached their profit target.'],
  open:['Open trades','All open modeled positions in this view, including positions awaiting a qualifying profit target or price update.'],
  realized:['Realized profit','Net modeled profit from orders that reached the target. Dollar amounts assume $10,000 per filled order.'],
  unrealized:['Open P/L','Net mark-to-market profit or loss on open orders, including estimated exit costs. Dollar amounts assume $10,000 per filled order.'],
@@ -1114,17 +1115,120 @@ function showPerformanceMetric(key,strategyKey){
    case 'longest': orders=stats.completed.slice().reverse();break;
    default: orders=stats.completed.slice().sort(recent);
  }
- showPerformanceOrders(strategy.name+' · '+metric[0],metric[1],orders,'No stock orders contribute to this tile yet.');
+ showPerformanceOrders(strategy.name+' · '+metric[0],metric[1],orders,'No stock orders contribute to this tile yet.',
+   ['open','closed','realized','unrealized','combined'].includes(key));
 }
 function performanceOrdersList(orders){
  return '<ul class="performanceOrders">'+orders.map(performanceOrderDetails).join('')+'</ul>';
 }
-function showPerformanceOrders(title,description,orders,emptyMessage){
+function showPerformanceOrders(title,description,orders,emptyMessage,report=false){
  const list=orders.length?performanceOrdersList(orders):
    '<p>'+esc(emptyMessage)+'</p>';
  entryPerformanceDialog.innerHTML='<form method="dialog"><button class="strategyClose" aria-label="Close">×</button></form>'+
-   '<h2 id="performanceMetricTitle">'+esc(title)+'</h2><p>'+esc(description)+'</p><p><strong>Sample size</strong> '+orders.length+'</p>'+list;
+   '<h2 id="performanceMetricTitle">'+esc(title)+'</h2><p>'+esc(description)+'</p>'+
+   (report?'<div class="performanceReport"></div>':'<p><strong>Sample size</strong> '+orders.length+'</p>'+list);
+ if(report)renderPerformanceReport(entryPerformanceDialog.querySelector('.performanceReport'),orders,emptyMessage);
  entryPerformanceDialog.showModal();
+}
+
+function performancePeriod(day,group){
+ if(group==='daily')return day;
+ if(group==='monthly')return day.slice(0,7)+'-01';
+ const date=new Date(day+'T00:00:00Z');
+ date.setUTCDate(date.getUTCDate()-(date.getUTCDay()+6)%7);
+ return date.toISOString().slice(0,10);
+}
+function performanceReportPeriods(orders,group){
+ const periods=new Map();
+ const periodFor=stamp=>{
+   const key=performancePeriod(strategyDate.format(stamp*1000),group);
+   if(!periods.has(key))periods.set(key,{opened:0,closed:0,realized:0,openPL:0,missingMarks:0,orders:new Set()});
+   return periods.get(key);
+ };
+ for(const order of orders){
+   if(Number.isFinite(order.entryAt)){
+     const period=periodFor(order.entryAt);
+     period.opened++;
+     period.orders.add(order);
+     if(order.status==='open'){
+       if(Number.isFinite(order.netReturn))period.openPL+=modeledProfit(order.netReturn);
+       else period.missingMarks++;
+     }
+   }
+   if(completedPerformance.has(order.status)&&Number.isFinite(order.exitAt)){
+     const period=periodFor(order.exitAt);
+     period.closed++;
+     period.realized+=modeledProfit(order.netReturn)??0;
+     period.orders.add(order);
+   }
+ }
+ return periods;
+}
+
+function renderPerformanceReport(host,orders,emptyMessage){
+ host.innerHTML='<div class="performanceReportControls"><label>Group trades by <select data-report-group>'+
+   '<option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option>'+
+   '</select></label><label>Report date <input type="date" data-report-date></label></div>'+
+   '<p class="small">New York time. Weeks start Monday. Open P/L uses the latest available mark, grouped by entry date. Realized P/L is grouped by exit date.</p>'+
+   '<div class="performanceReportChart" role="group" aria-label="Modeled orders by period"></div>'+
+   '<div class="performanceReportDetails" aria-live="polite"></div>';
+ const group=host.querySelector('[data-report-group]');
+ const date=host.querySelector('[data-report-date]');
+ const chart=host.querySelector('.performanceReportChart');
+ const details=host.querySelector('.performanceReportDetails');
+ const initial=performanceReportPeriods(orders,'daily');
+ date.value=[...initial.keys()].sort().at(-1)||strategyDate.format(Date.now());
+ let periods;
+ const label=key=>new Intl.DateTimeFormat(rankfolioLocale,{
+   timeZone:'UTC',month:'short',day:group.value==='monthly'?undefined:'numeric',year:'numeric'
+ }).format(new Date(key+'T00:00:00Z'));
+ function select(key){
+   for(const button of chart.querySelectorAll('[data-report-period]'))
+     button.setAttribute('aria-pressed',String(button.dataset.reportPeriod===key));
+   const period=periods.get(key);
+   details.innerHTML='<h3>'+esc(label(key))+'</h3><p><strong>Total modeled executions</strong> '+(period.opened+period.closed)+
+     ' · <strong>Opened</strong> '+period.opened+' · <strong>Closed</strong> '+period.closed+'</p>'+
+     '<p><strong>Realized P/L</strong> '+esc(money(period.realized))+' · <strong>Open P/L</strong> '+
+     esc(money(period.missingMarks?null:period.openPL))+'</p>'+
+     performanceOrdersList([...period.orders].sort((a,b)=>b.entryAt-a.entryAt));
+ }
+ function draw(){
+   periods=performanceReportPeriods(orders,group.value);
+   const selected=performancePeriod(date.value||strategyDate.format(Date.now()),group.value);
+   const keys=[...periods.keys()].filter(key=>key<=selected).sort().slice(-12);
+   if(!keys.includes(selected))keys.push(selected);
+   if(!periods.has(selected))periods.set(selected,{opened:0,closed:0,realized:0,openPL:0,missingMarks:0,orders:new Set()});
+   const maximum=Math.max(1,...keys.flatMap(key=>[periods.get(key).opened,periods.get(key).closed]));
+   const magnitude=Math.max(1,...keys.flatMap(key=>[Math.abs(periods.get(key).realized),Math.abs(periods.get(key).openPL)]));
+   const countBar=(className,value)=>'<span class="performanceReportBar '+className+'" style="--bar:'+(100*value/maximum)+'%"></span>';
+   const plBar=(className,value)=>'<span class="performanceReportPLBar '+className+(value<0?' loss':'')+
+     '" style="--bar:'+(50*Math.abs(value)/magnitude)+'%"></span>';
+   chart.innerHTML=keys.map(key=>{
+     const p=periods.get(key);
+     return '<button type="button" data-report-period="'+esc(key)+'" aria-pressed="false">'+
+       '<strong>'+esc(label(key))+'</strong><span>Total modeled executions '+(p.opened+p.closed)+'</span>'+
+       '<span class="performanceReportTrack" aria-hidden="true">'+countBar('opened',p.opened)+'</span><span>Opened '+p.opened+'</span>'+
+       '<span class="performanceReportTrack" aria-hidden="true">'+countBar('closed',p.closed)+'</span><span>Closed '+p.closed+'</span>'+
+       '<span class="performanceReportTrack performanceReportZero" aria-hidden="true">'+plBar('closed',p.realized)+'</span>'+
+       '<span>Realized P/L '+esc(money(p.realized))+'</span>'+
+       '<span class="performanceReportTrack performanceReportZero" aria-hidden="true">'+(p.missingMarks?'':plBar('opened',p.openPL))+'</span>'+
+       '<span>Open P/L '+esc(money(p.missingMarks?null:p.openPL))+'</span></button>';
+   }).join('');
+   select(selected);
+   if(!orders.length)details.insertAdjacentHTML('beforeend','<p>'+esc(emptyMessage)+'</p>');
+   else if(!periods.get(selected).orders.size)details.insertAdjacentHTML('beforeend','<p>No modeled executions in this period.</p>');
+ }
+ group.addEventListener('change',draw);
+ date.addEventListener('change',draw);
+ chart.addEventListener('click',event=>{
+   const button=event.target.closest('[data-report-period]');
+   if(!button)return;
+   date.value=button.dataset.reportPeriod;
+   select(date.value);
+   if(!periods.get(date.value).orders.size)
+     details.insertAdjacentHTML('beforeend','<p>No modeled executions in this period.</p>');
+ });
+ draw();
 }
 
 function scorecardStrategies(rows,view=entryPerformanceView){
@@ -1145,8 +1249,8 @@ function scorecardStrategies(rows,view=entryPerformanceView){
 function showStrategyOrders(key){
  const rows=entryPerformanceData.rows;
  const strategy=scorecardStrategies(rows)[key];
- const orders=summarizePerformance(strategy.rows).opened.sort((a,b)=>b.publishedAt-a.publishedAt);
- showPerformanceOrders(strategy.name,'Open modeled orders',orders,'No open orders for this strategy.');
+ const stats=summarizePerformance(strategy.rows);
+ showPerformanceOrders(strategy.name,'Modeled order activity',[...stats.opened,...stats.completed],'No filled modeled orders for this strategy.',true);
 }
 
 function strategyMetricTiles(strategy,rows){
@@ -1160,7 +1264,7 @@ function strategyMetricTiles(strategy,rows){
    tile('win',performancePercent(stats.winRate,true),stats.closed+' closed trades')+
    tile('hit',performancePercent(stats.targetRate,true),stats.filled+' filled orders')+
    tile('average',performancePercent(stats.average),stats.closed+' closed trades')+
-   tile('sample',stats.sample)+tile('open',stats.open)+
+   tile('sample',stats.sample)+tile('open',stats.open)+tile('closed',stats.closed)+
    tile('shortest',performanceDuration(stats.completed[0]))+tile('longest',performanceDuration(stats.completed.at(-1)))+'</div>';
 }
 

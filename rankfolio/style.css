@@ -186,3 +186,18 @@ button.entryBadge::after{content:'›';padding-left:5px;font-size:.9rem}
 .performanceOrder header span,.performanceOrder dt{font-size:.8rem;color:#465861}
 .performanceOrder dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:8px 12px;margin:8px 0 0}
 .performanceOrder dd{margin:2px 0 0;font-size:.88rem;overflow-wrap:anywhere}
+
+.performanceReportControls{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+.performanceReportControls label{display:grid;gap:4px;flex:1;min-width:125px;font-weight:600}
+.performanceReportControls input,.performanceReportControls select{width:100%;min-width:0}
+.performanceReportChart{display:grid;gap:8px;max-height:45vh;overflow:auto;padding:3px}
+.performanceReportChart button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 10px;padding:9px;text-align:left;color:inherit;background:var(--card,#f7faf9);border:1px solid #bdcecb;border-radius:9px;font-size:.8rem}
+.performanceReportChart button[aria-pressed=true]{border-color:#106763;outline:1px solid #106763;background:#e8f5f2}
+.performanceReportTrack{display:block;position:relative;height:8px;margin:auto 0;border-radius:5px;background:#dbe8e5;overflow:hidden}
+.performanceReportBar,.performanceReportPLBar{display:block;height:100%;width:var(--bar)}
+.performanceReportBar.opened,.performanceReportPLBar.opened{background:#3073a8}
+.performanceReportBar.closed,.performanceReportPLBar.closed{background:#167362}
+.performanceReportPLBar{position:absolute;left:50%}
+.performanceReportPLBar.loss{left:auto;right:50%;background:#a43249}
+.performanceReportZero::after{content:"";position:absolute;left:50%;height:100%;border-left:1px solid #687e79}
+.performanceReportDetails{margin-top:12px}

@@ -668,6 +668,14 @@ closed at|fechou a
 1W, 1D and 1H are Buy or better|As notas semanal, diária e horária estão na faixa de Compra ou superior
 is Buy or better|está na faixa de Compra ou superior
 are Buy or better|estão na faixa de Compra ou superior
+Group trades by|Agrupar operações por
+Report date|Data do relatório
+Total modeled executions|Total de execuções simuladas
+Opened|Abertas
+Modeled order activity|Atividade de ordens simuladas
+No modeled executions in this period|Nenhuma execução simulada neste período
+No filled modeled orders for this strategy|Nenhuma ordem simulada executada para esta estratégia
+New York time. Weeks start Monday. Open P/L uses the latest available mark, grouped by entry date. Realized P/L is grouped by exit date.|Horário de Nova York. As semanas começam na segunda-feira. O resultado em aberto usa o preço mais recente disponível, agrupado pela data de entrada. O resultado realizado é agrupado pela data de saída.
 `.trim().split('\n').map(line => line.split('|')));
 
 // Translate full labels first. Longer fragments also cover labels with market data
