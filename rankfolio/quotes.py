@@ -12,7 +12,7 @@ from datetime import datetime, timedelta
 from functools import lru_cache
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from urllib.request import Request,urlopen
-from urllib.parse import quote as encode_symbol, urlencode
+from urllib.parse import quote as encode_symbol, unquote, urlencode
 from zoneinfo import ZoneInfo
 
 from technical_score import long_scorecard, monthly_history, scorecard
@@ -115,6 +115,45 @@ def future_quote(root):
                 low=meta.get('regularMarketDayLow'), high=meta.get('regularMarketDayHigh'))
 
 
+CANDLE_FRAMES = {
+    '5M': ('5m', '5d'), '15M': ('15m', '5d'), '30M': ('30m', '1mo'),
+    '1H': ('60m', '1mo'), '4H': ('60m', '3mo'), '1D': ('1d', '1y'),
+    '1W': ('1wk', '5y'), '1M': ('1mo', 'max'),
+}
+
+
+def candle_history(symbol, frame, bucket):
+    interval, period = CANDLE_FRAMES[frame]
+    raw = chart(symbol, interval, period, bucket)
+    meta = raw['meta']
+    quote = raw['indicators']['quote'][0]
+    candles = []
+    for stamp, opening, high, low, close in zip(raw['timestamp'], quote['open'],
+                                               quote['high'], quote['low'], quote['close']):
+        prices = (opening, high, low, close)
+        if all(isinstance(v, (int, float)) and math.isfinite(v) for v in prices) and low <= min(opening, close) <= max(opening, close) <= high:
+            candles.append([stamp, opening, high, low, close])
+    if frame == '4H':
+        groups = {}
+        zone = ZoneInfo(meta.get('exchangeTimezoneName') or 'UTC')
+        session = (meta.get('currentTradingPeriod') or {}).get('regular') or {}
+        security = meta.get('instrumentType') in ('EQUITY','ETF')
+        anchor = datetime.fromtimestamp(session.get('start', 0), zone).time()
+        for stamp, opening, high, low, close in candles:
+            date = datetime.fromtimestamp(stamp, zone).date()
+            origin = int(datetime.combine(date, anchor, zone).timestamp()) if security else 0
+            key = origin + (stamp-origin)//14400*14400
+            if key in groups:
+                candle = groups[key]
+                candle[2] = max(candle[2], high)
+                candle[3] = min(candle[3], low)
+                candle[4] = close
+            else:
+                groups[key] = [stamp, opening, high, low, close]
+        candles = list(groups.values())
+    return {'currency': meta.get('currency'), 'zone': meta.get('exchangeTimezoneName'), 'candles': candles[-120:]}
+
+
 class Handler(BaseHTTPRequestHandler):
     def send_json(self,status,payload):
         body=json.dumps(payload,allow_nan=False).encode()
@@ -177,6 +216,16 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:return self.send_json(503,{'error':'Push configuration unavailable'})
         if self.path=='/health':
             status,payload=200,{'ok':True}
+        elif match:=re.fullmatch(r'/candles/(5M|15M|30M|1H|4H|1D|1W|1M)/([A-Z0-9][A-Z0-9.%=\\-]{0,35})',self.path):
+            frame, symbol = match.groups()
+            symbol = unquote(symbol)
+            if not re.fullmatch(r'[A-Z0-9][A-Z0-9.\\-]{0,29}(?:=[FX])?', symbol):
+                status,payload=400,{'error':'Invalid chart symbol'}
+            else:
+                try:
+                    status,payload=200,candle_history(symbol,frame,int(time.time()//90))
+                except (OSError,ValueError,KeyError,TypeError,IndexError):
+                    status,payload=503,{'error':'Candle history unavailable'}
         elif match:=re.fullmatch(r'/fx/([A-Z]{3})/([A-Z]{3})/(1D|5D|1W|1M|YTD|1Y|5Y|10Y|20Y)',self.path):
             try:
                 status,payload=200,rates(*match.groups(),chart,int(time.time()//120))
