@@ -50,6 +50,7 @@ class EquityOrders:
     def __init__(self, account_hash, access_token, transport=None):
         if not re.fullmatch(r'[A-Za-z0-9_-]+', account_hash) or not access_token:
             raise ValueError('Missing linked account or authorization')
+        self.account_hash = account_hash
         self.url = f'{API}/{account_hash}/orders'
         self.headers = {'Authorization': 'Bearer ' + access_token, 'Content-Type': 'application/json'}
         self.open = transport or build_opener(NoRedirect()).open

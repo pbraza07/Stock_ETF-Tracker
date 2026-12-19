@@ -160,13 +160,24 @@ def dashboard(handler):
             save(owner,fields)
             saved='<p role="status">Trading settings saved on the server.</p>'
         p=settings(owner)
+        connection = json.loads(sql(f"""SELECT json_build_object('reconnect',reconnect_required,
+            'verified',coalesce(last_account_read >= now()-interval '6 minutes',false))
+            FROM rankfolio.broker_connection WHERE owner_id='{owner}';""") or '{}')
     except (ValueError,KeyError,InvalidOperation):
         return page(handler,400,'Check the order size, symbols and sectors and try again.')
     except (OSError,subprocess.SubprocessError):
         return page(handler,503,'RankFolio could not access the saved settings. Please retry.')
     options=''.join(f'<option value="{v}" {"selected" if p["mode"]==v else ""}>{label}</option>' for v,label in [('shares','Whole shares'),('dollars','Investment dollars')])
     checks=''.join(f'<label><input type="checkbox" name="sector" value="{s}" {"checked" if s in p["sectors"] else ""}> {s}</label>' for s in SECTORS)
-    return page(handler,200,saved+f"""<p>Schwab authorization saved. <strong style="color:#aa2020">Live order routing: Disconnected</strong></p>
+    if connection.get('reconnect'):
+        status, color = 'Reconnect required', '#aa2020'
+    elif not p['live']:
+        status, color = 'Live trading disabled', '#555'
+    elif connection.get('verified'):
+        status, color = 'Schwab account verified · Live trading enabled', '#176d3e'
+    else:
+        status, color = 'Waiting for a successful Schwab account read', '#795400'
+    return page(handler,200,saved+f"""<p><strong style="color:{color}">{status}</strong></p>
         <form method="post">{csrf_input}<label>Size each order by <select name="mode">{options}</select></label>
         <label>Whole shares <input name="shares" type="number" min="1" required value="{p['shares'] or 1}"></label>
         <label>Investment dollars <input name="dollars" type="number" step=".01" min=".01" required value="{p['dollars'] or 10000}"></label>

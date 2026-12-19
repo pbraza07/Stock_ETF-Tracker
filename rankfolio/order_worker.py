@@ -14,7 +14,7 @@ from urllib.request import Request, build_opener
 from broker_settings import digest, seal, sql
 from routing_profit import EASTERN, one_percent_profit_plan, profit_exit_plan
 from routing_submission import submit_selected_entry
-from schwab_orders import EquityOrders, NoRedirect, limit_order
+from schwab_orders import API, EquityOrders, NoRedirect, limit_order
 
 transport = build_opener(NoRedirect())
 FINAL = {'FILLED','CANCELED','EXPIRED','REJECTED'}
@@ -53,15 +53,17 @@ def broker_for(config):
         try:
             update = read(request)
         except HTTPError as error:
-            if error.code == 400:
+            if error.code in (400, 401):
                 try:
                     reason = json.loads(error.read(8192)).get('error')
-                except (ValueError, AttributeError):
+                except (ValueError, AttributeError, OSError):
                     reason = None
-                if reason == 'invalid_grant':
-                    sql(f"""UPDATE rankfolio.broker_connection SET reconnect_required=true
-                            WHERE owner_id='{owner}' AND encrypted_credentials=decode('{cipher}','hex');""")
-                    print('Schwab authorization expired. Reconnect required.',flush=True)
+                known = ('invalid_grant','invalid_client','invalid_request','unauthorized_client',
+                         'unsupported_grant_type','invalid_scope')
+                print(f"Schwab refresh rejected ({reason if reason in known else 'unspecified'}). Reconnect required.",
+                      flush=True)
+                sql(f"""UPDATE rankfolio.broker_connection SET reconnect_required=true
+                        WHERE owner_id='{owner}' AND encrypted_credentials=decode('{cipher}','hex');""")
             raise
         update.setdefault('refresh_token',grant['refresh_token'])
         if not update['access_token'] or not update['expires_in']:
@@ -75,8 +77,25 @@ def broker_for(config):
 
 
 def account_state(broker):
-    return read(Request(broker.url.removesuffix('/orders')+'?fields=positions',
-                        headers=broker.headers))['securitiesAccount']
+    fields = '?fields=positions'
+    try:
+        return read(Request(broker.url.removesuffix('/orders')+fields,
+                            headers=broker.headers))['securitiesAccount']
+    except HTTPError as error:
+        if error.code != 400:
+            raise
+    # Use the same account-list endpoints as the connection callback.
+    # Resolve the saved hash before reading balances from the matching account.
+    links = read(Request(API+'/accountNumbers', headers=broker.headers))
+    numbers = [str(link['accountNumber']) for link in links if link['hashValue']==broker.account_hash]
+    if len(numbers)!=1:
+        raise ValueError('Saved Schwab account is absent or ambiguous')
+    accounts = read(Request(API+fields, headers=broker.headers))
+    matches = [item['securitiesAccount'] for item in accounts
+               if str(item['securitiesAccount']['accountNumber'])==numbers[0]]
+    if len(matches)!=1:
+        raise ValueError('Saved Schwab account balances are absent or ambiguous')
+    return matches[0]
 
 
 def position(account,symbol):
@@ -204,13 +223,20 @@ def run(chart):
     while True:
         try:
             configs = rows("""SELECT s.*,b.owner_id,encode(encrypted_account_hash,'hex') account,
-                encode(encrypted_credentials,'hex') cipher FROM rankfolio.broker_connection b
+                encode(encrypted_credentials,'hex') cipher,
+                (b.last_account_read IS NULL OR b.last_account_read < now()-interval '5 minutes') verify_account
+                FROM rankfolio.broker_connection b
                 LEFT JOIN rankfolio.trading_settings s USING(owner_id) WHERE NOT reconnect_required
                 AND (enabled_at IS NOT NULL OR EXISTS(SELECT 1 FROM rankfolio.routing_intent i
                     WHERE i.owner_id=b.owner_id AND terminal_at IS NULL))""")
             for config in configs:
                 try:
-                    cycle(config,broker_for(config),chart)
+                    broker = broker_for(config)
+                    if config['verify_account']:
+                        account_state(broker)
+                        sql(f"""UPDATE rankfolio.broker_connection SET last_account_read=now()
+                                WHERE owner_id='{config['owner_id']}' AND NOT reconnect_required;""")
+                    cycle(config,broker,chart)
                 except HTTPError as error:
                     endpoint = urlsplit(error.url)
                     service = {
@@ -220,6 +246,8 @@ def run(chart):
                     }.get(endpoint.hostname, 'external service')
                     if endpoint.path == '/v1/oauth/token':
                         service = 'Schwab token refresh'
+                    elif endpoint.hostname == 'api.schwabapi.com' and '/accounts' in endpoint.path:
+                        service = 'Schwab order lookup' if '/orders' in endpoint.path else 'Schwab account lookup'
                     print(f'Account routing cycle failed: {service} HTTP {error.code}',flush=True)
                 except Exception as error:
                     print(f'Account routing cycle failed: {type(error).__name__}',flush=True)
