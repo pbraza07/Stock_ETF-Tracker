@@ -1,4 +1,5 @@
 /* Currency converter and stock signal panels. */
+let fxPriceFrame='', signalPriceFrame='';
 let fxOpen=false, fxBase='USD', fxTarget='BRL', fxRange='1D', fxAmount='1', fxRevision=0;
 let fxDaily, fxRate, fxUpdate, fxCodes=['USD','BRL','EUR'];
 const fxPanel=document.createElement('section');
@@ -154,8 +155,17 @@ async function showFx(refreshOnly=false){
    const values=points.map(point=>point[1]);
    const low=Math.min(...values),high=Math.max(...values);
    const extrema=q.extremes||(values.length?{low,high,lowTime:points[values.indexOf(low)][0],highTime:points[values.indexOf(high)][0],interval:yearly?'1mo':fxIntervals[fxRange],basis:yearly?'Observed monthly closes':'Observed chart closes'}:null);
-   $('fxGraph').innerHTML=(extrema?fxRangeBoxes(extrema):'')+chartLine(points,1,[],fxBase+' / '+fxTarget+' · '+fxRange);
-   enableChartScrub($('fxGraph'),points);
+   const graph=$('fxGraph');
+   graph.innerHTML=extrema?fxRangeBoxes(extrema):'';
+   const frame=fxPriceFrame||(priceChartStyle==='candles'?(rangeFrames[fxRange]||'1D'):'');
+   chartControls(graph,frame,next=>{fxPriceFrame=next},()=>showFx(true));
+   if(frame){
+     const inverse=fxTarget==='USD';
+     renderIntervalChart(graph,(inverse?'USD'+fxBase:fxBase+fxTarget)+'=X',frame,{inverse,formatPrice:rateText});
+   }else{
+     graph.insertAdjacentHTML('beforeend',chartLine(points,1,[],fxBase+' / '+fxTarget+' · '+fxRange));
+     enableChartScrub(graph,points);
+   }
  }catch{if(current())$('fxGraph').textContent='Price history unavailable for this pair and period.'}
 }
 async function refreshFxReference(){
@@ -173,11 +183,11 @@ async function enterFx(){
  if(fxOpen)showFx();
 }
 fxPanel.onclick=e=>{
- const b=e.target.closest('button');if(!b)return;
+ const b=e.target.closest('button');if(!b||b.dataset.chartOption)return;
  if(b.id==='fxSwap')[fxBase,fxTarget]=[fxTarget,fxBase];
  if(b.dataset.pair){fxBase='USD';fxTarget=b.dataset.pair}
  if(b.hasAttribute('data-fx-calendar-retry')){showFxCalendar(fxBase,fxTarget);return}
- if(b.dataset.fxRange)fxRange=b.dataset.fxRange;
+ if(b.dataset.fxRange){fxRange=b.dataset.fxRange;fxPriceFrame=''}
  showFx();
 };
 setInterval(()=>{if(fxOpen&&!document.hidden)showFx(true)},120000);
@@ -1392,7 +1402,10 @@ function renderMonitor(){
  const tile=(label,value,tone='')=>'<div class="tile '+tone+'"><span>'+label+'</span><strong>'+esc(value??'—')+'</strong></div>';
  const signalTile=(side,tone)=>'<button type="button" class="tile '+tone+'" data-daily-signal="'+side+'" aria-haspopup="dialog"><span>'+
    side+' signals today</span><strong>'+esc(scan?(today?(side==='BUY'?(scan.dailySignals?.BUY||[]).filter(event=>allowBuySignal(event.symbol,{...event,side})).length:scan.signals?.[side]??0):0):'—')+'</strong></button>';
- settingsPanel.innerHTML=settingsTabs()+scoreSettings()+alertFrequencySettings()+'<h2>Signal Engine Monitor</h2><div class="monitorTiles">'+tile('Engine status',state)+tile('Stocks monitored',scan?count+' / '+scan.universe:'—')+signalTile('BUY','gain')+signalTile('SELL','loss')+tile('Last successful scan',stamp(scan?.lastSuccess||(count?scan.finished:null)))+tile('Next scheduled scan',stamp(next))+'</div><p class="small">Scans scheduled 7 minutes after each 15-minute candle closes during market hours. Automatic runs can arrive late.</p><dl class="monitorChecks"><dt>Market data, last scan</dt><dd>'+(!scan?'Awaiting scan':scan.rateLimited?'Rate limited':count===scan.universe&&scan.complete===scan.universe?'Connected':count?'Partial coverage':'Unavailable')+'</dd><dt>Notification service</dt><dd>'+(pushStatus?.configured?'Configured':pushStatus===false?'Unavailable':'Checking')+'</dd><dt>Failed notifications</dt><dd>'+esc(pushStatus?.failed??'—')+'</dd></dl><p class="small">Delivery failures in the last 24 hours recorded by the current service instance.</p><div class="monitorActions"><button id="alertToggle" aria-pressed="'+alertsEnabled+'">'+(alertsEnabled?'Disable':'Enable')+' device notifications</button><button id="testSignal">Send test notification</button><a class="monitorRun" href="https://github.com/pbraza07/Stock_ETF-Tracker/actions/workflows/rankfolio_monitor.yml" target="_blank" rel="noopener">Run scanner now ↗</a><button id="refreshMonitor">Refresh</button></div><p class="small">On GitHub, select Run workflow while signed into an account with repository access.</p><p role="status">'+esc(pushMessage)+'</p>'+renderDataUpdates();
+ settingsPanel.innerHTML=settingsTabs()+
+   '<label class="rankfolioAppearance">Appearance <select id="rankfolioTheme"><option value="light"'+
+   (document.documentElement.dataset.theme!=='dark'?' selected':'')+'>Light</option><option value="dark"'+
+   (document.documentElement.dataset.theme==='dark'?' selected':'')+'>Dark</option></select></label>'+scoreSettings()+alertFrequencySettings()+'<h2>Signal Engine Monitor</h2><div class="monitorTiles">'+tile('Engine status',state)+tile('Stocks monitored',scan?count+' / '+scan.universe:'—')+signalTile('BUY','gain')+signalTile('SELL','loss')+tile('Last successful scan',stamp(scan?.lastSuccess||(count?scan.finished:null)))+tile('Next scheduled scan',stamp(next))+'</div><p class="small">Scans scheduled 7 minutes after each 15-minute candle closes during market hours. Automatic runs can arrive late.</p><dl class="monitorChecks"><dt>Market data, last scan</dt><dd>'+(!scan?'Awaiting scan':scan.rateLimited?'Rate limited':count===scan.universe&&scan.complete===scan.universe?'Connected':count?'Partial coverage':'Unavailable')+'</dd><dt>Notification service</dt><dd>'+(pushStatus?.configured?'Configured':pushStatus===false?'Unavailable':'Checking')+'</dd><dt>Failed notifications</dt><dd>'+esc(pushStatus?.failed??'—')+'</dd></dl><p class="small">Delivery failures in the last 24 hours recorded by the current service instance.</p><div class="monitorActions"><button id="alertToggle" aria-pressed="'+alertsEnabled+'">'+(alertsEnabled?'Disable':'Enable')+' device notifications</button><button id="testSignal">Send test notification</button><a class="monitorRun" href="https://github.com/pbraza07/Stock_ETF-Tracker/actions/workflows/rankfolio_monitor.yml" target="_blank" rel="noopener">Run scanner now ↗</a><button id="refreshMonitor">Refresh</button></div><p class="small">On GitHub, select Run workflow while signed into an account with repository access.</p><p role="status">'+esc(pushMessage)+'</p>'+renderDataUpdates();
  renderDailySignals(scan);
 }
 async function loadUpdateJSON(url){
@@ -1469,7 +1482,12 @@ function drawSignalDetail(){
  const historical=host.querySelector('.historicSignals');if(historical)enableChartScrub(historical,historicPoints,archived);
  if(!frame?.points?.length){host.insertAdjacentHTML('beforeend','<p>'+esc(frame?.state||(record===undefined?'Checking signals…':'Signal data unavailable'))+'</p>');return}
  const latest=marks.at(-1);
- host.insertAdjacentHTML('beforeend','<p>'+ (latest?'Latest '+latest.side+' · '+new Date(latest.time*1000).toLocaleString(rankfolioLocale)+' · '+money(latest.price)+' ('+latest.indicators.join(' + ')+') · '+latest.rate+'% across '+latest.samples+' held-out historical signals.':'No qualifying signal in this window.')+'</p>'+chartLine(frame.points,1,marks,'Closing price · '+signalFrame)+Object.entries(indicatorNames).map(([code,label],i)=>chartLine(frame.points,i+2,marks.filter(e=>e.indicators.includes(code)),label+' ('+code+')')).join('')+'<details><summary>Signal criteria</summary><p>Each timeframe tests three trend and momentum combinations separately for buys and sells. The strongest historical lower confidence bound in the training period selects the combination. A later sample needs at least 20 non-overlapping signals, 65% directional moves exceeding 0.1% after four bars, and a 95% Wilson lower bound above 50%. Markers follow that validation window. Historical results exclude trading costs and do not predict a guaranteed return.</p></details>');
+ host.insertAdjacentHTML('beforeend','<p>'+ (latest?'Latest '+latest.side+' · '+new Date(latest.time*1000).toLocaleString(rankfolioLocale)+' · '+money(latest.price)+' ('+latest.indicators.join(' + ')+') · '+latest.rate+'% across '+latest.samples+' held-out historical signals.':'No qualifying signal in this window.')+'</p>'+'<div class="signalPricePlot"></div>'+Object.entries(indicatorNames).map(([code,label],i)=>chartLine(frame.points,i+2,marks.filter(e=>e.indicators.includes(code)),label+' ('+code+')')).join('')+'<details><summary>Signal criteria</summary><p>Each timeframe tests three trend and momentum combinations separately for buys and sells. The strongest historical lower confidence bound in the training period selects the combination. A later sample needs at least 20 non-overlapping signals, 65% directional moves exceeding 0.1% after four bars, and a 95% Wilson lower bound above 50%. Markers follow that validation window. Historical results exclude trading costs and do not predict a guaranteed return.</p></details>');
+ const pricePlot=host.querySelector('.signalPricePlot');
+ const priceFrame=signalPriceFrame||(priceChartStyle==='candles'?signalFrame:'');
+ chartControls(pricePlot,priceFrame,next=>{signalPriceFrame=next},drawSignalDetail);
+ if(priceFrame)renderIntervalChart(pricePlot,selected,priceFrame,{marks:priceFrame===signalFrame?marks:[]});
+ else pricePlot.insertAdjacentHTML('afterend',chartLine(frame.points,1,marks,'Closing price · '+signalFrame));
  enableChartScrub(host,frame.points,marks);
 }
 async function refreshSignals(s){
@@ -1543,7 +1561,7 @@ document.addEventListener('click',async e=>{
    try{await refreshEntryTracker()}finally{b.disabled=false}
  }
  if(b.id==='refreshMonitor')refreshMonitor(true);
- if(b.dataset.frame){signalFrame=b.dataset.frame;drawSignalDetail()}
+ if(b.dataset.frame){signalFrame=b.dataset.frame;signalPriceFrame='';drawSignalDetail()}
  if(b.id==='alertToggle'||b.id==='testSignal'){
    const test=b.id==='testSignal';
    try{

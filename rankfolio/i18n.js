@@ -676,6 +676,15 @@ Modeled order activity|Atividade de ordens simuladas
 No modeled executions in this period|Nenhuma execução simulada neste período
 No filled modeled orders for this strategy|Nenhuma ordem simulada executada para esta estratégia
 New York time. Weeks start Monday. Open P/L uses the latest available mark, grouped by entry date. Realized P/L is grouped by exit date.|Horário de Nova York. As semanas começam na segunda-feira. O resultado em aberto usa o preço mais recente disponível, agrupado pela data de entrada. O resultado realizado é agrupado pela data de saída.
+Appearance|Aparência
+Light|Claro
+Dark|Escuro
+Line|Linha
+Candlesticks|Velas
+Chart style|Estilo do gráfico
+Chart timeframe|Intervalo do gráfico
+Loading chart|Carregando gráfico
+Chart history unavailable for this timeframe|Histórico indisponível para este intervalo
 `.trim().split('\n').map(line => line.split('|')));
 
 // Translate full labels first. Longer fragments also cover labels with market data
