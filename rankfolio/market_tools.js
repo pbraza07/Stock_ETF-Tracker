@@ -1182,15 +1182,19 @@ function renderPerformanceReport(host,orders,emptyMessage){
  const label=key=>new Intl.DateTimeFormat(rankfolioLocale,{
    timeZone:'UTC',month:'short',day:group.value==='monthly'?undefined:'numeric',year:'numeric'
  }).format(new Date(key+'T00:00:00Z'));
- function select(key){
+ function select(key,strategy=''){
    for(const button of chart.querySelectorAll('[data-report-period]'))
-     button.setAttribute('aria-pressed',String(button.dataset.reportPeriod===key));
+     button.setAttribute('aria-pressed',String(button.dataset.reportPeriod===key&&
+       (button.dataset.reportExitStrategy||'')===strategy));
    const period=periods.get(key);
+   const selectedOrders=[...period.orders].filter(order=>!strategy||performanceExitStrategy(order)===strategy);
    details.innerHTML='<h3>'+esc(label(key))+'</h3><p><strong>Total modeled executions</strong> '+(period.opened+period.closed)+
      ' · <strong>Opened</strong> '+period.opened+' · <strong>Closed</strong> '+period.closed+'</p>'+
      '<p><strong>Realized P/L</strong> '+esc(money(period.realized))+' · <strong>Open P/L</strong> '+
      esc(money(period.missingMarks?null:period.openPL))+'</p>'+
-     performanceOrdersList([...period.orders].sort((a,b)=>b.entryAt-a.entryAt));
+     (strategy?'<h4>'+esc(strategy)+'</h4>':'')+
+     (selectedOrders.length?performanceOrdersList(selectedOrders.sort((a,b)=>b.entryAt-a.entryAt)):
+       '<p>'+esc(orders.length?'No modeled executions in this period.':emptyMessage)+'</p>');
  }
  function draw(){
    periods=performanceReportPeriods(orders,group.value);
@@ -1205,18 +1209,26 @@ function renderPerformanceReport(host,orders,emptyMessage){
      '" style="--bar:'+(50*Math.abs(value)/magnitude)+'%"></span>';
    chart.innerHTML=keys.map(key=>{
      const p=periods.get(key);
-     return '<button type="button" data-report-period="'+esc(key)+'" aria-pressed="false">'+
+     const strategies=new Map();
+     for(const order of p.orders){
+       const strategy=performanceExitStrategy(order);
+       strategies.set(strategy,(strategies.get(strategy)||0)+1);
+     }
+     const strategyButtons=[...strategies].map(([strategy,count])=>
+       '<button type="button" data-report-period="'+esc(key)+'" data-report-exit-strategy="'+esc(strategy)+
+       '" aria-pressed="false">'+esc(strategy)+' <strong>('+count+')</strong></button>').join('');
+     return '<div class="performanceReportPeriod"><button type="button" data-report-period="'+esc(key)+'" aria-pressed="false">'+
        '<strong>'+esc(label(key))+'</strong><span>Total modeled executions '+(p.opened+p.closed)+'</span>'+
        '<span class="performanceReportTrack" aria-hidden="true">'+countBar('opened',p.opened)+'</span><span>Opened '+p.opened+'</span>'+
        '<span class="performanceReportTrack" aria-hidden="true">'+countBar('closed',p.closed)+'</span><span>Closed '+p.closed+'</span>'+
        '<span class="performanceReportTrack performanceReportZero" aria-hidden="true">'+plBar('closed',p.realized)+'</span>'+
        '<span>Realized P/L '+esc(money(p.realized))+'</span>'+
        '<span class="performanceReportTrack performanceReportZero" aria-hidden="true">'+(p.missingMarks?'':plBar('opened',p.openPL))+'</span>'+
-       '<span>Open P/L '+esc(money(p.missingMarks?null:p.openPL))+'</span></button>';
+       '<span>Open P/L '+esc(money(p.missingMarks?null:p.openPL))+'</span></button>'+
+       (strategyButtons?'<div class="performanceReportStrategies" role="group" aria-label="Exit strategy">'+strategyButtons+'</div>':'')+
+       '</div>';
    }).join('');
    select(selected);
-   if(!orders.length)details.insertAdjacentHTML('beforeend','<p>'+esc(emptyMessage)+'</p>');
-   else if(!periods.get(selected).orders.size)details.insertAdjacentHTML('beforeend','<p>No modeled executions in this period.</p>');
  }
  group.addEventListener('change',draw);
  date.addEventListener('change',draw);
@@ -1224,9 +1236,8 @@ function renderPerformanceReport(host,orders,emptyMessage){
    const button=event.target.closest('[data-report-period]');
    if(!button)return;
    date.value=button.dataset.reportPeriod;
-   select(date.value);
-   if(!periods.get(date.value).orders.size)
-     details.insertAdjacentHTML('beforeend','<p>No modeled executions in this period.</p>');
+   select(date.value,button.dataset.reportExitStrategy||'');
+   details.scrollIntoView({block:'nearest'});
  });
  draw();
 }

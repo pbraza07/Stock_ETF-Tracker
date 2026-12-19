@@ -201,3 +201,7 @@ button.entryBadge::after{content:'›';padding-left:5px;font-size:.9rem}
 .performanceReportPLBar.loss{left:auto;right:50%;background:#a43249}
 .performanceReportZero::after{content:"";position:absolute;left:50%;height:100%;border-left:1px solid #687e79}
 .performanceReportDetails{margin-top:12px}
+
+.performanceReportPeriod>button{width:100%}
+.performanceReportStrategies{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}
+.performanceReportStrategies button{display:inline-flex;gap:5px;align-items:center;border-radius:18px;padding:6px 10px}
