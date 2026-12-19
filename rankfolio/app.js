@@ -593,6 +593,87 @@ function candleShapes(bars,x,y,width){
      '" height="'+Math.max(1,Math.abs(y(open)-y(close)))+'"/></g>';
  }).join('');
 }
+function enablePriceChartZoom(svg,{left,right,width,height,points,graphics,onInspect,onWindow}){
+ const namespace='http://www.w3.org/2000/svg';
+ const clipped=document.createElementNS(namespace,'svg');
+ const layer=document.createElementNS(namespace,'g');
+ const plotWidth=right-left;
+ clipped.setAttribute('x',left);
+ clipped.setAttribute('width',plotWidth);
+ clipped.setAttribute('height',height);
+ clipped.setAttribute('viewBox',left+' 0 '+plotWidth+' '+height);
+ clipped.setAttribute('class','priceZoomViewport');
+ layer.setAttribute('class','priceZoomLayer');
+ const elements=[...svg.querySelectorAll(graphics)];
+ svg.insertBefore(clipped,elements[0]);
+ clipped.append(layer);
+ layer.append(...elements);
+ svg.classList.add('pricePinch');
+ const reset=document.createElement('button');
+ reset.type='button';
+ reset.className='priceZoomReset';
+ reset.textContent=translateRankfolio('Reset zoom',rankfolioLocale);
+ reset.hidden=true;
+ svg.after(reset);
+ const fingers=new Map();
+ const maxZoom=Math.max(1,Math.min(16,points/3));
+ let zoom=1, offset=0, gesture=null, pinched=false;
+ const position=event=>{
+   const box=svg.getBoundingClientRect();
+   return box.width?(event.clientX-box.left)*width/box.width:left;
+ };
+ const unproject=value=>(value-offset)/zoom;
+ const pair=()=>{
+   const [first,second]=fingers.values();
+   return {distance:Math.hypot(first.clientX-second.clientX,first.clientY-second.clientY),center:(first.x+second.x)/2};
+ };
+ function apply(next,anchor,center){
+   zoom=Math.min(maxZoom,Math.max(1,next));
+   offset=Math.min(left-left*zoom,Math.max(right-right*zoom,center-anchor*zoom));
+   layer.setAttribute('transform','translate('+offset+' 0) scale('+zoom+' 1)');
+   reset.hidden=zoom<=1.001;
+   onWindow(unproject(left),unproject(right));
+   onInspect(unproject(Math.max(left,Math.min(right,center))));
+ }
+ function end(event){
+   if(!fingers.delete(event.pointerId))return;
+   if(fingers.size<2)gesture=null;
+   if(!fingers.size)pinched=false;
+ }
+ svg.onpointerdown=event=>{
+   const x=position(event);
+   svg.setPointerCapture(event.pointerId);
+   if(event.pointerType!=='touch'){onInspect(unproject(x));return}
+   fingers.set(event.pointerId,{x,clientX:event.clientX,clientY:event.clientY});
+   if(fingers.size===2){
+     const start=pair();
+     gesture={distance:Math.max(1,start.distance),zoom,anchor:unproject(start.center)};
+     pinched=true;
+   }
+   if(!pinched)onInspect(unproject(x));
+ };
+ svg.onpointermove=event=>{
+   const x=position(event);
+   if(fingers.has(event.pointerId)){
+     fingers.set(event.pointerId,{x,clientX:event.clientX,clientY:event.clientY});
+     if(gesture&&fingers.size===2){
+       const next=pair();
+       apply(gesture.zoom*next.distance/gesture.distance,gesture.anchor,next.center);
+     }else if(!pinched)onInspect(unproject(x));
+   }else if(event.pointerType==='mouse'||svg.hasPointerCapture(event.pointerId))onInspect(unproject(x));
+ };
+ svg.onpointerup=end;
+ svg.onpointercancel=end;
+ svg.onlostpointercapture=end;
+ reset.onclick=()=>apply(1,(left+right)/2,(left+right)/2);
+ svg.addEventListener('keydown',event=>{
+   if(!['+','=','-','0'].includes(event.key))return;
+   event.preventDefault();
+   const center=(left+right)/2;
+   apply(event.key==='0'?1:zoom*(event.key==='-'?1/1.5:1.5),unproject(center),center);
+ });
+}
+
 function renderIntervalChart(host,symbol,frame,{inverse=false,formatPrice,marks=[]}={}){
  const plot=document.createElement('div');
  plot.className='intervalPriceChart';
@@ -640,12 +721,13 @@ function renderIntervalChart(host,symbol,frame,{inverse=false,formatPrice,marks=
      dot.setAttribute('cx',x(index));dot.setAttribute('cy',y(close));
      svg.setAttribute('aria-valuenow',index+1);svg.setAttribute('aria-valuetext',candles?desc+' · '+range:desc);
    }
-   function scrub(event){
-     const box=svg.getBoundingClientRect();
-     if(box.width)select(Math.floor(((event.clientX-box.left)*300/box.width-52)/spacing));
-   }
-   svg.onpointerdown=event=>{svg.setPointerCapture(event.pointerId);scrub(event)};
-   svg.onpointermove=event=>{if(event.pointerType==='mouse'||svg.hasPointerCapture(event.pointerId))scrub(event)};
+   const axis=plot.querySelector('.axis').children;
+   const barIndex=x=>Math.min(bars.length-1,Math.max(0,Math.floor((x-52)/spacing)));
+   enablePriceChartZoom(svg,{left:52,right:290,width:300,height:118,points:bars.length,
+     graphics:'.priceCandle,.pricePlotLine,.intervalSignal,.cross,circle',
+     onInspect:x=>select(barIndex(x)),
+     onWindow:(start,end)=>{axis[0].textContent=date(barIndex(start));axis[1].textContent=date(barIndex(end))}
+   });
    svg.onkeydown=event=>{
      const keys={ArrowLeft:index-1,ArrowRight:index+1,Home:0,End:bars.length-1};
      if(Object.hasOwn(keys,event.key)){event.preventDefault();select(keys[event.key])}
@@ -735,12 +817,14 @@ function renderPriceChart(symbol, quoteData){
    svg.querySelector('polyline').setAttribute('stroke',marker.getAttribute('fill'));
    svg.setAttribute('aria-valuenow',index+1);svg.setAttribute('aria-valuetext',description+' · '+movement);
  }
- function scrub(e){
-   const box=svg.getBoundingClientRect(), target=(e.clientX-box.left)*300/box.width;
-   select(positions.reduce((nearest, px, i)=>Math.abs(px-target)<Math.abs(x(nearest)-target)?i:nearest,0));
- }
- svg.onpointerdown=e=>{svg.setPointerCapture(e.pointerId);scrub(e)};
- svg.onpointermove=e=>{if(e.pointerType==='mouse'||svg.hasPointerCapture(e.pointerId))scrub(e)};
+ const axis=host.querySelector('.axis').children;
+ const nearestAt=target=>positions.reduce((nearest,px,i)=>
+   Math.abs(px-target)<Math.abs(x(nearest)-target)?i:nearest,0);
+ enablePriceChartZoom(svg,{left:45,right:295,width:300,height:118,points:points.length,
+   graphics:'polyline,.cross,circle',
+   onInspect:target=>select(nearestAt(target)),
+   onWindow:(start,end)=>{axis[0].textContent=label(nearestAt(start));axis[1].textContent=label(nearestAt(end))}
+ });
  svg.onkeydown=e=>{if(['ArrowRight','ArrowLeft','Home','End'].includes(e.key)){e.preventDefault();select(e.key==='Home'?0:e.key==='End'?points.length-1:index+(e.key==='ArrowRight'?1:-1))}};
  select(index);
 }

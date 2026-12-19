@@ -46,10 +46,14 @@ function enableChartScrub(host,points,marks=[]){
      svg.setAttribute('aria-valuenow',index+1);svg.setAttribute('aria-valuetext',label);
    }
  }
- for(const {svg} of charts){
-   function scrub(e){const box=svg.getBoundingClientRect();if(box.width)select(Math.round(((e.clientX-box.left)*400/box.width-8)/384*(points.length-1)))}
-   svg.onpointerdown=e=>{svg.setPointerCapture(e.pointerId);scrub(e)};
-   svg.onpointermove=e=>{if(e.pointerType==='mouse'||svg.hasPointerCapture(e.pointerId))scrub(e)};
+ for(const {figure,svg} of charts){
+   const axis=figure.querySelector('.axis').children;
+   const pointAt=x=>Math.min(points.length-1,Math.max(0,Math.round((x-8)/384*(points.length-1))));
+   enablePriceChartZoom(svg,{left:8,right:392,width:400,height:100,points:points.length,
+     graphics:'polyline,.cursorLine,.cursorPoint,.signalArrow',
+     onInspect:x=>select(pointAt(x)),
+     onWindow:(start,end)=>{axis[0].textContent=chartTime(points[pointAt(start)][0]);axis[1].textContent=chartTime(points[pointAt(end)][0])}
+   });
    svg.onkeydown=e=>{
      const next={Home:0,End:points.length-1,ArrowLeft:index-1,ArrowRight:index+1};
      if(e.key in next){e.preventDefault();select(next[e.key])}

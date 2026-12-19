@@ -685,6 +685,7 @@ Chart style|Estilo do gráfico
 Chart timeframe|Intervalo do gráfico
 Loading chart|Carregando gráfico
 Chart history unavailable for this timeframe|Histórico indisponível para este intervalo
+Reset zoom|Redefinir zoom
 `.trim().split('\n').map(line => line.split('|')));
 
 // Translate full labels first. Longer fragments also cover labels with market data
