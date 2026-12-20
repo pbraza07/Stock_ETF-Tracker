@@ -617,7 +617,7 @@ function enablePriceChartZoom(svg,{left,right,width,height,points,graphics,onIns
  svg.after(reset);
  const fingers=new Map();
  const maxZoom=Math.max(1,Math.min(16,points/3));
- let zoom=1, offset=0, gesture=null, pinched=false;
+ let zoom=1, offset=0, gesture=null, pan=null, pinched=false;
  const position=event=>{
    const box=svg.getBoundingClientRect();
    return box.width?(event.clientX-box.left)*width/box.width:left;
@@ -638,7 +638,7 @@ function enablePriceChartZoom(svg,{left,right,width,height,points,graphics,onIns
  function end(event){
    if(!fingers.delete(event.pointerId))return;
    if(fingers.size<2)gesture=null;
-   if(!fingers.size)pinched=false;
+   if(!fingers.size){pinched=false;pan=null}
  }
  svg.onpointerdown=event=>{
    const x=position(event);
@@ -649,8 +649,12 @@ function enablePriceChartZoom(svg,{left,right,width,height,points,graphics,onIns
      const start=pair();
      gesture={distance:Math.max(1,start.distance),zoom,anchor:unproject(start.center)};
      pinched=true;
+     pan=null;
    }
-   if(!pinched)onInspect(unproject(x));
+   if(!pinched){
+     if(zoom>1.001)pan={anchor:unproject(x),startX:event.clientX,active:false};
+     onInspect(unproject(x));
+   }
  };
  svg.onpointermove=event=>{
    const x=position(event);
@@ -659,6 +663,9 @@ function enablePriceChartZoom(svg,{left,right,width,height,points,graphics,onIns
      if(gesture&&fingers.size===2){
        const next=pair();
        apply(gesture.zoom*next.distance/gesture.distance,gesture.anchor,next.center);
+     }else if(pan){
+       if(Math.abs(event.clientX-pan.startX)>=5)pan.active=true;
+       if(pan.active)apply(zoom,pan.anchor,x);
      }else if(!pinched)onInspect(unproject(x));
    }else if(event.pointerType==='mouse'||svg.hasPointerCapture(event.pointerId))onInspect(unproject(x));
  };
