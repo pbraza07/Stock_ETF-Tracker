@@ -7,7 +7,7 @@ import time
 from urllib.error import HTTPError
 
 from broker_settings import PATH as SETTINGS, digest, identity, sql
-from schwab_live_view import provider, quotes
+from schwab_live_view import number, provider, quotes
 from schwab_market_check import AuthorizationUnavailable, authorized_grant
 
 ORIGIN = 'https://rankfolio.onrender.com'
@@ -15,6 +15,7 @@ CONNECT = '/api/schwab/card-connect'
 QUOTES = '/api/schwab/card-quotes'
 SESSION_SECONDS = 12 * 3600
 STOCK = re.compile(r'[A-Z][A-Z0-9.\-]{0,14}')
+FUTURES = frozenset(('/ES', '/YM', '/NQ'))
 TOKEN = re.compile(r'([a-f0-9]{64})\.([0-9]{1,12})\.([a-f0-9]{64})')
 ERRORS = (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError)
 
@@ -69,6 +70,48 @@ def reply(handler, status, payload=None):
         handler.wfile.write(body)
 
 
+def future_quotes(get, symbols):
+    """Read the provider's active futures quotes, never a public fallback."""
+    payload = get('/marketdata/v1/quotes', {
+        'symbols': ','.join(sorted(symbols)), 'fields': 'quote,reference'})
+    output = {}
+    now = time.time()*1000
+    for root in symbols:
+        # Schwab may key a root request by its resolved contract.
+        contract_pattern = re.compile(re.escape(root)+r'[FGHJKMNQUVXZ][0-9]{2,4}')
+        data = payload.get(root)
+        resolved_key = root
+        if not isinstance(data, dict):
+            candidates = [(key, value) for key, value in payload.items()
+                          if contract_pattern.fullmatch(key) and isinstance(value, dict)]
+            if len(candidates) == 1:
+                resolved_key, data = candidates[0]
+            else:
+                data = {}
+        quote = data.get('quote') or {}
+        reference = data.get('reference') or {}
+        def positive(field):
+            value = quote.get(field)
+            return value if number(value) and value > 0 else None
+        price, previous = positive('lastPrice'), positive('closePrice')
+        low, high = positive('lowPrice'), positive('highPrice')
+        if low is not None and high is not None and low > high:
+            low = high = None
+        stamp = next((value for value in (quote.get('quoteTime'), quote.get('tradeTime'))
+                      if type(value) is int and 0 < value <= now+5000), None)
+        symbol = data.get('symbol')
+        if not isinstance(symbol, str) or not contract_pattern.fullmatch(symbol):
+            symbol = reference.get('futureActiveSymbol')
+        if not isinstance(symbol, str) or not contract_pattern.fullmatch(symbol):
+            symbol = resolved_key
+        realtime = data.get('realtime')
+        output[root] = dict(price=price, previous=previous, low=low, high=high,
+                            change=100*(price/previous-1) if price and previous else None,
+                            at=stamp, realtime=realtime if type(realtime) is bool else None,
+                            contract=symbol)
+    return output
+
+
 def snapshot(handler):
     if handler.headers.get('Origin') != ORIGIN:
         return reply(handler,403,{'error':'Quote origin rejected'})
@@ -84,11 +127,22 @@ def snapshot(handler):
             return reply(handler,400,{'error':'Invalid quote request'})
         symbols = json.loads(handler.rfile.read(length))
         if (not isinstance(symbols,list) or not 1<=len(symbols)<=50 or
-                any(not isinstance(item,str) or not STOCK.fullmatch(item) for item in symbols)):
+                any(not isinstance(item,str) or (item not in FUTURES and not STOCK.fullmatch(item)) for item in symbols)):
             return reply(handler,400,{'error':'Invalid stock symbols'})
         _, access_token = authorized_grant(owner)
-        aliases = {symbol.replace('-','/'):symbol for symbol in sorted(set(symbols))}
-        return reply(handler,200,quotes(provider(access_token),aliases))
+        get = provider(access_token)
+        future_symbols = set(symbols) & FUTURES
+        aliases = {symbol.replace('-','/'):symbol for symbol in sorted(set(symbols)-FUTURES)}
+        result = quotes(get,aliases) if aliases else {}
+        if future_symbols:
+            try:
+                result.update(future_quotes(get,future_symbols))
+            except HTTPError as error:
+                error.close()
+                result.update({root: {'error':'Schwab futures quotes unavailable'} for root in future_symbols})
+            except ERRORS:
+                result.update({root: {'error':'Schwab futures quotes unavailable'} for root in future_symbols})
+        return reply(handler,200,result)
     except AuthorizationUnavailable:
         return reply(handler,409,{'error':'Renew Schwab authorization'})
     except HTTPError as error:
