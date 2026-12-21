@@ -12,6 +12,7 @@ from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, build_opener
 
 from broker_settings import digest, seal, sql
+from routing_inbox import READY
 from routing_profit import EASTERN, one_percent_profit_plan, profit_exit_plan
 from routing_submission import submit_selected_entry
 from schwab_orders import EquityOrders, NoRedirect, account_http_detail, limit_order, read_linked_account
@@ -172,10 +173,12 @@ def cycle(c,broker,chart):
             ON s.owner_id='{owner}' WHERE (CASE i.cohort WHEN 'v1-live' THEN 'V1' WHEN 'live' THEN 'V2' END) = ANY(s.versions)
             AND i.published_at>s.enabled_at
             AND published_at BETWEEN now()-interval '15 minutes' AND now() ORDER BY i.published_at, (i.cohort = 'v1-live') DESC, i.signal_id""")
+    active_symbols = {order['symbol'] for order in working}
+    remaining = None
     for row in signals:
         signal = row['payload']
         symbol = signal['symbol']
-        if any(i['symbol']==symbol for i in working):
+        if symbol in active_symbols:
             continue
         sector = signal.get('sector')
         if symbol not in c['symbols']:
@@ -192,18 +195,21 @@ def cycle(c,broker,chart):
         account = account_state(broker)
         balances = account['currentBalances']
         cash = Decimal(str(balances.get('buyingPower',balances.get('cashAvailableForTrading',0))))
-        if qty<1 or price*qty>cash or position(account,symbol):
+        remaining = cash if remaining is None else min(remaining,cash)
+        if qty<1 or price*qty>remaining or position(account,symbol):
             continue
         exit_price = target(chart,signal,price,now)
         if exit_price is None:
             continue
         if submit_selected_entry(owner,signal['id'],row['cohort'],symbol,sector,qty,price,broker,exit_price):
-            break
+            remaining -= price*qty
+            active_symbols.add(symbol)
 
 
 def run(chart):
     print('Scanner order worker started',flush=True)
     while True:
+        READY.clear()
         try:
             configs = rows("""SELECT s.*,b.owner_id,encode(encrypted_account_hash,'hex') account,
                 encode(encrypted_credentials,'hex') cipher,
@@ -237,4 +243,4 @@ def run(chart):
                     print(f'Account routing cycle failed: {type(error).__name__}',flush=True)
         except Exception as error:
             print(f'Worker polling failed: {type(error).__name__}',flush=True)
-        time.sleep(30)
+        READY.wait(30)

@@ -2,6 +2,7 @@
 import json
 import re
 from decimal import Decimal
+from time import monotonic
 
 from broker_settings import sql
 from schwab_orders import ReconciliationRequired, limit_order
@@ -44,6 +45,7 @@ def submit_selected_entry(owner, signal_id, cohort, symbol, sector, quantity, pr
         return None
     reservation_id = int(reservation)
     # If this call times out or the process dies, the reservation prevents a retry.
+    started = monotonic()
     broker_id = broker.submit(symbol, 'BUY', quantity, None)
     if not re.fullmatch('[0-9]+', str(broker_id)):
         raise ReconciliationRequired('Missing broker ID after submission')
@@ -51,5 +53,6 @@ def submit_selected_entry(owner, signal_id, cohort, symbol, sector, quantity, pr
         WHERE id={reservation_id} AND broker_order_id IS NULL RETURNING id;""")
     if not attached:
         raise ReconciliationRequired('Reservation requires reconciliation')
+    print(f'Schwab accepted {symbol} buy in {monotonic()-started:.2f}s after reservation',flush=True)
     return broker_id
 

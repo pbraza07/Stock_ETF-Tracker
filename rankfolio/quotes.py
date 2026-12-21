@@ -177,6 +177,8 @@ class Handler(BaseHTTPRequestHandler):
             return broker_settings.dashboard(self)
         if self.path=='/api/schwab/callback':
             return schwab_connection.callback(self)
+        if self.path=='/api/scanner/published':
+            return self.receive_published_signals()
         try:
             length=int(self.headers.get('Content-Length',0))
             if length<1 or length>(2000000 if self.path=='/push/checkpoint' else 6000):
@@ -202,6 +204,32 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(400,{'error':'Invalid device registration'})
         except Exception:
             self.send_json(503,{'error':'Push service unavailable'})
+
+    def receive_published_signals(self):
+        from routing_inbox import stage_ledger
+
+        authorization = self.headers.get('Authorization','')
+        if not authorization.startswith('Bearer '):
+            return self.send_json(401,{'error':'Scanner authorization required'})
+        try:
+            push.crypto('worker',{'token':authorization.removeprefix('Bearer ')})
+        except Exception:
+            return self.send_json(403,{'error':'Scanner authorization rejected'})
+        try:
+            length = int(self.headers.get('Content-Length','0'))
+            if not 0<length<=1_000_000:
+                return self.send_json(413,{'error':'Invalid scanner payload size'})
+            ledger = json.loads(self.rfile.read(length))
+            if not isinstance(ledger,dict):
+                return self.send_json(400,{'error':'Invalid scanner payload'})
+            count = stage_ledger(ledger)
+        except (ValueError,KeyError,TypeError,AttributeError):
+            return self.send_json(400,{'error':'Invalid scanner payload'})
+        except Exception:
+            return self.send_json(503,{'error':'Routing inbox unavailable'})
+        if count:
+            print(f'Publication staged {count} new routing signals',flush=True)
+        return self.send_json(200,{'staged':count})
 
     def do_GET(self):
         if self.path == broker_settings.PATH:

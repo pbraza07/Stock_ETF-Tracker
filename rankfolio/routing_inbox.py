@@ -1,6 +1,7 @@
 """Stage fresh, versioned scanner confirmations in the durable routing inbox."""
 import json
 import time
+from threading import Event
 from urllib.request import urlopen
 
 from broker_settings import sql
@@ -11,15 +12,12 @@ RULES = {'v1-live': {'three-frame-v1'}, 'live': {'six-frame-v1', 'six-frame-v2'}
 PAPER_STATUSES = {'pending', 'open'}
 V2_PAPER_STATUSES = PAPER_STATUSES | {'target', 'skippedOpen', 'noTrade', 'dataMissing'}
 MAX_BYTES = 16 * 1024 * 1024
+READY = Event()
 
 
-def stage(now=None):
+def stage_ledger(ledger, now=None):
+    """Persist eligible signals from either delivery path before waking the worker."""
     now = int(time.time()) if now is None else now
-    with urlopen(f'{FEED}?minute={now // 60}', timeout=8) as response:
-        body = response.read(MAX_BYTES + 1)
-    if len(body) > MAX_BYTES:
-        raise ValueError('Signal ledger exceeds size limit')
-    ledger = json.loads(body)
     if ledger.get('performanceVersion') != 2 or not isinstance(ledger.get('rows'), list):
         raise ValueError('Unexpected signal ledger format')
     records = []
@@ -35,13 +33,27 @@ def stage(now=None):
             records.append(row)
     if records:
         encoded = json.dumps(records, allow_nan=False).encode().hex()
-        sql(f"""INSERT INTO rankfolio.routing_signal (cohort,signal_id,published_at,payload)
+        new = sql(f"""WITH inserted AS (
+            INSERT INTO rankfolio.routing_signal (cohort,signal_id,published_at,payload)
             SELECT value->>'cohort',value->>'id',
                    to_timestamp((value->>'publishedAt')::bigint),value
             FROM jsonb_array_elements(convert_from(decode('{encoded}','hex'),'UTF8')::jsonb)
-            ON CONFLICT (cohort,signal_id) DO NOTHING;""")
-    return len(records)
+            ON CONFLICT (cohort,signal_id) DO NOTHING RETURNING 1
+            ) SELECT count(*) FROM inserted;""")
+        if int(new):
+            READY.set()
+        return int(new)
+    return 0
+
+
+def stage(now=None):
+    now = int(time.time()) if now is None else now
+    with urlopen(f'{FEED}?minute={now // 60}', timeout=8) as response:
+        body = response.read(MAX_BYTES + 1)
+    if len(body) > MAX_BYTES:
+        raise ValueError('Signal ledger exceeds size limit')
+    return stage_ledger(json.loads(body), now=now)
 
 
 if __name__ == '__main__':
-    print(f'Eligible scanner signals seen: {stage()}')
+    print(f'New scanner signals staged: {stage()}')
