@@ -2,7 +2,7 @@
 
 const fs = require('node:fs');
 const {stream, accessToken} = JSON.parse(fs.readFileSync(0, 'utf8'));
-const response = {login: false, quotes: false, bars: false};
+const response = {login: false, quoteAt: null, barAt: null};
 if (typeof WebSocket !== 'function') {
   process.stdout.write(JSON.stringify({error: 'runtime'}));
   process.exit(0);
@@ -51,10 +51,19 @@ socket.addEventListener('message', event => {
     send('CHART_EQUITY', 'SUBS', 2, {keys: 'SPY', fields: '0,1,2,3,4,5,6,7,8'});
   }
   for (const item of message.data || []) {
-    if (item.service === 'LEVELONE_EQUITIES' && item.content?.some(quote => Number.isFinite(quote['3']))) response.quotes = true;
-    if (item.service === 'CHART_EQUITY' && item.content?.some(bar => Number.isFinite(bar['5']))) response.bars = true;
+    for (const row of item.content || []) {
+      if (row.key !== 'SPY') continue;
+      if (item.service === 'LEVELONE_EQUITIES') recordTimestamp('quoteAt', row['34']);
+      if (item.service === 'CHART_EQUITY' && Number.isFinite(row['5'])) recordTimestamp('barAt', row['7']);
+    }
   }
-  if (response.login && response.quotes && response.bars) finish();
+  if (response.login && [response.quoteAt, response.barAt].every(stamp =>
+    stamp !== null && Date.now() - stamp <= 180_000)) finish();
 });
+function recordTimestamp(field, stamp) {
+  if (Number.isSafeInteger(stamp) && stamp > 0 && stamp <= Date.now() + 5000) {
+    response[field] = Math.max(response[field] || 0, stamp);
+  }
+}
 socket.addEventListener('error', finish);
 socket.addEventListener('close', finish);

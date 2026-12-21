@@ -8,8 +8,14 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.parse import quote, urlencode
 from urllib.request import Request
+from zoneinfo import ZoneInfo
 
 BASE = 'https://api.schwabapi.com'
+EASTERN = ZoneInfo('America/New_York')
+
+
+def market_time(stamp):
+    return datetime.fromtimestamp(stamp / 1000, EASTERN).strftime('%Y-%m-%d %I:%M %p %Z')
 
 
 def authorized_grant(owner):
@@ -55,16 +61,21 @@ def quote_coverage(get, symbols):
 
 
 def minute_history(get):
+    now = int(time.time() * 1000)
+    start = now - 4 * 86400 * 1000
     samples = []
     for symbol in ('SPY', 'DHR', 'SHOP'):
-        data = get('/marketdata/v1/pricehistory', {'symbol': symbol, 'periodType': 'day', 'period': 1,
-                   'frequencyType': 'minute', 'frequency': 1, 'needExtendedHoursData': 'false'})
+        data = get('/marketdata/v1/pricehistory', {'symbol': symbol, 'periodType': 'day',
+                   'startDate': start, 'endDate': now, 'frequencyType': 'minute',
+                   'frequency': 1, 'needExtendedHoursData': 'false'})
         bars = data.get('candles') or []
         stamps = [bar['datetime'] for bar in bars if type(bar.get('datetime')) is int
-                  and bar['datetime'] + 60_000 <= time.time() * 1000]
+                  and start <= bar['datetime'] and bar['datetime'] + 60_000 <= now]
         if stamps:
-            latest = datetime.fromtimestamp(max(stamps) / 1000, timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
-            samples.append(f'{symbol} latest completed minute {latest}')
+            latest = max(stamps)
+            freshness = ('within three minutes' if now - latest <= 180_000
+                         else 'older than three minutes')
+            samples.append(f'{symbol} latest completed minute {market_time(latest)} ({freshness})')
         else:
             samples.append(f'{symbol} has no completed bars')
     return '. '.join(samples) + '.'
@@ -86,9 +97,15 @@ def stream_check(get, access_token):
         return 'The host needs a Node runtime with WebSocket support.'
     if outcome.get('login') is not True:
         return 'Schwab stream login could not be confirmed.'
-    if not outcome.get('quotes') or not outcome.get('bars'):
-        return 'Stream login succeeded. Quote or minute-bar data was not observed during the test. Try during a regular market session.'
-    return 'Schwab streamed at least one quote and one minute bar during the test.'
+    now = int(time.time() * 1000)
+    def describe(field, label):
+        stamp = outcome.get(field)
+        if type(stamp) is not int or not 0 < stamp <= now + 5_000:
+            return f'{label} timestamp unavailable'
+        age = 'within three minutes' if now - stamp <= 180_000 else 'older than three minutes'
+        return f'{label} {market_time(stamp)} ({age})'
+    return ('Stream login succeeded. SPY ' + describe('quoteAt', 'quote') + '. SPY ' +
+            describe('barAt', 'minute bar') + '.')
 
 
 def account_snapshot(get, account_hash, token, read):
