@@ -1474,6 +1474,7 @@ setInterval(()=>{
  else if(settingsView==='settings')refreshMonitor();else loadGradeHistory();
 },60000);
 
+let signalChartSelection='', signalChartOpen=false;
 function drawSignalDetail(){
  const host=$('signalDetail');if(!host)return;
  const record=signalCache.get(selected)?.value, frame=record?.[signalFrame];
@@ -1482,17 +1483,50 @@ function drawSignalDetail(){
  const historicPoints=archived.map(e=>[e.time,e.price]);
  const history=archived.length?'<details><summary>Signal history ('+archived.length+')</summary>'+archived.slice().reverse().map(e=>'<p>'+esc(chartTime(e.time)+' · '+e.side+' · '+money(e.price)+' · score '+e.score+'% · '+e.indicators.join(' + '))+'</p>').join('')+'</details>':'';
  const status=monitorStatus?'Last scan '+chartTime(monitorStatus.finished)+' · '+monitorStatus.complete+'/'+monitorStatus.universe+' stocks scored across all '+(monitorStatus.scoreFrames||6)+' timeframes.':'Awaiting published scan status.';
- host.innerHTML='<h3>Trade signals</h3>'+badges(record,selected)+'<button id="alertToggle" aria-pressed="'+alertsEnabled+'">'+(alertsEnabled?'Disable':'Enable')+' device notifications</button><button id="testSignal">Test notification</button><p class="small">'+esc(pushMessage||status)+'</p>'+history+(archived.length?'<section class="historicSignals">'+chartLine(historicPoints,1,archived,'Archived trigger prices · '+signalFrame)+'</section>':'')+'<div class="ranges">'+frameNames.map(f=>'<button data-frame="'+f+'" aria-pressed="'+(f===signalFrame)+'">'+f+'</button>').join('')+'</div>';
- const historical=host.querySelector('.historicSignals');if(historical)enableChartScrub(historical,historicPoints,archived);
- if(!frame?.points?.length){host.insertAdjacentHTML('beforeend','<p>'+esc(frame?.state||(record===undefined?'Checking signals…':'Signal data unavailable'))+'</p>');return}
+ const selection=selected+'/'+signalFrame;
+ if(selection!==signalChartSelection){
+   signalChartSelection=selection;
+   signalChartOpen=false;
+ }
+ const hasPrices=Boolean(frame?.points?.length);
+ const hasChart=marks.length>0&&(hasPrices||historicPoints.length>0);
+ const chartOpen=hasChart&&signalChartOpen;
+ host.innerHTML='<h3>Trade signals</h3>'+badges(record,selected)+'<button id="alertToggle" aria-pressed="'+alertsEnabled+'">'+(alertsEnabled?'Disable':'Enable')+' device notifications</button><button id="testSignal">Test notification</button><p class="small">'+esc(pushMessage||status)+'</p>'+history+'<div class="ranges">'+frameNames.map(f=>'<button data-frame="'+f+'" aria-pressed="'+(f===signalFrame)+'">'+f+'</button>').join('')+'</div>';
  const latest=marks.at(-1);
- host.insertAdjacentHTML('beforeend','<p>'+ (latest?'Latest '+latest.side+' · '+new Date(latest.time*1000).toLocaleString(rankfolioLocale)+' · '+money(latest.price)+' ('+latest.indicators.join(' + ')+') · '+latest.rate+'% across '+latest.samples+' held-out historical signals.':'No qualifying signal in this window.')+'</p>'+'<div class="signalPricePlot"></div>'+Object.entries(indicatorNames).map(([code,label],i)=>chartLine(frame.points,i+2,marks.filter(e=>e.indicators.includes(code)),label+' ('+code+')')).join('')+'<details><summary>Signal criteria</summary><p>Each timeframe tests three trend and momentum combinations separately for buys and sells. The strongest historical lower confidence bound in the training period selects the combination. A later sample needs at least 20 non-overlapping signals, 65% directional moves exceeding 0.1% after four bars, and a 95% Wilson lower bound above 50%. Markers follow that validation window. Historical results exclude trading costs and do not predict a guaranteed return.</p></details>');
- const pricePlot=host.querySelector('.signalPricePlot');
+ const summary=hasPrices?(latest?'Latest '+latest.side+' · '+new Date(latest.time*1000).toLocaleString(rankfolioLocale)+' · '+
+   money(latest.price)+' ('+latest.indicators.join(' + ')+') · '+latest.rate+'% across '+latest.samples+' held-out historical signals.':
+   'No qualifying signal in this window.'):frame?.state||(record===undefined?'Checking signals…':'Signal data unavailable');
+ host.insertAdjacentHTML('beforeend','<p>'+esc(summary)+'</p>');
+ if(hasChart){
+   host.insertAdjacentHTML('beforeend','<button type="button" data-signal-chart-toggle aria-expanded="'+chartOpen+
+     '" aria-controls="signalChartPanel">'+(chartOpen?'Hide signal chart':'Show signal chart')+'</button>'+
+     '<section id="signalChartPanel"'+(chartOpen?'':' hidden')+'></section>');
+ }
+ if(hasPrices)host.insertAdjacentHTML('beforeend','<details><summary>Signal criteria</summary><p>Each timeframe tests three trend and momentum combinations separately for buys and sells. The strongest historical lower confidence bound in the training period selects the combination. A later sample needs at least 20 non-overlapping signals, 65% directional moves exceeding 0.1% after four bars, and a 95% Wilson lower bound above 50%. Markers follow that validation window. Historical results exclude trading costs and do not predict a guaranteed return.</p></details>');
+ host.onclick=event=>{
+   const button=event.target.closest('[data-signal-chart-toggle]');
+   if(!button)return;
+   signalChartOpen=!chartOpen;
+   drawSignalDetail();
+   host.querySelector('[data-signal-chart-toggle]')?.focus({preventScroll:true});
+ };
+ if(!chartOpen)return;
+ const panel=host.querySelector('#signalChartPanel');
+ if(archived.length){
+   panel.insertAdjacentHTML('beforeend','<section class="historicSignals">'+
+     chartLine(historicPoints,1,archived,'Archived trigger prices · '+signalFrame)+'</section>');
+   enableChartScrub(panel.querySelector('.historicSignals'),historicPoints,archived);
+ }
+ if(!hasPrices)return;
+ panel.insertAdjacentHTML('beforeend','<div class="signalPricePlot"></div>'+
+   Object.entries(indicatorNames).map(([code,label],index)=>chartLine(frame.points,index+2,
+     marks.filter(event=>event.indicators.includes(code)),label+' ('+code+')')).join(''));
+ const pricePlot=panel.querySelector('.signalPricePlot');
  const priceFrame=signalPriceFrame||(priceChartStyle==='candles'?signalFrame:'');
  chartControls(pricePlot,priceFrame,next=>{signalPriceFrame=next},drawSignalDetail);
  if(priceFrame)renderIntervalChart(pricePlot,selected,priceFrame,{marks:priceFrame===signalFrame?marks:[]});
  else pricePlot.insertAdjacentHTML('afterend',chartLine(frame.points,1,marks,'Closing price · '+signalFrame));
- enableChartScrub(host,frame.points,marks);
+ enableChartScrub(panel,frame.points,marks);
 }
 async function refreshSignals(s){
  const priorGrade=technicalScore(scoreReadings(s));
