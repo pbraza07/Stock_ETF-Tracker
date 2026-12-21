@@ -166,6 +166,9 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_OPTIONS(self):
+        if self.path == '/api/schwab/card-quotes':
+            from schwab_card_quotes import ORIGIN, reply
+            return reply(self,204 if self.headers.get('Origin')==ORIGIN else 403)
         self.send_response(204)
         self.send_header('Access-Control-Allow-Origin','https://rankfolio.onrender.com')
         self.send_header('Access-Control-Allow-Methods','GET,POST,OPTIONS')
@@ -173,6 +176,9 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_POST(self):
+        if self.path == '/api/schwab/card-quotes':
+            from schwab_card_quotes import snapshot
+            return snapshot(self)
         if self.path == broker_settings.PATH:
             return broker_settings.dashboard(self)
         if self.path=='/api/schwab/callback':
@@ -232,6 +238,9 @@ class Handler(BaseHTTPRequestHandler):
         return self.send_json(200,{'staged':count})
 
     def do_GET(self):
+        if self.path == '/api/schwab/card-connect':
+            from schwab_card_quotes import connect
+            return connect(self)
         if self.path == broker_settings.PATH:
             return broker_settings.dashboard(self)
         if self.path in ('/api/schwab/live-data','/api/schwab/live-data/snapshot','/api/schwab/live-data/script.js'):
