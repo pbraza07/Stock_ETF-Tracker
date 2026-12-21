@@ -13,11 +13,12 @@ from schwab_market_check import AuthorizationUnavailable, authorized_grant
 ORIGIN = 'https://rankfolio.onrender.com'
 CONNECT = '/api/schwab/card-connect'
 QUOTES = '/api/schwab/card-quotes'
-SESSION_SECONDS = 12 * 3600
+SESSION_SECONDS = 30 * 86400
+RENEW_BEFORE_SECONDS = 7 * 86400
 STOCK = re.compile(r'[A-Z][A-Z0-9.\-]{0,14}')
 FUTURES = frozenset(('/ES', '/YM', '/NQ'))
 TOKEN = re.compile(r'([a-f0-9]{64})\.([0-9]{1,12})\.([a-f0-9]{64})')
-ERRORS = (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError)
+ERRORS = (OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError, subprocess.SubprocessError)
 
 
 def quote_session(key, now):
@@ -36,12 +37,14 @@ def quote_owner(token, now):
         WHERE token_hash='{key}' AND expires_at>now();""") or None
 
 
-def connect(handler):
+def connect(handler, *, automatic=False):
     try:
         session = identity(handler)
     except ERRORS:
-        return reply(handler,503,{'error':'Could not check the Schwab device connection.'})
-    destination = SETTINGS
+        if not automatic:
+            return reply(handler,503,{'error':'Could not check the Schwab device connection.'})
+        session = None
+    destination = ORIGIN+'/#schwab-card-unavailable=1' if automatic else SETTINGS
     if session:
         _, cookie, key = session
         destination = ORIGIN+'/#schwab-card-session='+quote_session(key,int(time.time()))
@@ -54,13 +57,16 @@ def connect(handler):
     handler.end_headers()
 
 
-def reply(handler, status, payload=None):
+def reply(handler, status, payload=None, *, renewed_session=None):
     body = json.dumps(payload,allow_nan=False).encode() if payload is not None else b''
     handler.send_response(status)
     if handler.headers.get('Origin') == ORIGIN:
         handler.send_header('Access-Control-Allow-Origin',ORIGIN)
         handler.send_header('Access-Control-Allow-Methods','POST, OPTIONS')
         handler.send_header('Access-Control-Allow-Headers','Authorization, Content-Type')
+        handler.send_header('Access-Control-Expose-Headers','X-RankFolio-Quote-Session')
+    if renewed_session:
+        handler.send_header('X-RankFolio-Quote-Session',renewed_session)
     handler.send_header('Vary','Origin')
     handler.send_header('Cache-Control','private, no-store')
     handler.send_header('Content-Type','application/json')
@@ -129,7 +135,12 @@ def snapshot(handler):
         if (not isinstance(symbols,list) or not 1<=len(symbols)<=50 or
                 any(not isinstance(item,str) or (item not in FUTURES and not STOCK.fullmatch(item)) for item in symbols)):
             return reply(handler,400,{'error':'Invalid stock symbols'})
-        _, access_token = authorized_grant(owner)
+        try:
+            _, access_token = authorized_grant(owner)
+        except AuthorizationUnavailable:
+            # Use the same serialized refresh path as the order worker, without placing orders.
+            from order_worker import quote_grant
+            _, access_token = quote_grant(owner)
         get = provider(access_token)
         future_symbols = set(symbols) & FUTURES
         aliases = {symbol.replace('-','/'):symbol for symbol in sorted(set(symbols)-FUTURES)}
@@ -142,7 +153,10 @@ def snapshot(handler):
                 result.update({root: {'error':'Schwab futures quotes unavailable'} for root in future_symbols})
             except ERRORS:
                 result.update({root: {'error':'Schwab futures quotes unavailable'} for root in future_symbols})
-        return reply(handler,200,result)
+        match = TOKEN.fullmatch(authorization[7:])
+        now = int(time.time())
+        renewal = quote_session(match[1],now) if int(match[2])-now <= RENEW_BEFORE_SECONDS else None
+        return reply(handler,200,result,renewed_session=renewal)
     except AuthorizationUnavailable:
         return reply(handler,409,{'error':'Renew Schwab authorization'})
     except HTTPError as error:

@@ -3,6 +3,7 @@ import base64
 import json
 import os
 import subprocess
+import threading
 import time
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -39,7 +40,45 @@ d.setAuthTag(b.subarray(13,29));process.stdout.write(Buffer.concat([d.update(b.s
                                      check=True,timeout=5).stdout)
 
 
+TOKEN_REFRESH_LOCK = threading.Lock()
+
+
+def current_grant_config(owner):
+    if not isinstance(owner,str) or len(owner)!=64 or any(c not in '0123456789abcdef' for c in owner):
+        raise ValueError('Invalid credential owner')
+    records = rows(f"""SELECT owner_id,encode(encrypted_account_hash,'hex') account,
+        encode(encrypted_credentials,'hex') cipher FROM rankfolio.broker_connection
+        WHERE owner_id='{owner}' AND NOT reconnect_required""")
+    return records[0] if records else None
+
+
 def broker_for(config):
+    # Quote requests and the routing thread share this process. Read the latest grant
+    # under the same lock before exchanging a refresh token.
+    with TOKEN_REFRESH_LOCK:
+        latest = current_grant_config(config['owner_id'])
+        if not latest:
+            raise ValueError('Schwab authorization unavailable')
+        return _broker_for(latest)
+
+
+def quote_grant(owner):
+    from schwab_market_check import AuthorizationUnavailable
+    with TOKEN_REFRESH_LOCK:
+        config = current_grant_config(owner)
+        if not config:
+            raise AuthorizationUnavailable('Renew Schwab authorization')
+        try:
+            broker = _broker_for(config)
+        except HTTPError as error:
+            if error.code in (400,401):
+                error.close()
+                raise AuthorizationUnavailable('Renew Schwab authorization') from None
+            raise
+        return broker.account_hash, broker.access_token
+
+
+def _broker_for(config):
     account = unpack(config['account'])
     owner = digest('account',account)
     if owner != config['owner_id']:

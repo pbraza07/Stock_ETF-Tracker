@@ -238,9 +238,9 @@ class Handler(BaseHTTPRequestHandler):
         return self.send_json(200,{'staged':count})
 
     def do_GET(self):
-        if self.path == '/api/schwab/card-connect':
+        if self.path in ('/api/schwab/card-connect','/api/schwab/card-auto-connect'):
             from schwab_card_quotes import connect
-            return connect(self)
+            return connect(self,automatic=self.path.endswith('/card-auto-connect'))
         if self.path == broker_settings.PATH:
             return broker_settings.dashboard(self)
         if self.path in ('/api/schwab/live-data','/api/schwab/live-data/snapshot','/api/schwab/live-data/script.js'):
