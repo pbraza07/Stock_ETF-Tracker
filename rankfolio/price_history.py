@@ -15,6 +15,8 @@ from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parent
 RANGES = ('1D','5D','1W','1M','1Y','5Y','10Y')
+# https://investors.airbnb.com/resources/default.aspx
+VERIFIED_FIRST_TRADE_DATES = {'ABNB': '2020-12-10'}
 
 
 def download(symbol, period, interval, *, bounds=None):
@@ -32,6 +34,17 @@ def download(symbol, period, interval, *, bounds=None):
 def observations(result):
     rows=zip(result.get('timestamp',[]),result['indicators']['quote'][0].get('close',[]))
     return sorted({int(t):round(v,4) for t,v in rows if v is not None and v>0 and math.isfinite(v)}.items())
+
+
+def first_trade_date(meta, tz, trade):
+    stamp = meta.get('firstTradeDate')
+    if type(stamp) is not int or stamp == 0:
+        return None
+    try:
+        first_trade = datetime.fromtimestamp(stamp, tz).date()
+    except (ValueError, OverflowError, OSError):
+        return None
+    return first_trade.isoformat() if first_trade <= trade else None
 
 
 def history(symbol, daily=None, *, include_long=False, fetch_intraday=True):
@@ -72,7 +85,8 @@ def history(symbol, daily=None, *, include_long=False, fetch_intraday=True):
         # Thinly traded issues may only have dated daily observations.
         series.update({'5D':bars[-5:],'1D':[bars[-1]]})
     return {'weeklyRanges':trading_ranges(daily,weekly=True),'tradingRanges':trading_ranges(daily),'prev':sessions[prev][1],'prevDate':prev.isoformat(),'close':sessions[last][1],
-            'trade':last.isoformat(),'currency':meta['currency'],'tz':meta['exchangeTimezoneName'],'series':series}
+            'trade':last.isoformat(),'currency':meta['currency'],'tz':meta['exchangeTimezoneName'],'series':series,
+            'firstTradeDate':first_trade_date(meta,tz,trade)}
 
 
 def seed(symbol, folder='chart_baseline'):
@@ -102,7 +116,7 @@ def publish(stocks, out):
             else:
                 record=history(symbol, fetch_intraday=False) if fund else history(symbol)
             if baseline and record['trade']<baseline['trade']:
-                record=baseline
+                record={**baseline, 'firstTradeDate':record.get('firstTradeDate') or baseline.get('firstTradeDate')}
         except (OSError,ValueError,KeyError,IndexError,TypeError):
             # Prefer the last deployed observation if a provider refresh fails.
             try:
@@ -118,6 +132,8 @@ def publish(stocks, out):
                     raise
                 return symbol, {'currency': 'USD', 'tz': 'America/New_York', 'trade': '', 'series': {}}
             record=baseline
+        if symbol in VERIFIED_FIRST_TRADE_DATES:
+            record['firstTradeDate'] = VERIFIED_FIRST_TRADE_DATES[symbol]
         historical = monthly_closes.get(symbol) or (baseline or {}).get('series', {}).get('20Y')
         if historical is None:
             try:
@@ -149,3 +165,4 @@ def publish(stocks, out):
             stocks[symbol]['settled']=closes
             stocks[symbol]['tradingRanges']=closes.get('tradingRanges',{})
             stocks[symbol]['weeklyRanges']=closes.get('weeklyRanges')
+

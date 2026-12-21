@@ -144,6 +144,7 @@ Business segments|Segmentos de negócio
 Employees|Funcionários
 Headquarters|Sede
 Founded|Fundação
+First traded|Primeira negociação em bolsa
 Founders|Fundadores
 Industry|Indústria
 Sector|Setor
@@ -735,3 +736,4 @@ function translateRankfolio(text, locale) {
 
 const rankfolioLanguageCache = 'rankfolio-preferences-v1';
 const rankfolioLanguagePath = '/_preferences/language';
+

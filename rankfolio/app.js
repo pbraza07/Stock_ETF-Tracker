@@ -928,11 +928,13 @@ function renderFundHoldings(symbol){
 }
 function businessSummary(stock){
  const cnn=stock.cnn||{}, profile=cnn.profile||{};
+ const firstTradeDate=stock.settled?.firstTradeDate;
  const fields=[['Business segments',profile.segments],['Headquarters',profile.headquarters],
-   ['Founded',profile.founded],['Founders',profile.founders],['Industry',profile.industry],
+   ['Founded',profile.founded],['First traded',firstTradeDate?rankingDate(firstTradeDate):'Date unavailable'],
+   ['Founders',profile.founders],['Industry',profile.industry],
    ['Sector',profile.sector],['Employees',profile.employees]];
  const facts=fields.filter(([,value])=>value).map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+esc(value)+'</dd></div>').join('');
- const source=cnn.url&&(cnn.hasDescription||facts)?'<p class="small"><a href="'+esc(cnn.url)+'" target="_blank" rel="noopener noreferrer">CNN Business · About &amp; Facts ↗</a></p>':'';
+ const source=cnn.url&&(cnn.hasDescription||Object.values(profile).some(Boolean))?'<p class="small"><a href="'+esc(cnn.url)+'" target="_blank" rel="noopener noreferrer">CNN Business · About &amp; Facts ↗</a></p>':'';
  return '<section class="businessPanel"><h3>What the company does</h3><p'+(stock.business?' lang="en" data-source-copy':'')+'>'+esc(stock.business||'A business description is currently unavailable.')+'</p>'+
    (facts?'<dl class="companyFacts">'+facts+'</dl>':'')+source+'</section>';
 }
@@ -1012,3 +1014,4 @@ for(const [id,event] of [['search','input'],['sector','change']])$(id).addEventL
 fetch('market.json').then(r=>{if(!r.ok)throw Error();return r.json()}).then(payload=>{data=payload;openSettingsLink();update();syncAlertFrames()}).catch(()=>{$('stamp').textContent='Rankings could not load. Reload to try again.'});
 
 document.addEventListener('rankfolio-language-change',()=>{if(data)update()});
+
