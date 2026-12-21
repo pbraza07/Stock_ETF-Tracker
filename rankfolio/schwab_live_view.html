@@ -16,20 +16,24 @@
 <p id="status" class="status" role="status">Reading Schwab data…</p>
 </header>
 <main>
+<section id="selectedQuote" hidden aria-labelledby="selectedTitle">
+<h2 id="selectedTitle"></h2><strong id="selectedPrice"></strong>
+<p id="selectedStamp" class="muted"></p>
+</section>
 <section aria-labelledby="accountTitle">
 <h2 id="accountTitle">Schwab account activity</h2>
 <p id="accountStatus" class="muted"></p>
 <details><summary>Positions</summary><div class="table" role="region" aria-label="Schwab positions" tabindex="0">
 <table><thead><tr><th scope="col">Symbol</th><th scope="col">Long</th><th scope="col">Short</th></tr></thead><tbody id="positions"></tbody></table></div></details>
 <details><summary>Recent orders</summary><div class="table" role="region" aria-label="Recent Schwab orders" tabindex="0">
-<table><thead><tr><th scope="col">Entered</th><th scope="col">Order legs</th><th scope="col">Status</th><th scope="col">Filled quantity</th></tr></thead><tbody id="orders"></tbody></table></div></details>
+<table><thead><tr><th scope="col">Entered</th><th scope="col">Order legs</th><th scope="col">Status</th><th scope="col">Filled quantity</th><th scope="col">RankFolio match</th></tr></thead><tbody id="orders"></tbody></table></div></details>
 </section>
-<section aria-labelledby="modeledTitle">
+<section id="scorecard" aria-labelledby="modeledTitle">
 <h2 id="modeledTitle">Modeled trades</h2>
-<p class="muted">RankFolio uses published entry prices and targets. Schwab’s completed five-minute bars show subsequent target hits. A hit here is a modeled outcome.</p>
+<p class="muted">Replay of published signals using the opening price of the corresponding Schwab five-minute bar. Targets are recalculated when the strategy is known. Includes published open trades and target exits from the past three days.</p>
 <p id="ledger" class="muted"></p>
 <div class="table" role="region" aria-label="Modeled trades" tabindex="0">
-<table><thead><tr><th scope="col">Stock</th><th scope="col">Strategy</th><th scope="col">Entry</th><th scope="col">Target</th><th scope="col">Schwab result</th><th scope="col">Bar time</th></tr></thead><tbody id="trades"></tbody></table></div>
+<table><thead><tr><th scope="col">Stock</th><th scope="col">Strategy</th><th scope="col">Modeled entry</th><th scope="col">Target</th><th scope="col">Modeled result</th><th scope="col">Net return</th><th scope="col">Bar time</th></tr></thead><tbody id="trades"></tbody></table></div>
 </section>
 <section aria-labelledby="quoteTitle">
 <h2 id="quoteTitle">Schwab quotes</h2>

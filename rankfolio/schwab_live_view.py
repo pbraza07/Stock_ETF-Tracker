@@ -13,7 +13,8 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request
 
-from broker_settings import PATH as SETTINGS_PATH, identity
+from broker_settings import PATH as SETTINGS_PATH, identity, sql
+from routing_profit import COST_PER_SIDE, one_percent_profit_plan, profit_exit_plan
 from schwab_market_check import (BASE, EASTERN, AuthorizationUnavailable, account_details,
                                  authorized_grant, tracked_symbols)
 
@@ -69,10 +70,6 @@ def quotes(get, aliases):
     return output
 
 
-def start_cursor(row):
-    return row.get('markAt') or row['entryAt']
-
-
 def valid_bars(payload, now):
     result = {}
     for row in payload.get('candles') or []:
@@ -91,31 +88,78 @@ def valid_bars(payload, now):
     return sorted(result.items())
 
 
-def model(row, bars, *, partial=False):
-    entry, target = row['entryPrice'], row['profitExitPrice']
-    cursor = start_cursor(row)
-    latest = None
-    output = dict(symbol=row['symbol'], cohort=row['cohort'], entry=entry, target=target,
-                  entryAt=row['entryAt'], markAt=None, markPrice=None, exitAt=None, exitPrice=None,
-                  partial=partial)
+def daily_history(payload):
+    result = {}
+    for bar in payload.get('candles') or []:
+        stamp = bar.get('datetime')
+        values = [bar.get(key) for key in ('high','low','close')]
+        if type(stamp) is int and stamp > 0 and all(number(value) and value > 0 for value in values):
+            high, low, close = values
+            if low <= close <= high:
+                day = datetime.fromtimestamp(stamp/1000,EASTERN).date()
+                result[day] = (day,high,low,close)
+    return sorted(result.values())
+
+
+def net_return(entry, price):
+    return 100 * (price * (1-COST_PER_SIDE) / (entry * (1+COST_PER_SIDE)) - 1)
+
+
+def model(row, bars, daily, *, partial=False):
+    entered = row['entryAt']
+    output = dict(symbol=row['symbol'], cohort=row['cohort'], publishedAt=row['publishedAt'],
+                  entry=None, entryAt=None, target=None, strategy=None, markAt=None,
+                  markPrice=None, exitAt=None, exitPrice=None, netReturn=None, partial=partial)
+    prices = dict(bars)
+    if entered not in prices or entered <= row['publishedAt']:
+        return dict(output, reason='entry-bar')
+    entry = prices[entered][0]
+    output.update(entry=entry, entryAt=entered)
+    rule = row.get('profitStrategy')
+    if rule == 'daily':
+        entry_day = datetime.fromtimestamp(entered,EASTERN).date()
+        if daily is None or sum(0 < (entry_day-bar[0]).days <= 365 for bar in daily) < 15:
+            return dict(output, reason='daily-history')
+        plan = profit_exit_plan(entry,entered,row['invalidation'],daily,daily_only=True) or {}
+        if plan.get('profitExitPrice') is None:
+            plan = one_percent_profit_plan(entry)
+    elif rule == 'onePercent' or rule == 'yearHigh':
+        plan = one_percent_profit_plan(entry)
+    else:
+        # Older rows can carry an exit price from a rule no longer used.
+        target = row.get('profitExitPrice')
+        if not number(target) or net_return(entry,target) <= 0:
+            return dict(output, reason='legacy-target')
+        plan = {'profitExitPrice':target, 'profitStrategy':'published'}
+    target = plan['profitExitPrice']
+    output.update(target=target,strategy=plan['profitStrategy'])
+    previous = None
     for stamp,(opening,high,closing) in bars:
-        if stamp < cursor:
+        if stamp < entered:
             continue
-        latest = stamp + 300, closing
+        if previous is not None:
+            before = datetime.fromtimestamp(previous,EASTERN)
+            after = datetime.fromtimestamp(stamp,EASTERN)
+            same_day_gap = before.date() == after.date() and stamp != previous+300
+            next_session_gap = before.date() != after.date() and after.time()!=clock(9,30)
+            if same_day_gap or next_session_gap:
+                return dict(output,reason='bar-gap')
+        previous = stamp
         if high >= target:
-            output.update(exitAt=stamp if opening>=target else stamp+300, exitPrice=max(opening,target))
-            break
-    if latest:
-        output.update(markAt=latest[0],markPrice=latest[1])
+            price = max(opening,target)
+            return dict(output,exitAt=stamp if opening>=target else stamp+300,
+                        exitPrice=price,netReturn=net_return(entry,price))
+        output.update(markAt=stamp+300,markPrice=closing,netReturn=net_return(entry,closing))
     return output
 
 
 def trades(get, records, now, aliases):
-    candidates = [r for r in records if r.get('status')=='open' and
+    recent = now/1000 - 3*86400
+    candidates = [r for r in records if (r.get('status')=='open' or
+                  (r.get('status')=='target' and (r.get('exitAt') or 0)>=recent)) and
                   isinstance(r.get('symbol'), str) and SYMBOL.fullmatch(r['symbol']) and
                   r.get('cohort') in ('live','v1-live','comparison') and
-                  all(number(r.get(k)) and r[k]>0 for k in ('entryPrice','entryAt','profitExitPrice')) and
-                  r['profitExitPrice'] > r['entryPrice']]
+                  all(number(r.get(k)) and r[k]>0 for k in ('publishedAt','entryAt','profitExitPrice'))]
     groups = {}
     for row in candidates:
         groups.setdefault(row['symbol'], []).append(row)
@@ -123,29 +167,45 @@ def trades(get, records, now, aliases):
     floor = now - MAX_REPLAY_DAYS * 86400 * 1000
 
     def check(symbol, rows):
-        oldest = int(min(start_cursor(row) for row in rows) * 1000)
+        oldest = int(min(row['entryAt'] for row in rows) * 1000)
+        key = inverse.get(symbol,symbol.replace('-','/'))
         try:
             payload = get('/marketdata/v1/pricehistory',
-                          {'symbol':inverse.get(symbol,symbol.replace('-','/')),
-                           'periodType':'day','frequencyType':'minute','frequency':5,
+                          {'symbol':key,'periodType':'day','frequencyType':'minute','frequency':5,
                            'startDate':max(floor,oldest),'endDate':now,'needExtendedHoursData':'false'})
             bars = valid_bars(payload,now)
         except ERRORS:
-            return [dict(model(row,[]),unavailable=True) for row in rows]
-        return [model(row,bars,partial=start_cursor(row)*1000<floor) for row in rows]
+            return [dict(model(row,[],None),unavailable=True) for row in rows]
+        daily = None
+        if any(row.get('profitStrategy')=='daily' for row in rows):
+            try:
+                payload = get('/marketdata/v1/pricehistory',
+                              {'symbol':key,'periodType':'year','frequencyType':'daily','frequency':1,
+                               'startDate':oldest-370*86400*1000,'endDate':now,'needExtendedHoursData':'false'})
+                daily = daily_history(payload)
+            except ERRORS:
+                pass
+        return [model(row,bars,daily,partial=row['entryAt']*1000<floor) for row in rows]
 
     futures = [FETCH_POOL.submit(check,symbol,rows) for symbol,rows in sorted(groups.items())]
     return [row for future in futures for row in future.result()]
 
 
-def broker_activity(get, account_hash, token):
+def broker_activity(get, account_hash, token, owner):
     from order_worker import read
 
     try:
         account, orders = account_details(get,account_hash,token,read)
         positions = [dict(symbol=p['instrument']['symbol'], long=p.get('longQuantity'),
                           short=p.get('shortQuantity')) for p in account.get('positions') or []]
+        try:
+            routed = sql(f"""SELECT coalesce(json_agg(broker_order_id),'[]') FROM rankfolio.routing_intent
+                WHERE owner_id='{owner}' AND broker_order_id IS NOT NULL;""")
+            routed_ids = {str(value) for value in json.loads(routed)}
+        except ERRORS:
+            routed_ids = set()
         history = [dict(enteredAt=order.get('enteredTime'), status=order.get('status'),
+                        rankfolio=str(order.get('orderId')) in routed_ids,
                         filled=order.get('filledQuantity'), legs=[
             dict(symbol=leg['instrument'].get('symbol'), side=leg.get('instruction'), quantity=leg.get('quantity'))
             for leg in order.get('orderLegCollection') or []])
@@ -161,7 +221,7 @@ def payload_for(owner):
     api = provider(token)
     now = int(time.time()*1000)
     market = quotes(api, aliases)
-    activity = FETCH_POOL.submit(broker_activity,api,account_hash,token)
+    activity = FETCH_POOL.submit(broker_activity,api,account_hash,token,owner)
     modeled = trades(api, ledger['rows'],now,aliases)
     return dict(retrievedAt=now,ledgerAt=ledger['updatedAt'],quotes=market,trades=modeled,
                 activity=activity.result())

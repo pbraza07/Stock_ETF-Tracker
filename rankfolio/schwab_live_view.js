@@ -8,6 +8,13 @@ const dollars = value => Number.isFinite(value) ? money.format(value) : '—';
 let snapshot, running = false;
 const refresh = element('refresh');
 const search = element('symbolSearch');
+const selected = new URLSearchParams(location.hash.slice(1)).get('stock') || '';
+if (/^[A-Z][A-Z0-9.\-]{0,14}$/.test(selected)) {
+  search.value = selected;
+  element('selectedQuote').hidden = false;
+  element('selectedTitle').textContent = selected+' · Schwab quote';
+  element('selectedStamp').textContent = 'Waiting for Schwab…';
+}
 
 function fill(id, rows, message, columns) {
   const table = element(id);
@@ -31,6 +38,14 @@ function renderQuotes() {
   const items = Object.entries(snapshot.quotes);
   const entitled = items.filter(([,q]) => q.realtime).length;
   element('coverage').textContent = entitled+' of '+items.length+' symbols have real-time entitlement.';
+  if (!element('selectedQuote').hidden) {
+    const quote = snapshot.quotes[selected];
+    element('selectedPrice').textContent = dollars(quote?.price);
+    element('selectedStamp').textContent = quote?.at
+      ? when(quote.at)+(quote.realtime?' · Real-time entitlement':' · Entitlement unverified')+
+        (Date.now()-quote.at>120000?' · Quote older than 2 min':'')
+      : 'A quote timestamp was unavailable.';
+  }
   const rows = items.filter(([symbol]) => symbol.includes(query)).map(([symbol,q]) => {
     let coverage = q.realtime ? 'Real-time entitlement' : 'Unverified';
     if (q.realtime && q.at && Date.now() - q.at > 120000) coverage += ' · last quote older than 2 min';
@@ -43,15 +58,19 @@ function renderTrades(data) {
   element('ledger').textContent = 'Published Scorecard updated '+when(data.ledgerAt*1000)+'.';
   const rows = data.trades.map(row => {
     const strategy = row.cohort==='v1-live'?'V1':row.cohort==='comparison'?'V2 · 70+':'V2';
-    let result = 'Waiting for a Schwab bar after the published mark';
+    let result = 'Awaiting Schwab entry bar';
     if (row.unavailable) result = 'Schwab history unavailable';
     else if (row.exitAt) result = 'Target observed · '+dollars(row.exitPrice);
     else if (row.markAt) result = 'Open in available bars · '+dollars(row.markPrice);
+    if (!row.unavailable && row.reason==='daily-history') result='Waiting for Schwab daily history';
+    if (row.reason==='legacy-target') result='Published target does not qualify at this entry price';
+    if (row.reason==='bar-gap') result='Replay paused at a missing five-minute bar';
     if (row.partial) result += ' · partial history';
     const stamp=row.exitAt||row.markAt;
-    return [row.symbol,strategy,dollars(row.entry),dollars(row.target),result,stamp?when(stamp*1000):'—'];
+    return [row.symbol,strategy,dollars(row.entry),dollars(row.target),result,
+      Number.isFinite(row.netReturn)?percent.format(row.netReturn/100):'—',stamp?when(stamp*1000):'—'];
   });
-  fill('trades',rows,'The published Scorecard has no open trades with a target to check.',6);
+  fill('trades',rows,'No eligible published trades to replay.',7);
 }
 
 function renderActivity(activity) {
@@ -63,8 +82,8 @@ function renderActivity(activity) {
   fill('orders',(activity?.orders||[]).map(row=>[
     when(Date.parse(row.enteredAt)),
     row.legs.map(leg=>[leg.side,leg.quantity,leg.symbol].filter(value=>value!=null).join(' ')).join(' / ')||'—',
-    row.status||'—',row.filled??'—'
-  ]),activity?'No recent orders.':'Orders unavailable.',4);
+    row.status||'—',row.filled??'—',row.rankfolio?'Matched':'—'
+  ]),activity?'No recent orders.':'Orders unavailable.',5);
 }
 
 async function load() {
