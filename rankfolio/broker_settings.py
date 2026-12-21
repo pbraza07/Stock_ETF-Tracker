@@ -69,14 +69,20 @@ def cookie(owner):
         VALUES ('{digest("device",token)}','{owner}',now()+interval '365 days');""")
     return device_cookie(token)
 
-def identity(handler):
+def identity(handler, *, renew=True):
     try:
         token = SimpleCookie(handler.headers.get('Cookie',''))['__Host-rfowner'].value
         if re.fullmatch('[0-9a-f]{64}',token):
             key = digest('device',token)
-            owner = sql(f"""UPDATE rankfolio.remembered_device SET expires_at=now()+interval '365 days'
-                WHERE token_hash='{key}' AND expires_at>now() RETURNING owner_id;""")
+            if renew:
+                owner = sql(f"""UPDATE rankfolio.remembered_device SET expires_at=now()+interval '365 days'
+                    WHERE token_hash='{key}' AND expires_at>now() RETURNING owner_id;""")
+            else:
+                owner = sql(f"""SELECT owner_id FROM rankfolio.remembered_device
+                    WHERE token_hash='{key}' AND expires_at>now();""")
             return (owner, device_cookie(token), key) if owner else None
+        if not renew:
+            return None
         # Upgrade a still-valid session issued by the previous release.
         owner, expiry, sig = token.split('.')
         if (re.fullmatch('[0-9a-f]{64}',owner) and int(expiry)>time.time()
@@ -196,6 +202,7 @@ def dashboard(handler):
         <button>Save trading settings</button></form>
         <p>Your settings stay saved until you edit them. <a href="/api/schwab/connect">Renew Schwab authorization</a></p>
         <h2>Schwab market data</h2>
+        <p><a href="/api/schwab/live-data">Open live Schwab quotes and modeled trades</a></p>
         <p>Check quote coverage, minute bars, positions and recent orders. This check does not place orders.</p>
         <form method="post">{csrf_input}<button name="action" value="market-data-check">Check Schwab market data</button></form>
         <form method="post">{csrf_input}<button name="action" value="forget">Forget this device</button></form><!--controls-->""",header)

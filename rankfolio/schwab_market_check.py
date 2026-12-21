@@ -14,6 +14,10 @@ BASE = 'https://api.schwabapi.com'
 EASTERN = ZoneInfo('America/New_York')
 
 
+class AuthorizationUnavailable(ValueError):
+    pass
+
+
 def market_time(stamp):
     return datetime.fromtimestamp(stamp / 1000, EASTERN).strftime('%Y-%m-%d %I:%M %p %Z')
 
@@ -27,10 +31,10 @@ def authorized_grant(owner):
         FROM rankfolio.broker_connection WHERE owner_id='{owner}';""")
     connection = json.loads(row) if row else {}
     if not connection or connection['reconnect']:
-        raise ValueError('Renew Schwab authorization before testing.')
+        raise AuthorizationUnavailable('Renew Schwab authorization in Trading settings.')
     token = unpack(connection['token'])
     if time.time() + 90 >= token['received_at'] + int(token['expires_in']):
-        raise ValueError('The saved access token is expiring. Renew Schwab authorization and rerun the check.')
+        raise AuthorizationUnavailable('The saved access token is expiring. Renew Schwab authorization in Trading settings.')
     return unpack(connection['account']), token['access_token']
 
 
@@ -108,7 +112,7 @@ def stream_check(get, access_token):
             describe('barAt', 'minute bar') + '.')
 
 
-def account_snapshot(get, account_hash, token, read):
+def account_details(get, account_hash, token, read):
     from schwab_orders import read_linked_account
     _, account = read_linked_account(token, account_hash=account_hash, read=read)
     cutoff = datetime.now(timezone.utc)
@@ -120,6 +124,11 @@ def account_snapshot(get, account_hash, token, read):
     orders = get(path, query)
     if not isinstance(orders, list):
         raise ValueError('Unexpected order response')
+    return account, orders
+
+
+def account_snapshot(get, account_hash, token, read):
+    account, orders = account_details(get, account_hash, token, read)
     return f"Linked account verified. {len(account.get('positions') or [])} positions and {len(orders)} recent orders read from Schwab, up to 100 orders over seven days."
 
 
@@ -128,12 +137,9 @@ def run(owner):
 
     try:
         account_hash, token = authorized_grant(owner)
-    except ValueError as error:
-        message = str(error)
-        known = ('Renew Schwab authorization before testing.',
-                 'The saved access token is expiring. Renew Schwab authorization and rerun the check.')
-        return [('Authorization', message if message in known else 'The saved connection could not be read.')]
-    except (KeyError, OSError, subprocess.SubprocessError):
+    except AuthorizationUnavailable as error:
+        return [('Authorization', str(error))]
+    except (ValueError, KeyError, OSError, subprocess.SubprocessError):
         return [('Authorization', 'The saved connection could not be read.')]
 
     def get(path, query=None):

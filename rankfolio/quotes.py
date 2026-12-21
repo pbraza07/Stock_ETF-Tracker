@@ -206,6 +206,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == broker_settings.PATH:
             return broker_settings.dashboard(self)
+        if self.path in ('/api/schwab/live-data','/api/schwab/live-data/snapshot','/api/schwab/live-data/script.js'):
+            from schwab_live_view import handle
+            return handle(self)
         if self.path=='/api/schwab/connect':
             return schwab_connection.connect(self)
         if self.path=='/push/status':
@@ -345,4 +348,3 @@ if __name__=='__main__':
         threading.Thread(target=stage_scanner_signals, daemon=True).start()
         threading.Thread(target=run_routing_restart_simulation, daemon=True).start()
     ThreadingHTTPServer(('0.0.0.0',int(os.environ.get('PORT','8001'))),Handler).serve_forever()
-
