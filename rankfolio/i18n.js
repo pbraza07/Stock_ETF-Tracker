@@ -81,6 +81,8 @@ Review date exit|Saída na data de revisão
 Outside entry range|Fora da faixa de entrada
 Incomplete price data|Dados de preço incompletos
 Refresh scorecard|Atualizar histórico
+View live Schwab quote|Ver cotação da Schwab em tempo real
+Open private Schwab replay|Abrir simulação privada com dados da Schwab
 Loading signal scorecard…|Carregando histórico de sinais…
 Scorecard data is not available yet|Os dados do histórico ainda não estão disponíveis
 Win rate|Taxa de acerto
