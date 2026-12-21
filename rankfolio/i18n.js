@@ -81,6 +81,16 @@ Review date exit|Saída na data de revisão
 Outside entry range|Fora da faixa de entrada
 Incomplete price data|Dados de preço incompletos
 Refresh scorecard|Atualizar histórico
+Connect Schwab stock prices|Conectar preços de ações da Schwab
+Reconnect Schwab stock prices|Reconectar preços de ações da Schwab
+Renew Schwab authorization|Renovar autorização da Schwab
+Schwab price|Preço da Schwab
+Waiting for Schwab quote|Aguardando cotação da Schwab
+Schwab quotes are unavailable|Cotações da Schwab indisponíveis
+Schwab · Quote timestamp unavailable|Schwab · Horário da cotação indisponível
+Schwab · Real-time entitlement|Schwab · Acesso em tempo real
+Schwab · Entitlement unverified|Schwab · Acesso não verificado
+Quote older than 2 min|Cotação com mais de 2 min
 View live Schwab quote|Ver cotação da Schwab em tempo real
 Open private Schwab replay|Abrir simulação privada com dados da Schwab
 Loading signal scorecard…|Carregando histórico de sinais…

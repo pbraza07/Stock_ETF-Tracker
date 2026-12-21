@@ -743,7 +743,7 @@ function renderTradingSettings(){
  let prefs={};
  try{prefs=JSON.parse(localStorage.getItem(tradePreferenceKey))||{}}catch{}
  const sectors=[...new Set(Object.values(data.stocks).map(stock=>stock.sector).filter(Boolean))].sort();
- settingsPanel.innerHTML=settingsTabs()+'<h2>Trading settings</h2>'+liveTradeStatus+'<p><a href="https://rankfolio-quotes.onrender.com/api/schwab/settings">Open Schwab account settings</a> to connect Schwab and save your order size, symbols, sectors and live-trading preference on the server.</p><h3>Device preview</h3>'+
+ settingsPanel.innerHTML=settingsTabs()+'<h2>Trading settings</h2>'+liveTradeStatus+'<p><a href="https://rankfolio-quotes.onrender.com/api/schwab/settings">Open Schwab account settings</a> to connect Schwab and save your order size, symbols, sectors and live-trading preference on the server.</p><p><a href="https://rankfolio-quotes.onrender.com/api/schwab/card-connect">Connect Schwab stock prices</a></p><h3>Device preview</h3>'+
  '<form id="tradePrefs"><div class="gradeHistoryControls"><label>Size each order by<select name="mode"><option value="dollars">Investment dollars (USD)</option><option value="shares">Whole shares</option></select></label>'+
  '<label><span id="sizeUnit"></span><input name="size" type="number" required></label>'+
  '<label>Stock symbols, separated by commas<input name="symbols" placeholder="AAPL, MSFT"></label></div>'+

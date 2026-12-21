@@ -286,15 +286,84 @@ function dividendCard(instrument, expanded=false){
 function snapshotLabel(d){
  return (d.fromCatalog?'Yahoo Finance snapshot':'MarketScope snapshot')+' · '+(d.date||'Date unavailable');
 }
+const schwabCardsOrigin='https://rankfolio-quotes.onrender.com';
+const schwabCardSessionKey='rankfolio-schwab-card-quotes';
+const schwabCardPrices=new Map();
+let schwabCardSession='', schwabCardRequest=false, schwabCardProblem='';
+const schwabCardFragment=new URLSearchParams(location.hash.slice(1)).get('schwab-card-session');
+const schwabCardToken=/^[a-f0-9]{64}\.[0-9]{1,12}\.[a-f0-9]{64}$/;
+if(schwabCardFragment!==null){
+ history.replaceState(null,'',location.pathname+location.search);
+ if(schwabCardToken.test(schwabCardFragment))schwabCardSession=schwabCardFragment;
+}
+try{
+ if(schwabCardSession)sessionStorage.setItem(schwabCardSessionKey,schwabCardSession);
+ else schwabCardSession=sessionStorage.getItem(schwabCardSessionKey)||'';
+}catch{}
+
+function schwabCard(symbol){
+ return schwabCardSession&&data.stocks[symbol]?(schwabCardPrices.get(symbol)?.value||{}):null;
+}
+function schwabCardStamp(quote){
+ if(!Number.isFinite(quote.price))return schwabCardProblem||'Waiting for Schwab quote';
+ if(!Number.isFinite(quote.at))return 'Schwab · Quote timestamp unavailable';
+ const basis=quote.realtime?'Schwab · Real-time entitlement':'Schwab · Entitlement unverified';
+ return basis+' · '+changeTime.format(quote.at)+(Date.now()-quote.at>120000?' · Quote older than 2 min':'')+
+   (schwabCardProblem?' · '+schwabCardProblem:'');
+}
+function renderSchwabCards(symbols){
+ for(const symbol of symbols){
+   for(const node of document.querySelectorAll('[data-quote="'+symbol+'"]'))node.innerHTML=stockQuoteLine(symbol);
+ }
+ const hero=$('detail').querySelector('[data-schwab-card-quote]');
+ const quote=schwabCard(selected);
+ if(hero&&quote){
+   hero.innerHTML='<p class="muted">'+esc(schwabCardStamp(quote))+'</p><div class="headline"><div>Schwab price<div class="price">'+
+     money(quote.price)+'</div></div><div>Day change<br>'+pill(pct(quote.change),quote.change)+'</div></div>';
+ }
+}
+async function refreshSchwabCards(symbols){
+ if(!schwabCardSession||schwabCardRequest||sectorsOpen)return;
+ if(Number(schwabCardSession.split('.')[1])*1000<=Date.now()){
+   schwabCardProblem='Reconnect Schwab stock prices';
+   schwabCardPrices.clear();
+   renderSchwabCards([...symbols].filter(symbol=>data.stocks[symbol]));
+   return;
+ }
+ const requested=[...symbols].filter(symbol=>data.stocks[symbol]&&
+   Date.now()-(schwabCardPrices.get(symbol)?.checked||0)>=10000).slice(0,50);
+ if(!requested.length)return;
+ schwabCardRequest=true;
+ try{
+   const response=await fetch(schwabCardsOrigin+'/api/schwab/card-quotes',{
+     method:'POST',headers:{Authorization:'Bearer '+schwabCardSession,'Content-Type':'application/json'},
+     body:JSON.stringify(requested),signal:AbortSignal.timeout(16000)
+   });
+   if(response.status===401||response.status===409){
+     schwabCardPrices.clear();
+     schwabCardProblem=response.status===401?'Reconnect Schwab stock prices':'Renew Schwab authorization';
+   }else if(response.ok){
+     const result=await response.json();
+     for(const symbol of requested)schwabCardPrices.set(symbol,{value:result[symbol]||{},checked:Date.now()});
+     schwabCardProblem='';
+   }else schwabCardProblem='Schwab quotes are unavailable';
+ }catch{schwabCardProblem='Schwab quotes are unavailable'}
+ finally{
+   renderSchwabCards([...symbols].filter(symbol=>data.stocks[symbol]));
+   schwabCardRequest=false;
+ }
+}
+
 function stockQuoteLine(symbol){
  const d=instrument(symbol),q=quotes.get(symbol)?.value;
- const change=q?(q.prev>0?100*(q.price/q.prev-1):null):d.change;
- const stamp=q?changeTime.format(new Date(q.time*1000))+' · Regular session · May be delayed':snapshotLabel(d);
+ const privateQuote=schwabCard(symbol);
+ const change=privateQuote?privateQuote.change:q?(q.prev>0?100*(q.price/q.prev-1):null):d.change;
+ const stamp=privateQuote?schwabCardStamp(privateQuote):q?changeTime.format(new Date(q.time*1000))+' · Regular session · May be delayed':snapshotLabel(d);
  const earnings=nextEarnings(d);
  const date=earnings?rankingDate(earnings.date):'Unavailable';
  const status=earnings?.status;
  const earningsBadge=d.kind==='ETF'?'':'<span class="cardEarnings"><small>Next earnings</small><strong>'+esc(date)+'</strong>'+(status?'<small>'+esc(status)+'</small>':'')+'</span>';
- return '<span class="stockQuoteSummary"><span class="prices"><b class="price">'+money(q?.price??d.price,q?.currency||d.settled?.currency||'USD')+'</b>'+pill(pct(change),change)+'</span><span class="cardCalendar">'+dividendCard(d)+earningsBadge+'</span></span><span class="small">'+esc(stamp)+'</span>'+cagrCard(d);
+ return '<span class="stockQuoteSummary"><span class="prices"><b class="price">'+money(privateQuote?privateQuote.price:q?.price??d.price,privateQuote?'USD':q?.currency||d.settled?.currency||'USD')+'</b>'+pill(pct(change),change)+'</span><span class="cardCalendar">'+dividendCard(d)+earningsBadge+'</span></span><span class="small">'+esc(stamp)+'</span>'+cagrCard(d);
 }
 function detailVisible(){
  return !sectorsOpen&&(!settingsOpen||gradeHistoryStock)&&!fxOpen&&!changesOpen&&(!matchMedia('(max-width:760px)').matches||document.body.classList.contains('detail-open'));
@@ -360,7 +429,9 @@ function scheduleQuotes(){
  clearTimeout(quoteTimer);
  quoteTimer=setTimeout(()=>{
    if(!data?.api||document.hidden)return;
-   for(const symbol of visibleSymbols()){
+   const symbols=visibleSymbols();
+   refreshSchwabCards(symbols);
+   for(const symbol of symbols){
      if(pending.size>=4)break;
      if(!pending.has(symbol)&&Date.now()-(attempts.get(symbol)||0)>=refreshMs)refreshQuote(symbol);
    }
@@ -976,8 +1047,19 @@ function detail(){
  const tile=(label,value,date='',tone='')=>'<div class="tile '+tone+'"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong><small>'+esc(date)+'</small></div>';
  const targets=fund?'':'<section aria-label="Analyst price targets">'+targetTiles(d)+
    '<p class="small">Targets use '+money(d.price)+' snapshot · '+esc(d.date||'unavailable')+'</p></section>';
- const schwabQuote=fund?'':' <p><a href="https://rankfolio-quotes.onrender.com/api/schwab/live-data#stock='+encodeURIComponent(s)+'">View live Schwab quote</a></p>';
- const common=companyHeader+'<p class="muted">'+esc(q?q.status+' · '+q.trade+' '+fmtTime(q.time)+' ET · regular-session quote · May be delayed':snapshotLabel(d))+'</p><div class="headline"><div>'+(q?'Current price':'Snapshot price')+'<div class="price">'+money(q?.price??d.price,currency)+'</div></div><div>'+(q?'Day change':'1D total return')+'<br>'+pill(q?(delta!==null?((delta>0?'+':'')+money(delta,currency)+' ('+pct(move)+')'):'—'):pct(d.change),q?delta:d.change)+'</div></div><div class="tiles">'+tile('Previous close',money(settled.prev,currency),settled.prevDate)+tile(settled.trade===today?'Today’s close':'Latest close',money(settled.close,currency),settled.trade)+tile('Closing change',pct(cc),'',performanceTone(cc))+'</div>'+schwabQuote+targets+cagrCard(d)+rollingRanges(d,q,weeklyExpanded);
+ const privateQuote=schwabCard(s);
+ const schwabQuote=fund?'':'<p><a href="'+schwabCardsOrigin+'/api/schwab/card-connect">'+
+   (privateQuote?'Reconnect Schwab stock prices':'Connect Schwab stock prices')+'</a></p>';
+ const quoteHero=privateQuote?'<div data-schwab-card-quote><p class="muted">'+esc(schwabCardStamp(privateQuote))+
+   '</p><div class="headline"><div>Schwab price<div class="price">'+money(privateQuote.price)+
+   '</div></div><div>Day change<br>'+pill(pct(privateQuote.change),privateQuote.change)+'</div></div></div>':
+   '<p class="muted">'+esc(q?q.status+' · '+q.trade+' '+fmtTime(q.time)+' ET · regular-session quote · May be delayed':snapshotLabel(d))+
+   '</p><div class="headline"><div>'+(q?'Current price':'Snapshot price')+'<div class="price">'+money(q?.price??d.price,currency)+
+   '</div></div><div>'+(q?'Day change':'1D total return')+'<br>'+
+   pill(q?(delta!==null?((delta>0?'+':'')+money(delta,currency)+' ('+pct(move)+')'):'—'):pct(d.change),q?delta:d.change)+'</div></div>';
+ const common=companyHeader+quoteHero+schwabQuote+'<div class="tiles">'+tile('Previous close',money(settled.prev,currency),settled.prevDate)+
+   tile(settled.trade===today?'Today’s close':'Latest close',money(settled.close,currency),settled.trade)+
+   tile('Closing change',pct(cc),'',performanceTone(cc))+'</div>'+targets+cagrCard(d)+rollingRanges(d,q,weeklyExpanded);
  const stockResearch=fund?'':'<section data-scorecard="'+esc(s)+'" data-expanded>'+scoreBox(s,true)+'</section><section id="priceChart"></section><section id="signalDetail"></section>'+'<section class="reason">'+analystBadge(d)+'<small class="rating-source">'+esc([displayedSource(d.ratingSource),d.ratingDate].filter(v=>v&&v!=='—').join(' · '))+'</small><h3>'+(r.rank?modelNames[mode]+' rank #'+r.rank:'Outside '+modelNames[mode]+' rankings')+'</h3><small>'+esc((gradeHistoryStock||$('sector').value==='All sectors'?'All sectors':r.sector)+(' · '+selectedField.label+' '+detailSortValue))+'</small><p><b>Ranking driver</b> · '+esc(driver(r))+'</p>'+drawdownSummary(d.drawdown)+'</section>';
  const stockFinancials=fund?'':'<details><summary>More financials &amp; methodology</summary>'+financialTiles(d)+'<p>'+esc($('rankGuide').textContent||criteria[mode])+'</p><p>Snapshot updated '+esc(data.updated)+'</p></details>';
  $('detail').innerHTML=common+(fund?'<section id="priceChart"></section><section class="reason">'+drawdownSummary(d.drawdown)+'</section>':stockResearch)+(fund?financialTiles(d)+'<section class="holdingsPanel" id="fundHoldings"></section>':stockFinancials);
