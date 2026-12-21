@@ -4,6 +4,8 @@ import base64
 import json
 import os
 import secrets
+from urllib.error import HTTPError
+from schwab_orders import account_http_detail, read_linked_account
 from http.cookies import SimpleCookie
 from threading import Lock
 from time import monotonic
@@ -72,15 +74,17 @@ def callback(handler):
         with urlopen(Request(API+'/v1/oauth/token', data=data, headers={'Authorization':'Basic '+auth}), timeout=15) as res:
             tokens = json.load(res)
             token = tokens['access_token']
-        with urlopen(Request(API+'/trader/v1/accounts?fields=positions', headers={'Authorization':'Bearer '+token}), timeout=15) as res:
-            accounts = json.load(res)
-        with urlopen(Request(API+'/trader/v1/accounts/accountNumbers', headers={'Authorization':'Bearer '+token}), timeout=15) as res:
-            linked = json.load(res)
-        if len(linked) != 1:
-            return respond(handler, 409, 'Authorize one Schwab account to use its personal trading settings.')
-        if not any(str(a['securitiesAccount']['accountNumber']) == str(linked[0]['accountNumber']) for a in accounts):
-            raise ValueError('Account mismatch')
-        owner = broker_settings.persist(tokens, linked[0])
+        def read(request):
+            with urlopen(request, timeout=15) as response:
+                return json.load(response)
+
+        linked, _ = read_linked_account(token,read=read)
+        owner = broker_settings.persist(tokens, linked)
+    except HTTPError as error:
+        detail = (account_http_detail(error) if '/trader/v1/accounts' in error.url
+                  else f'Schwab authorization HTTP {error.code}')
+        print(f'Schwab connection failed: {detail}',flush=True)
+        return respond(handler, 502, 'Could not verify and save the Schwab connection. Start a new connection.')
     except Exception:
         return respond(handler, 502, 'Could not verify and save the Schwab connection. Start a new connection.')
     respond(handler, 303, '', [('Location', broker_settings.PATH), ('Set-Cookie', broker_settings.cookie(owner))])

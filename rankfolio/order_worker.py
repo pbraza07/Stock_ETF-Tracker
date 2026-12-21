@@ -14,7 +14,7 @@ from urllib.request import Request, build_opener
 from broker_settings import digest, seal, sql
 from routing_profit import EASTERN, one_percent_profit_plan, profit_exit_plan
 from routing_submission import submit_selected_entry
-from schwab_orders import API, EquityOrders, NoRedirect, limit_order
+from schwab_orders import EquityOrders, NoRedirect, account_http_detail, limit_order, read_linked_account
 
 transport = build_opener(NoRedirect())
 FINAL = {'FILLED','CANCELED','EXPIRED','REJECTED'}
@@ -77,25 +77,8 @@ def broker_for(config):
 
 
 def account_state(broker):
-    fields = '?fields=positions'
-    try:
-        return read(Request(broker.url.removesuffix('/orders')+fields,
-                            headers=broker.headers))['securitiesAccount']
-    except HTTPError as error:
-        if error.code != 400:
-            raise
-    # Use the same account-list endpoints as the connection callback.
-    # Resolve the saved hash before reading balances from the matching account.
-    links = read(Request(API+'/accountNumbers', headers=broker.headers))
-    numbers = [str(link['accountNumber']) for link in links if link['hashValue']==broker.account_hash]
-    if len(numbers)!=1:
-        raise ValueError('Saved Schwab account is absent or ambiguous')
-    accounts = read(Request(API+fields, headers=broker.headers))
-    matches = [item['securitiesAccount'] for item in accounts
-               if str(item['securitiesAccount']['accountNumber'])==numbers[0]]
-    if len(matches)!=1:
-        raise ValueError('Saved Schwab account balances are absent or ambiguous')
-    return matches[0]
+    _, account = read_linked_account(broker.access_token,account_hash=broker.account_hash,read=read)
+    return account
 
 
 def position(account,symbol):
@@ -246,9 +229,10 @@ def run(chart):
                     }.get(endpoint.hostname, 'external service')
                     if endpoint.path == '/v1/oauth/token':
                         service = 'Schwab token refresh'
-                    elif endpoint.hostname == 'api.schwabapi.com' and '/accounts' in endpoint.path:
-                        service = 'Schwab order lookup' if '/orders' in endpoint.path else 'Schwab account lookup'
-                    print(f'Account routing cycle failed: {service} HTTP {error.code}',flush=True)
+                    detail = (account_http_detail(error)
+                              if endpoint.hostname == 'api.schwabapi.com' and '/accounts' in endpoint.path
+                              else f'{service} HTTP {error.code}')
+                    print(f'Account routing cycle failed: {detail}',flush=True)
                 except Exception as error:
                     print(f'Account routing cycle failed: {type(error).__name__}',flush=True)
         except Exception as error:

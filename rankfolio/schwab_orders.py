@@ -19,6 +19,48 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
+def read_linked_account(access_token, *, account_hash=None, read):
+    """Use the same authenticated reads for linking and routing."""
+    headers = {'Authorization': 'Bearer ' + access_token}
+    links = read(Request(API+'/accountNumbers', headers=headers))
+    matches = [link for link in links if account_hash is None or link['hashValue']==account_hash]
+    if len(matches)!=1:
+        raise ValueError('Select exactly one linked Schwab account')
+    link = matches[0]
+    accounts = read(Request(API+'?fields=positions', headers=headers))
+    states = [item['securitiesAccount'] for item in accounts
+              if str(item['securitiesAccount']['accountNumber'])==str(link['accountNumber'])]
+    if len(states)!=1 or not isinstance(states[0].get('currentBalances'),dict):
+        raise ValueError('Linked Schwab account balances unavailable')
+    return link, states[0]
+
+
+def account_http_detail(error):
+    """Report the failed step and a safe category without logging request identifiers."""
+    path = urlsplit(error.url).path
+    if path == '/trader/v1/accounts/accountNumbers':
+        endpoint = 'linked accounts'
+    elif path == '/trader/v1/accounts':
+        endpoint = 'account positions and balances'
+    else:
+        endpoint = 'order status'
+    reason = 'no recognized error reason'
+    try:
+        body = error.read(8192).decode('utf-8','replace').casefold().replace('_',' ')
+        for fragments, label in (
+            (('invalid access token','invalid token','expired token','token expired'), 'access token rejected'),
+            (('invalid account','account not found'), 'account rejected'),
+            (('insufficient scope','unauthorized','not authorized','access denied'), 'permission rejected'),
+            (('invalid request','invalid parameter','invalid query'), 'request rejected'),
+        ):
+            if any(fragment in body for fragment in fragments):
+                reason = label
+                break
+    except (AttributeError,OSError):
+        pass
+    return f'Schwab {endpoint} HTTP {error.code} ({reason})'
+
+
 def limit_order(symbol, side, shares, price):
     if not re.fullmatch(r'[A-Z][A-Z0-9.\-]{0,14}', symbol):
         raise ValueError('Invalid equity symbol')
@@ -51,14 +93,15 @@ class EquityOrders:
         if not re.fullmatch(r'[A-Za-z0-9_-]+', account_hash) or not access_token:
             raise ValueError('Missing linked account or authorization')
         self.account_hash = account_hash
+        self.access_token = access_token
         self.url = f'{API}/{account_hash}/orders'
-        self.headers = {'Authorization': 'Bearer ' + access_token, 'Content-Type': 'application/json'}
+        self.headers = {'Authorization': 'Bearer ' + access_token}
         self.open = transport or build_opener(NoRedirect()).open
 
     def submit(self, symbol, side, shares, price):
         order = market_buy_order(symbol, shares) if side == 'BUY' and price is None else limit_order(symbol, side, shares, price)
         body = json.dumps(order).encode()
-        request = Request(self.url, data=body, headers=self.headers, method='POST')
+        request = Request(self.url, data=body, headers={**self.headers,'Content-Type':'application/json'}, method='POST')
         try:
             with self.open(request, timeout=15) as response:
                 location = urlsplit(response.headers.get('Location', ''))
