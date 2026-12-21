@@ -1,4 +1,5 @@
 """Public ledger of published signals and modeled trade outcomes."""
+from bisect import bisect_left, bisect_right
 from datetime import datetime, timedelta
 from math import floor, isfinite
 from statistics import mean
@@ -152,14 +153,46 @@ def entry_blocked(rows, cohort, trigger_at):
     ) for row in rows)
 
 
+def update_peak_return(row, bars, stamps, daily_bars, days):
+    """Track the best observed return even after a modeled exit."""
+    entry = row.get('entryPrice')
+    entered = row.get('entryAt')
+    if not entry or entered is None or row['status'] not in {'open', *CLOSED}:
+        return
+    entry_day = datetime.fromtimestamp(entered, EASTERN).date().isoformat()
+    start = max(bisect_left(stamps, entered), bisect_right(stamps, row.get('peakBarThrough', -1)))
+    daily_start = bisect_right(days, max(entry_day, row.get('peakDailyThrough', '')))
+    best_price = row.get('peakPrice', 0)
+    best_day = row.get('peakDate', '')
+    for stamp in stamps[start:]:
+        high = bars[stamp][1]
+        if high >= best_price:
+            day = datetime.fromtimestamp(stamp, EASTERN).date().isoformat()
+            if high > best_price or day < best_day:
+                best_price, best_day = high, day
+    for index in range(daily_start, len(days)):
+        day, high = days[index], daily_bars[index][1]
+        if high > best_price or (high == best_price and day < best_day):
+            best_price, best_day = high, day
+    if start < len(stamps):
+        row['peakBarThrough'] = stamps[-1]
+    if daily_start < len(days):
+        row['peakDailyThrough'] = days[-1]
+    if best_day:
+        row.update(peakPrice=best_price, peakDate=best_day, peakReturn=net_return(entry, best_price))
+
+
 def update_symbol(rows, bars, now, daily_bars=()):
     """Model one position per ticker independently in each scorecard cohort."""
     occupied = {}
+    stamps = sorted(stamp for stamp in bars if stamp + 300 <= now)
+    days = [day.isoformat() for day, *_ in daily_bars]
     for row in sorted(rows, key=lambda item: (item['publishedAt'], item['id'])):
         cohort = row['cohort']
         earlier = occupied.get(cohort)
         if earlier and (earlier['status'] in ACTIVE or earlier['exitAt'] > row['publishedAt']):
-            for key in ('entryPrice', 'entryAt', 'profitExitPrice', 'profitStrategy', 'priorYearHigh', 'dailyAtr', 'dailyResistance', 'markPrice', 'markAt', 'netReturn', 'exitPrice', 'exitAt'):
+            for key in ('entryPrice', 'entryAt', 'profitExitPrice', 'profitStrategy', 'priorYearHigh', 'dailyAtr', 'dailyResistance', 'markPrice', 'markAt', 'netReturn', 'exitPrice', 'exitAt',
+                        'peakReturn', 'peakPrice', 'peakDate', 'peakBarThrough', 'peakDailyThrough'):
                 row.pop(key, None)
             row['status'] = 'skippedOpen'
         elif row['status'] in ACTIVE or row['status'] == 'target':
@@ -171,3 +204,4 @@ def update_symbol(rows, bars, now, daily_bars=()):
                 row.update(updated)
             if row['status'] in ACTIVE or row['status'] == 'target':
                 occupied[cohort] = row
+        update_peak_return(row, bars, stamps, daily_bars, days)

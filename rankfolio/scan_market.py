@@ -182,7 +182,7 @@ def main():
     orders={}
     for row in records.values():
         orders.setdefault(row['symbol'],[]).append(row)
-    active={symbol for symbol,rows in orders.items() if any(row['status'] in ACTIVE for row in rows)}
+    tracked={symbol for symbol,rows in orders.items() if any(row['status'] in ACTIVE or row.get('entryPrice') for row in rows)}
     candidates=[]
     benchmarks = sorted({'SPY', 'QQQ'} | {etf for etf in sectors.values() if etf})
     with ThreadPoolExecutor(max_workers=3) as pool:
@@ -190,8 +190,8 @@ def main():
     monthly_scores=[score_index.get(symbol,{}).get('1Mo') for symbol in symbols]
     with ThreadPoolExecutor(max_workers=6) as pool:
         for symbol,frames,events,scores,weekly_bars,trade_bars,daily_bars,legacy in pool.map(
-                scan,symbols,monthly_scores,(s in active for s in symbols)):
-            if symbol in active:
+                scan,symbols,monthly_scores,(s in tracked for s in symbols)):
+            if symbol in tracked:
                 update_symbol(orders[symbol],trade_bars,int(time.time()),daily_bars)
             if scores:
                 previous_scores=score_index.setdefault(symbol,{})
@@ -245,7 +245,7 @@ def main():
                 ids.add(e['id'])
                 history.append(e)
             if history:file.write_text(json.dumps(sorted(history,key=lambda e:e['time']),separators=(',',':')))
-    for symbol in sorted(active.difference(symbols)):
+    for symbol in sorted(tracked.difference(symbols)):
         try:
             raw=chart(symbol,'5m','60d',int(time.time()//300))
             now=int(time.time())

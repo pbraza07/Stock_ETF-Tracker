@@ -1075,6 +1075,10 @@ function relatedModeledTrade(signal,rows){
  }
  return position;
 }
+function performancePeak(row){
+ return Number.isFinite(row.peakReturn)&&row.peakDate?
+   '<strong>'+esc(performancePercent(row.peakReturn))+'</strong><br><small>'+esc(rankingDate(row.peakDate))+'</small>':'—';
+}
 function performanceOrderDetails(signal){
  const related=relatedModeledTrade(signal,entryPerformanceData.rows);
  const row=related||signal;
@@ -1092,6 +1096,7 @@ function performanceOrderDetails(signal){
  if(!row.entryPrice&&row.exitPolicy==='daily'&&Number.isFinite(row.target))details+=field('Daily signal target',esc(money(row.target)));
  if(Number.isFinite(row.entryPrice)){
    details+=field('Profit exit price',row.status==='open'&&!Number.isFinite(row.profitExitPrice)?'Awaiting qualifying target':esc(money(row.profitExitPrice)))+field('Exit strategy',performanceExitStrategy(row));
+   details+=field('Peak return after entry',performancePeak(row));
    if(Number.isFinite(row.priorYearHigh))details+=field('Prior 52-week high',esc(money(row.priorYearHigh)));
    if(Number.isFinite(row.dailyResistance))details+=field('Daily resistance',esc(money(row.dailyResistance)));
    if(Number.isFinite(row.dailyAtr))details+=field('14-day ATR',esc(money(row.dailyAtr)));
@@ -1335,11 +1340,12 @@ function renderEntryPerformance(){
      '<td>'+performanceDate(signal.publishedAt)+'</td><td>'+esc(performanceScores(signal))+'</td>'+
      '<td>'+(filled?priceTime(row.entryPrice,row.entryAt):pending?'Awaiting modeled entry':'No modeled fill')+'</td>'+
      '<td>'+esc(money(target))+(filled?'<br><small>'+esc(performanceExitStrategy(row))+'</small>':Number.isFinite(target)?'<br><small>Signal target</small>':'')+'</td>'+
-     '<td>'+(outcome||esc(row.reason||status))+(closed?'<br><small>'+esc(performanceDuration(row))+'</small>':'')+'</td></tr>';
+     '<td>'+(outcome||esc(row.reason||status))+(closed?'<br><small>'+esc(performanceDuration(row))+'</small>':'')+'</td>'+
+     '<td>'+performancePeak(row)+'</td></tr>';
  }).join('');
  const results=rows?'<div class="performanceScroll" tabindex="0" role="region" aria-label="Signal outcomes">'+
    '<table><thead><tr><th scope="col">Ticker</th><th scope="col">Published</th><th scope="col">Technical scores</th>'+
-   '<th scope="col">First modeled entry</th><th scope="col">Profit exit price</th><th scope="col">Latest mark or exit · P/L after costs</th></tr></thead>'+
+   '<th scope="col">First modeled entry</th><th scope="col">Profit exit price</th><th scope="col">Latest mark or exit · P/L after costs</th><th scope="col">Peak return after entry</th></tr></thead>'+
    '<tbody>'+rows+'</tbody></table></div>':'<p role="status">No confirmations recorded in this view.</p>';
  const versionsPanel='<div class="monitorTiles">'+Object.entries(strategies).map(([key,{name,rows}])=>{
  const s=summarizePerformance(rows);return '<button type="button" class="tile" data-performance-strategy="'+key+'" aria-haspopup="dialog"><strong>'+name+'</strong><p>'+s.filled+' entries · '+s.closed+' closed · '+s.open+' open</p><p>Realized '+money(s.realized)+' · Open P/L '+money(s.completeMarks?s.unrealized:null)+'</p><p>Combined '+money(s.completeMarks?s.realized+s.unrealized:null)+' · Average closed return '+performancePercent(s.average)+'</p></button>'}).join('')+'</div>';
@@ -1349,7 +1355,7 @@ function renderEntryPerformance(){
  settingsPanel.innerHTML=top+versionsPanel+strategyDetails+comparisonBody+comparison+results+
    (forecasts.length>entryPerformanceLimit?'<button id="moreEntryPerformance">Show more signals</button>':'')+
    '<details class="performanceComparison"><summary>How outcomes are measured</summary><p class="small">Each stock can have one open order per strategy and view. New orders use 14-day ATR from completed daily candles, capped below nearby daily resistance, with at least 1.5× estimated reward to risk. If the daily target does not qualify, the order uses a 1% net profit target.</p>'+
-   '<p class="small">This is a profit-only model. The closed-order win rate excludes all open positions, including positions with unrealized losses.</p>'+
+   '<p class="small">This is a profit-only model. The closed-order win rate excludes all open positions, including positions with unrealized losses. Peak return uses available highs after the modeled entry and continues after exit. It is shown after estimated costs.</p>'+
    '<p class="small">Estimated round-trip costs: '+esc(data.costBps)+' basis points. Legacy loss-closed orders removed at reset: '+esc(data.removedLossOrders??0)+'.</p></details>'+
    (entryPerformanceError?'<p role="status">The latest update could not load. Showing the last available scorecard.</p>':'');
 }

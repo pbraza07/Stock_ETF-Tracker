@@ -688,6 +688,9 @@ Chart history unavailable for this timeframe|Histórico indisponível para este 
 Reset zoom|Redefinir zoom
 Show signal chart|Mostrar gráfico de sinais
 Hide signal chart|Ocultar gráfico de sinais
+Peak return after entry|Maior retorno após a entrada
+Peak return uses available highs after the modeled entry and continues after exit|O maior retorno usa as máximas disponíveis após a entrada simulada e continua sendo acompanhado após a saída
+It is shown after estimated costs|O retorno é exibido após os custos estimados
 `.trim().split('\n').map(line => line.split('|')));
 
 // Translate full labels first. Longer fragments also cover labels with market data
