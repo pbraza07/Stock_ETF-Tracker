@@ -54,6 +54,10 @@ jobs:
             git push origin HEAD:rankfolio-signals
           fi
         if: hashFiles('signal-data/status.json') != ''
+      - name: Queue newly published entries for live routing
+        if: hashFiles('signal-data/entry-performance.json') != ''
+        continue-on-error: true
+        run: python rankfolio/publish_routing.py
       - name: Deliver fresh transitions and checkpoint subscriptions
         env:
           GH_TOKEN: ${{ github.token }}
