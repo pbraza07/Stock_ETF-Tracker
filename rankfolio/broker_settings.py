@@ -157,6 +157,13 @@ def dashboard(handler):
             if fields.get('action') == ['forget']:
                 sql(f"DELETE FROM rankfolio.remembered_device WHERE token_hash='{key}';")
                 return page(handler,200,'This phone was signed out. Your account preferences remain saved.',device_cookie('',0))
+            if fields.get('action') == ['market-data-check']:
+                from schwab_market_check import run
+
+                checks = ''.join(f'<dt><strong>{html.escape(label)}</strong></dt><dd>{html.escape(message)}</dd>'
+                                 for label,message in run(owner))
+                return page(handler,200,f'<h2>Schwab market data check</h2><dl>{checks}</dl>'
+                            f'<p><a href="{PATH}">Back to trading settings</a></p>',header)
             save(owner,fields)
             saved='<p role="status">Trading settings saved on the server.</p>'
         p=settings(owner)
@@ -188,4 +195,7 @@ def dashboard(handler):
         <label><input type="checkbox" name="live" {'checked' if p['live'] else ''}> Request live trading</label>
         <button>Save trading settings</button></form>
         <p>Your settings stay saved until you edit them. <a href="/api/schwab/connect">Renew Schwab authorization</a></p>
+        <h2>Schwab market data</h2>
+        <p>Check quote coverage, minute bars, positions and recent orders. This check does not place orders.</p>
+        <form method="post">{csrf_input}<button name="action" value="market-data-check">Check Schwab market data</button></form>
         <form method="post">{csrf_input}<button name="action" value="forget">Forget this device</button></form><!--controls-->""",header)
