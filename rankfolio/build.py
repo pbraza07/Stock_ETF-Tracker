@@ -24,7 +24,7 @@ from price_history import publish as publish_prices
 DATA = ROOT / 'data'
 OUT = ROOT / 'rankfolio-dist'
 OUT.mkdir(exist_ok=True)
-for asset in ('index.html','style.css','i18n.js','language.js','app.js','market_tools.js','signal-sw.js','manifest.webmanifest','rankfolio-touch.png','rankfolio-192.png','rankfolio-512.png'):
+for asset in ('index.html','style.css','i18n.js','language.js','app.js','market_tools.js','sector_performance.js','signal-sw.js','manifest.webmanifest','rankfolio-touch.png','rankfolio-192.png','rankfolio-512.png'):
     shutil.copy(Path(__file__).with_name(asset), OUT / asset)
 
 def number(value):
@@ -146,7 +146,17 @@ for symbol, stock in stocks.items():
     stock['business'] = summaries.get(symbol, '')
     stock['earnings'] = earnings.get(ISSUER.get(symbol, symbol), {})
 meta = json.loads((DATA / 'snapshot_metadata.json').read_text())
-publish_prices({**stocks, **funds}, OUT)
+sector_holdings = {}
+for row in leaders:
+    if not row['sector'] or row['symbol'] not in stocks or row['score'] is None:
+        continue
+    holdings = sector_holdings.setdefault(row['sector'], [])
+    if len(holdings) < 5 and row['symbol'] not in holdings:
+        holdings.append(row['symbol'])
+sector_prices = publish_prices({**stocks, **funds}, OUT,
+                              sector_symbols={symbol for holdings in sector_holdings.values() for symbol in holdings})
+(OUT/'sector-performance.json').write_text(json.dumps(
+    {'sectors': sector_holdings, 'prices': sector_prices}, allow_nan=False, separators=(',', ':')))
 change_updates = publish_history(DATA, OUT)
 from quotes import FUTURES, future_quote
 from futures_history import publish as publish_futures_history
@@ -197,11 +207,12 @@ print('RankFolio stocks:',len(stocks),'ETFs:',len(funds),'ranking rows:',[len(g)
 # The initial rankings, styles and UI travel in the first CDN response.
 page = (OUT/'index.html').read_text().replace('<link rel="preload" href="market.json" as="fetch" crossorigin>', '')
 page = page.replace('<link rel="stylesheet" href="style.css">', '<style>' + (OUT/'style.css').read_text() + '</style>')
-for asset in ('i18n.js', 'language.js', 'app.js', 'market_tools.js'):
+for asset in ('i18n.js', 'language.js', 'app.js', 'market_tools.js', 'sector_performance.js'):
     page = page.replace(f'<script defer src="{asset}"></script>', '')
 initial = json.dumps(payload, allow_nan=False, separators=(',', ':')).replace('<', r'\u003c')
 app_script = (OUT/'app.js').read_text().replace("fetch('market.json').then(r=>{if(!r.ok)throw Error();return r.json()})", 'Promise.resolve(' + initial + ')')
-script = '\n'.join([(OUT/'i18n.js').read_text(), (OUT/'language.js').read_text(), app_script, (OUT/'market_tools.js').read_text()])
+script = '\n'.join([(OUT/'i18n.js').read_text(), (OUT/'language.js').read_text(), app_script,
+                    (OUT/'market_tools.js').read_text(), (OUT/'sector_performance.js').read_text()])
 (OUT/'index.html').write_text(page.replace('</body>', '<script>' + script + '</script></body>'))
 
 callback_dir = OUT / 'api' / 'schwab'

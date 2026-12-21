@@ -232,3 +232,34 @@ button.entryBadge::after{content:'›';padding-left:5px;font-size:.9rem}
 .priceZoomLayer polyline,.priceZoomLayer .cross,.priceZoomLayer .cursorLine{vector-effect:non-scaling-stroke}
 .priceZoomReset{display:block;margin:4px 0 4px auto;padding:5px 10px;border:1px solid var(--chart-control-border);border-radius:7px;background:var(--chart-control);font-size:.75rem}
 .priceZoomReset[hidden]{display:none}
+
+#sectorResults{display:grid;gap:12px}
+#sectorResults[hidden]{display:none}
+.sectorPicker{display:grid;gap:5px;font-weight:700}
+.sectorPicker select{width:100%;min-height:44px;padding:8px;border:1px solid light-dark(#a9c2bf,#596b7d);border-radius:9px;background:light-dark(#f5faf9,#253141)}
+#sectorResults h2{margin:7px 0 -8px}
+#sectorRankChart{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:4px}
+#sectorRankChart button{display:grid;grid-template-columns:2ch minmax(0,1fr) auto;gap:4px 9px;align-items:center;width:100%;padding:8px 10px;text-align:left;border:1px solid light-dark(#d6e4e2,#4e5e70);border-radius:8px;background:light-dark(#fbfdfd,#253141)}
+#sectorRankChart button[aria-pressed=true]{border-color:light-dark(#007972,#93c9ce);background:light-dark(#edf8f5,#2c424b)}
+.sectorRank,.sectorChartValue,#sectorReturnTiles dd,#sectorHoldingsTable td{font-variant-numeric:tabular-nums}
+.sectorRank{font-weight:700;color:light-dark(#52606a,#bbc9d6)}
+.sectorChartValue{font-weight:750}
+.sectorChartTrack{grid-column:2;position:relative;height:7px;border-radius:5px;background:light-dark(#e2eceb,#3c4c5c)}
+.sectorChartTrack::after{content:"";position:absolute;left:50%;height:100%;border-left:1px solid light-dark(#718b88,#a4b7c2)}
+.sectorChartTrack>span{position:absolute;height:100%;border-radius:4px}
+.sectorChartTrack .gain{background:light-dark(#008174,#87c9bb)}
+.sectorChartTrack .loss{background:light-dark(#aa3b50,#e18a9a)}
+#sectorRankChart button small{text-align:right}
+#sectorResults :is(.sectorChartValue,dd,td).gain{color:light-dark(#08745d,#9cdbcb)}
+#sectorResults :is(.sectorChartValue,dd,td).loss{color:light-dark(#a22e46,#f1a6b3)}
+#sectorReturnTiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:6px;margin:0}
+#sectorReturnTiles>div{padding:8px;border-radius:9px;background:light-dark(#eff6f5,#293747)}
+#sectorReturnTiles dd{margin:2px 0 0;font-weight:800;font-size:1.15rem}
+.sectorTableScroll{overflow:auto;border:1px solid light-dark(#d6e4e2,#4e5e70);border-radius:9px}
+#sectorHoldingsTable{width:100%;border-collapse:separate;border-spacing:0;text-align:right;white-space:nowrap}
+#sectorHoldingsTable :is(th,td){padding:8px 10px;border-bottom:1px solid light-dark(#d6e4e2,#4e5e70)}
+#sectorHoldingsTable th{background:light-dark(#eff6f5,#293747)}
+#sectorHoldingsTable th:first-child{position:sticky;left:0;text-align:left}
+#sectorHoldingsTable th small{display:block;max-width:17ch;overflow:hidden;text-overflow:ellipsis;font-weight:400}
+.sectorMethod p{margin-top:8px}
+@media(max-width:680px){footer nav{overflow-x:auto}footer nav button{width:auto;flex:1 0 52px}}

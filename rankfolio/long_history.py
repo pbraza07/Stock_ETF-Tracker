@@ -15,10 +15,10 @@ def load_seed():
         return json.load(file)
 
 
-def extend_price_history(record, historical):
+def extend_price_history(record, historical, *, years=20):
     zone = ZoneInfo(record['tz'])
     trade_year, trade_month = (int(value) for value in record['trade'].split('-')[:2])
-    start, end = (trade_year - 20, trade_month), (trade_year, trade_month)
+    start, end = (trade_year - years, trade_month), (trade_year, trade_month)
 
     def monthly(points):
         closes = {}

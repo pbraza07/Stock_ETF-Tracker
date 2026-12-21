@@ -91,7 +91,7 @@ controls.style.margin='0 0 12px';
 controls.innerHTML='<label>Sort by <select id="ordering" style="padding:8px;border:1px solid #cad1d5;border-radius:8px;background:white"><option value="score">Model score</option><option value="dailyHigh">Daily return · highest first</option><option value="dailyLow">Daily return · lowest first</option>'+Object.entries(sortFields).filter(([key])=>!['score','daily'].includes(key)).map(([key,field])=>['High','Low'].map(dir=>'<option value="'+key+dir+'">'+field.label+' · '+(field.date?(dir==='High'?'latest':'earliest'):(dir==='High'?'highest':'lowest'))+' first</option>').join('')).join('')+'</select></label><details><summary style="padding:6px 0">How stocks are ranked</summary><p id="rankGuide"></p></details>';
 $('cards').before(controls);
 $('ordering').addEventListener('change',()=>{limit=18;update()});
-let changesOpen=false, historyFilter='All changes';
+let changesOpen=false, sectorsOpen=false, historyFilter='All changes';
 const histories=new Map(), loadingHistory=new Set(), failedHistory=new Set();
 function cagrCard(stock,future=false){
  const cells=cagrPeriods.map((years,i)=>{
@@ -297,9 +297,10 @@ function stockQuoteLine(symbol){
  return '<span class="stockQuoteSummary"><span class="prices"><b class="price">'+money(q?.price??d.price,q?.currency||d.settled?.currency||'USD')+'</b>'+pill(pct(change),change)+'</span><span class="cardCalendar">'+dividendCard(d)+earningsBadge+'</span></span><span class="small">'+esc(stamp)+'</span>'+cagrCard(d);
 }
 function detailVisible(){
- return (!settingsOpen||gradeHistoryStock)&&!fxOpen&&!changesOpen&&(!matchMedia('(max-width:760px)').matches||document.body.classList.contains('detail-open'));
+ return !sectorsOpen&&(!settingsOpen||gradeHistoryStock)&&!fxOpen&&!changesOpen&&(!matchMedia('(max-width:760px)').matches||document.body.classList.contains('detail-open'));
 }
 function visibleSymbols(){
+ if(sectorsOpen)return new Set(sectorQuoteSymbols());
  const symbols=new Set();
  if(detailVisible()&&(futuresDetailActive()||selected))symbols.add(futuresDetailActive()?'/'+futureRoot:selected);
  const pane=$('listPane').querySelector('.scroll').getBoundingClientRect();
@@ -333,6 +334,7 @@ async function refreshQuote(symbol){
      const kind=data.stocks[symbol]?strategySortKind():null;
      const previousScore=kind?optionEvaluation(symbol,kind)?.score:undefined;
      quotes.set(symbol,{value:q});
+     if(sectorsOpen)updateSectorQuote(symbol,q);
      if(kind&&previousScore!==optionEvaluation(symbol,kind)?.score)refreshGradeOrder(symbol);
      else if(data.stocks[symbol])renderStrategyBoxes(symbol);
      for(const el of document.querySelectorAll('[data-quote="'+symbol+'"]'))el.innerHTML=stockQuoteLine(symbol);
@@ -404,13 +406,19 @@ function update(){
  if((etfsOpen||watch)&&!catalogReady&&!catalogRequest&&!catalogError)loadEtfCatalog();
  renderWatchTotals();
  scheduleQuotes();scheduleSignalScan();fxPanel.hidden=!fxOpen;settingsPanel.hidden=!settingsOpen;
- document.body.classList.toggle('changes-view',changesOpen||fxOpen||(settingsOpen&&!gradeHistoryStock));
+ sectorPanel.hidden=!sectorsOpen;
+ document.body.classList.toggle('changes-view',sectorsOpen||changesOpen||fxOpen||(settingsOpen&&!gradeHistoryStock));
  futuresPanel.hidden=!futuresOpen;
- $('modes').style.display=(futuresOpen||fxOpen||settingsOpen)?'none':'';
+ $('modes').style.display=(sectorsOpen||futuresOpen||fxOpen||settingsOpen)?'none':'';
  historyPanel.hidden=!changesOpen;
- controls.style.display=(changesOpen||futuresOpen||fxOpen||settingsOpen)?'none':'';
- $('search').closest('.filters').style.display=(changesOpen||futuresOpen||fxOpen||settingsOpen)?'none':'';
- $('cards').hidden=changesOpen||futuresOpen||fxOpen||settingsOpen;
+ controls.style.display=(sectorsOpen||changesOpen||futuresOpen||fxOpen||settingsOpen)?'none':'';
+ $('search').closest('.filters').style.display=(sectorsOpen||changesOpen||futuresOpen||fxOpen||settingsOpen)?'none':'';
+ $('cards').hidden=sectorsOpen||changesOpen||futuresOpen||fxOpen||settingsOpen;
+ if(sectorsOpen){
+   $('more').hidden=true;
+   document.querySelectorAll('[data-nav]').forEach(b=>b.setAttribute('aria-current',b.dataset.nav==='sectors'?'page':'false'));
+   showSectorPerformance();return;
+ }
  if(settingsOpen){openMonitor();if(gradeHistoryStock)detail();return}
  if(fxOpen){document.querySelectorAll('[data-nav]').forEach(b=>b.setAttribute('aria-current',b.dataset.nav==='fx'?'page':'false'));enterFx();return}
  if(futuresOpen){showFutures();return}
@@ -997,7 +1005,7 @@ document.addEventListener('click',e=>{
    history.replaceState(null,'','#signal-scorecard');openSettingsLink();
    $('listPane').querySelector('.scroll').scrollTop=0;update();return;
  }
- if(b.dataset.nav){etfsOpen=b.dataset.nav==='etf-watch';settingsOpen=b.dataset.nav==='settings';gradeHistoryStock=dailySignalSide=null;if(settingsOpen){settingsView='settings';gradeHistorySlot=null}fxOpen=b.dataset.nav==='fx';watchFuture=false;futuresOpen=b.dataset.nav==='futures';changesOpen=b.dataset.nav==='changes';watch=b.dataset.nav==='watch'||etfsOpen;closeDetail();$('listPane').querySelector('.scroll').scrollTop=0;limit=18;$('search').value='';$('sector').selectedIndex=0;update()}
+ if(b.dataset.nav){sectorsOpen=b.dataset.nav==='sectors';etfsOpen=b.dataset.nav==='etf-watch';settingsOpen=b.dataset.nav==='settings';gradeHistoryStock=dailySignalSide=null;if(settingsOpen){settingsView='settings';gradeHistorySlot=null}fxOpen=b.dataset.nav==='fx';watchFuture=false;futuresOpen=b.dataset.nav==='futures';changesOpen=b.dataset.nav==='changes';watch=b.dataset.nav==='watch'||etfsOpen;closeDetail();$('listPane').querySelector('.scroll').scrollTop=0;limit=18;$('search').value='';$('sector').selectedIndex=0;update()}
  if(b.id==='more'){limit+=24;update()}
 });
 window.addEventListener('popstate',()=>{

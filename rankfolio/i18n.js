@@ -147,6 +147,27 @@ Founded|Fundação
 First traded|Primeira negociação em bolsa
 Founders|Fundadores
 Industry|Indústria
+Top Sectors|Principais setores
+Sectors|Setores
+Compare the highest-ranked stocks in each sector.|Compare as ações mais bem classificadas de cada setor.
+Rank by|Classificar por
+Sector rankings|Classificação dos setores
+Average price return · stocks with data|Retorno médio do preço · ações com dados
+Sector holdings|Ações do setor
+Stock returns by period|Retornos das ações por período
+How sector returns are calculated|Como os retornos dos setores são calculados
+Each sector uses up to five tracked stocks ranked by Market Leaders. Returns are cumulative price changes, excluding dividends. Each stock with data has the same weight. The number beside each result shows how many holdings contributed.|Cada setor usa até cinco ações monitoradas, conforme a classificação em Líderes de Mercado. Os retornos são variações acumuladas de preço, sem dividendos. Cada ação com dados tem o mesmo peso. O número ao lado de cada resultado indica quantas ações entraram no cálculo.
+The week uses five trading sessions. The 5-, 10- and 20-year periods use the last available monthly close at or before the anniversary. The holdings are selected from the current rankings across all periods.|A semana considera cinco pregões. Os períodos de 5, 10 e 20 anos usam o último fechamento mensal disponível até a data de aniversário. A composição segue a classificação atual em todos os períodos.
+Week · 5 trading days|Semana · 5 pregões
+1 month|1 mês
+Year to date|No ano
+1 year|1 ano
+Market session|Pregão
+Latest quote|Cotação mais recente
+Closing prices|Preços de fechamento
+Sector price history is unavailable.|Histórico de preços dos setores indisponível.
+Loading sector performance…|Carregando o desempenho dos setores…
+Sector data could not load.|Não foi possível carregar os dados dos setores.
 Sector|Setor
 Top sector|Setor principal
 Technology|Tecnologia

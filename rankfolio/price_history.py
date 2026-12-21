@@ -47,7 +47,7 @@ def first_trade_date(meta, tz, trade):
     return first_trade.isoformat() if first_trade <= trade else None
 
 
-def history(symbol, daily=None, *, include_long=False, fetch_intraday=True):
+def history(symbol, daily=None, *, include_long=False, fetch_intraday=True, sector_history=False):
     daily = daily if daily is not None else download(symbol, '10y', '1d')
     meta=daily['meta']
     tz=ZoneInfo(meta['exchangeTimezoneName'])
@@ -84,9 +84,12 @@ def history(symbol, daily=None, *, include_long=False, fetch_intraday=True):
     else:
         # Thinly traded issues may only have dated daily observations.
         series.update({'5D':bars[-5:],'1D':[bars[-1]]})
-    return {'weeklyRanges':trading_ranges(daily,weekly=True),'tradingRanges':trading_ranges(daily),'prev':sessions[prev][1],'prevDate':prev.isoformat(),'close':sessions[last][1],
+    result = {'weeklyRanges':trading_ranges(daily,weekly=True),'tradingRanges':trading_ranges(daily),'prev':sessions[prev][1],'prevDate':prev.isoformat(),'close':sessions[last][1],
             'trade':last.isoformat(),'currency':meta['currency'],'tz':meta['exchangeTimezoneName'],'series':series,
             'firstTradeDate':first_trade_date(meta,tz,trade)}
+    if sector_history:
+        result['sectorDaily'] = [[day(t).isoformat(), value] for t, value in window(400) if day(t) <= last]
+    return result
 
 
 def seed(symbol, folder='chart_baseline'):
@@ -101,7 +104,7 @@ def seed(symbol, folder='chart_baseline'):
             return None
 
 
-def publish(stocks, out):
+def publish(stocks, out, *, sector_symbols=()):
     from historical_drawdown import dated_drawdown
     import pandas as pd
     target=out/'charts'
@@ -114,7 +117,7 @@ def publish(stocks, out):
             if baseline and baseline['trade']==datetime.now(ZoneInfo(baseline['tz'])).date().isoformat():
                 record=baseline
             else:
-                record=history(symbol, fetch_intraday=False) if fund else history(symbol)
+                record=history(symbol, fetch_intraday=not fund, sector_history=symbol in sector_symbols)
             if baseline and record['trade']<baseline['trade']:
                 record={**baseline, 'firstTradeDate':record.get('firstTradeDate') or baseline.get('firstTradeDate')}
         except (OSError,ValueError,KeyError,IndexError,TypeError):
@@ -130,7 +133,7 @@ def publish(stocks, out):
             if not baseline:
                 if not fund:
                     raise
-                return symbol, {'currency': 'USD', 'tz': 'America/New_York', 'trade': '', 'series': {}}
+                return symbol, {'currency': 'USD', 'tz': 'America/New_York', 'trade': '', 'series': {}}, None
             record=baseline
         if symbol in VERIFIED_FIRST_TRADE_DATES:
             record['firstTradeDate'] = VERIFIED_FIRST_TRADE_DATES[symbol]
@@ -143,6 +146,17 @@ def publish(stocks, out):
                 historical = observations(download(symbol, None, '1mo', bounds=bounds))
             except (OSError, ValueError, KeyError, IndexError, TypeError):
                 historical = record['series'].get('20Y', [])
+        sector = None
+        if symbol in sector_symbols:
+            zone = ZoneInfo(record['tz'])
+            def local_date(stamp):
+                return datetime.fromtimestamp(stamp, zone).date().isoformat()
+            daily = record.pop('sectorDaily', None)
+            if daily is None:
+                daily = [[local_date(t), value] for t, value in record['series'].get('1Y', [])
+                         if local_date(t) <= record['trade']]
+            monthly = [[local_date(t)[:7], value] for t, value in extend_price_history(record, historical, years=21)]
+            sector = {'daily': daily, 'monthly': monthly}
         long_range = extend_price_history(record, historical)
         daily_points = record['series'].get('1Y', [])
         record.pop('longRangeDaily', None)
@@ -159,10 +173,14 @@ def publish(stocks, out):
                 value, trough = dated_drawdown(closes.pct_change().dropna())
                 stocks[symbol]['drawdown'] = dict(value=round(value, 4), trough=trough)
         (target/(symbol+'.json')).write_text(json.dumps(record,separators=(',',':'),allow_nan=False))
-        return symbol,{k:v for k,v in record.items() if k!='series'}
+        return symbol,{k:v for k,v in record.items() if k!='series'},sector
+    sector_prices = {}
     with ThreadPoolExecutor(max_workers=10) as pool:
-        for symbol,closes in pool.map(publish_one,stocks):
+        for symbol,closes,sector in pool.map(publish_one,stocks):
             stocks[symbol]['settled']=closes
             stocks[symbol]['tradingRanges']=closes.get('tradingRanges',{})
             stocks[symbol]['weeklyRanges']=closes.get('weeklyRanges')
+            if sector is not None:
+                sector_prices[symbol] = sector
+    return sector_prices
 

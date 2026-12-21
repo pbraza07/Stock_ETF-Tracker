@@ -705,7 +705,7 @@ function openSettingsLink(){
  settingsOpen=true;
  settingsView=trading?'trading':performance?'entryPerformance':entry?'entryTracker':daily?'settings':'gradeHistory';
  gradeHistorySlot=match?.[1]?Number(match[1]):null;
- etfsOpen=watch=changesOpen=fxOpen=futuresOpen=watchFuture=false;
+ etfsOpen=watch=sectorsOpen=changesOpen=fxOpen=futuresOpen=watchFuture=false;
  const encoded=entry?entry[1]:(daily||match)?.[2];
  const symbol=encoded?new URLSearchParams('stock='+encoded).get('stock'):null;
  gradeHistoryStock=symbol&&Object.hasOwn(data.stocks,symbol)?symbol:null;
