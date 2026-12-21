@@ -248,9 +248,9 @@ def main():
     for symbol in sorted(tracked.difference(symbols)):
         try:
             raw=chart(symbol,'5m','60d',int(time.time()//300))
-            now=int(time.time())
-            daily=chart(symbol,'1d','10y',now//300)
-            update_symbol(orders[symbol],observations(raw),now,performance_daily(daily,now))
+            prices_as_of=int(time.time())
+            daily=chart(symbol,'1d','10y',prices_as_of//300)
+            update_symbol(orders[symbol],observations(raw),prices_as_of,performance_daily(daily,prices_as_of))
         except (OSError, ValueError, KeyError, TypeError, IndexError):
             pass
     feed=STATE/'recent.json'
