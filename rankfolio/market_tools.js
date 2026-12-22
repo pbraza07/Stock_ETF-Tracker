@@ -649,8 +649,8 @@ function renderDataUpdates(){
  const rows=[
    ['Market snapshot',stamps.snapshot,'Snapshot created'],
    ['Snapshot prices through',stamps.snapshotPricesThrough,'Newest source session'],
-   ['Nasdaq stock universe',stamps.universe,stamps.universeStatus==='fallback'?'Fallback · last verified membership':'Last verified membership'],
-   ['Nasdaq last attempt',stamps.universeAttempt,stamps.universeStatus==='fallback'?'Provider unavailable · cached universe used':stamps.universeStatus==='success'?'Provider succeeded':'No attempt status published'],
+   ['US stock universe',stamps.universe,stamps.universeStatus==='fallback'?'Fallback · last verified membership':('Verified membership · '+(stamps.universeSource||'Nasdaq Stock Screener'))],
+   ['Nasdaq last attempt',stamps.universeAttempt,stamps.universeStatus==='alternate'?'Provider unavailable · alternate screen verified':stamps.universeStatus==='fallback'?'Provider unavailable · cached universe used':stamps.universeStatus==='success'?'Provider succeeded':'No attempt status published'],
    ...modelNames.map((name,i)=>[name,(stamps.rankings||data.dates)[i],'Ranking data as of']),
    ['Ranking change history',newestUpdate(stamps.changes||[]),'Newest recorded observation'],
    ...[['Stock quotes','stock',stocks],['ETF quotes','etf',funds]].map(([label,key,entries])=>[
@@ -680,7 +680,7 @@ function renderDataUpdates(){
    '<p class="small">Quotes are checked about every two minutes while this tab is open and can be delayed. Published dates advance when a new dataset or scan is available. Times are Eastern.</p><dl>'+
    rows.map(([label,stamp,basis],i)=>{
      const health=i<8&&label!=='Nasdaq last attempt'?rankingFreshness(stamp):null;
-     const status=label==='Nasdaq last attempt'&&stamps.universeStatus==='fallback'?{label:'Fallback active',color:'#b7791f'}:health;
+     const status=label==='Nasdaq last attempt'&&['fallback','alternate'].includes(stamps.universeStatus)?{label:'Fallback active',color:'#b7791f'}:health;
      return '<div><dt>'+esc(label)+'<small>'+esc(basis)+'</small></dt><dd>'+esc(format(stamp))+(status?'<small style="display:block;color:'+status.color+';font-weight:700">● '+esc(status.label)+'</small>':'')+'</dd></div>';
    }).join('')+'</dl></section>';
 }

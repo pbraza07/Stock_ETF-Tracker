@@ -187,6 +187,7 @@ def latest_analyst_stamp(field):
 universe_status = json.loads((DATA / 'universe_metadata.json').read_text()) if (DATA / 'universe_metadata.json').exists() else {}
 data_updates = {
     'universe': universe_status.get('refreshed_at_et'),
+    'universeSource': universe_status.get('source'),
     'universeAttempt': universe_status.get('last_attempt_at_et'),
     'universeStatus': universe_status.get('last_attempt_status'),
     'snapshotPricesThrough': latest_date(snapshot['Data As Of'].dropna().astype(str)),

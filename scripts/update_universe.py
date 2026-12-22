@@ -105,6 +105,64 @@ def fetch_nasdaq() -> pd.DataFrame:
     return _normalize_frame(pd.DataFrame(rows), "Nasdaq Stock Screener")
 
 
+ALTERNATE_SOURCE = "Yahoo Finance US Stock Screener"
+
+def fetch_alternate_universe(existing: pd.DataFrame, prior_symbols: set[str]) -> pd.DataFrame:
+    """Verify a complete current US-listed equity screen, never restamp cached rows."""
+    import yfinance as yf
+    query = yf.EquityQuery("and", [
+        yf.EquityQuery("is-in", ["exchange", "NMS", "NGM", "NCM", "NYQ", "ASE", "BTS", "PCX"]),
+        yf.EquityQuery("gt", ["intradaymarketcap", MIN_MARKET_CAP]),
+    ])
+    rows = []
+    expected = None
+    for offset in range(0, 1500, 250):
+        page = yf.screen(query, offset=offset, size=250, sortField="ticker", sortAsc=True)
+        quotes = page.get("quotes") or []
+        total = page.get("total")
+        if not isinstance(total, int) or total <= 0 or (expected is not None and total != expected):
+            raise RuntimeError("Alternate screener did not return a stable total")
+        expected = total
+        rows.extend(quotes)
+        if len(rows) >= expected:
+            break
+        if not quotes or len(quotes) < 250:
+            raise RuntimeError("Incomplete alternate screener page")
+    if len(rows) != expected or len({r.get("symbol") for r in rows}) != expected:
+        raise RuntimeError("Alternate screener coverage or pagination mismatch")
+    previous = _map(existing)
+    result = []
+    for row in rows:
+        symbol = _symbol(row.get("symbol") or "")
+        prior = previous.get(symbol, {})
+        name = row.get("longName") or row.get("shortName") or prior.get("Name") or symbol
+        cap = _parse_market_cap(row.get("marketCap"))
+        if not symbol or row.get("currency") != "USD" or row.get("quoteType") != "EQUITY" or cap is None:
+            raise RuntimeError("Unverified stock identity, currency or market capitalization")
+        if cap <= MIN_MARKET_CAP:
+            raise RuntimeError("Alternate screener returned a stock below its market-cap threshold")
+        if _looks_like_non_stock(name):
+            continue
+        result.append(dict(Symbol=symbol, Name=prior.get("Name") or name,
+                           Sector=prior.get("Sector") or row.get("sector") or "Unknown",
+                           Industry=prior.get("Industry") or row.get("industry") or "Unknown",
+                           Type="Stock", MarketCap=cap, Source=ALTERNATE_SOURCE,
+                           SourceSymbol=row["symbol"]))
+    stocks = pd.DataFrame(result)
+    current = set(stocks["Symbol"]) if not stocks.empty else set()
+    if not current or len(current) != len(stocks) or (prior_symbols and (
+            len(current & prior_symbols) < .85 * len(prior_symbols) or
+            len(current) > 1.25 * len(prior_symbols))):
+        raise RuntimeError("Alternate screener failed prior-universe coverage comparison")
+    # Independently check removals so an omitted qualifying stock cannot silently disappear.
+    for symbol in sorted(prior_symbols - current):
+        info = yf.Ticker(symbol).get_info()
+        cap = _parse_market_cap(info.get("marketCap"))
+        if info.get("currency") != "USD" or cap is None or cap > MIN_MARKET_CAP:
+            raise RuntimeError(f"Could not verify alternate removal of {symbol}")
+    return stocks
+
+
 def _map(df: pd.DataFrame) -> dict:
     if df is None or df.empty or "Symbol" not in df.columns:
         return {}
@@ -315,13 +373,14 @@ def main() -> None:
     if not existing.empty and "Symbol" in existing.columns:
         type_series = existing.get("Type", pd.Series("", index=existing.index)).astype(str).str.upper().str.strip()
         source_series = existing.get("Source", pd.Series("", index=existing.index)).astype(str).str.lower()
-        prior_mask = type_series.eq("STOCK") & source_series.str.contains("nasdaq", regex=False, na=False)
+        prior_mask = type_series.eq("STOCK") & source_series.str.contains("nasdaq|yahoo finance us stock screener", regex=True, na=False)
         prior_stock_symbols = set(existing.loc[prior_mask, "Symbol"].astype(str).str.upper().str.strip())
 
     refresh_started = now_et()
     # A provider outage must not remove valid members or block downstream ranking.
     # Keep the last verified CSV and its original membership/ratings timestamp.
     last_error = None
+    universe_source = "Nasdaq Stock Screener"
     for attempt in range(1, 4):
         try:
             stocks = fetch_nasdaq()
@@ -334,22 +393,38 @@ def main() -> None:
             if attempt < 3:
                 time.sleep(5 * attempt)
     else:
-        required = {"Symbol", "Name", "Type", "MarketCap", "Source"}
-        if (not required.issubset(existing.columns) or not prior_stock_symbols
-                or not isinstance(prior_universe_meta, dict)
-                or not prior_universe_meta.get("refreshed_at_et")
-                or prior_universe_meta.get("stock_count") != len(prior_stock_symbols)):
-            raise RuntimeError("No verified prior universe is available; refusing to publish incomplete membership") from last_error
-        status = dict(prior_universe_meta, last_attempt_at_et=refresh_started.isoformat(),
-                      last_attempt_status="fallback",
-                      last_attempt_reason="Nasdaq unavailable or incomplete; retained last verified stock universe and analyst ratings")
-        UNIVERSE_META_OUT.write_text(json.dumps(status, indent=2) + "\n", encoding="utf-8")
-        print("::warning::Nasdaq refresh failed after three attempts. Continuing with last verified universe; membership date unchanged.")
-        return
-    print(f"Loaded {len(stocks):,} stocks above $100B directly from Nasdaq Stock Screener")
+        try:
+            stocks = fetch_alternate_universe(existing, prior_stock_symbols)
+            universe_source = ALTERNATE_SOURCE
+            print("::warning::Nasdaq unavailable; verified alternate stock membership. Prior analyst ratings retain original timestamps.")
+        except Exception as alternate_error:
+            print(f"Alternate stock universe unavailable: {alternate_error}")
+            required = {"Symbol", "Name", "Type", "MarketCap", "Source"}
+            if (not required.issubset(existing.columns) or not prior_stock_symbols
+                    or not isinstance(prior_universe_meta, dict)
+                    or not prior_universe_meta.get("refreshed_at_et")
+                    or prior_universe_meta.get("stock_count") != len(prior_stock_symbols)):
+                raise RuntimeError("No verified prior universe is available; refusing to publish incomplete membership") from last_error
+            status = dict(prior_universe_meta, last_attempt_at_et=refresh_started.isoformat(),
+                          last_attempt_status="fallback",
+                          last_attempt_reason="Nasdaq unavailable or incomplete; retained last verified stock universe and analyst ratings")
+            UNIVERSE_META_OUT.write_text(json.dumps(status, indent=2) + "\n", encoding="utf-8")
+            print("::warning::Nasdaq refresh failed after three attempts. Continuing with last verified universe; membership date unchanged.")
+            return
+    print(f"Loaded {len(stocks):,} stocks above $100B from {universe_source}")
 
-    stocks = add_analyst_ratings(stocks, existing)
-    etfs = load_etfs(existing)
+    if universe_source == ALTERNATE_SOURCE:
+        prior = _map(existing)
+        for field, default in [("Analyst Rating", "Not Rated"), ("Rating Source", "Unavailable"), ("Rating Updated ET", "—")]:
+            stocks[field] = [prior.get(symbol, {}).get(field) or default for symbol in stocks["Symbol"]]
+        # The equity screen does not verify ETF ratings or membership; retain the allowlist rows.
+        etfs = existing.loc[existing["Type"].astype(str).str.upper().eq("ETF")].copy()
+        expected_etfs = set(pd.read_csv(ETF_FILE)["Symbol"].astype(str).str.upper().str.strip())
+        if set(etfs["Symbol"]) != expected_etfs:
+            etfs = load_etfs(existing)
+    else:
+        stocks = add_analyst_ratings(stocks, existing)
+        etfs = load_etfs(existing)
     stocks = stocks[~stocks["Symbol"].isin(set(etfs["Symbol"]))].sort_values("MarketCap", ascending=False, na_position="last")
     etfs = etfs.sort_values("Symbol")
     out = pd.concat([stocks, etfs], ignore_index=True)
@@ -388,11 +463,12 @@ def main() -> None:
 
     universe_meta = {
         "last_attempt_at_et": refresh_started.isoformat(),
-        "last_attempt_status": "success",
+        "last_attempt_status": "alternate" if universe_source == ALTERNATE_SOURCE else "success",
+        "last_attempt_reason": "Nasdaq unavailable; alternate screener verified membership" if universe_source == ALTERNATE_SOURCE else "Nasdaq membership verified",
         "refreshed_at_et": refresh_started.isoformat(),
         "refreshed_at_display_et": format_et(refresh_started),
         "timezone": "America/New_York",
-        "source": "Nasdaq Stock Screener",
+        "source": universe_source,
         "stock_market_cap_rule": "> $100B",
         "stock_count": int(len(stocks)),
         "etf_count": int(len(etfs)),
