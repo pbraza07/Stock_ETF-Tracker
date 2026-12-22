@@ -1,7 +1,7 @@
 {
   "Yahoo Finance": {
-    "checked": "2026-12-22T16:59:50+00:00",
-    "status": "Available",
+    "checked": "2026-12-22T22:13:25+00:00",
+    "status": "No readable headlines",
     "rows": [
       {
         "title": "The Pharmacist Can Tell You When Paying Cash Beats Your Insurance Copay. A Federal Law Ended the Contract Rules That Kept Them Quiet",
@@ -11,21 +11,37 @@
     "collected": "2026-12-22T16:59:50+00:00"
   },
   "MarketWatch": {
-    "checked": "2026-12-22T16:59:50+00:00",
+    "checked": "2026-12-22T22:13:25+00:00",
     "status": "HTTP 401",
     "rows": [],
     "collected": null
   },
   "Google Finance": {
-    "checked": "2026-12-22T16:59:50+00:00",
+    "checked": "2026-12-22T22:13:25+00:00",
     "status": "No readable headlines",
     "rows": [],
     "collected": null
   },
   "StockAnalysis.com": {
-    "checked": "2026-12-22T16:59:50+00:00",
+    "checked": "2026-12-22T22:13:25+00:00",
     "status": "Available",
     "rows": [
+      {
+        "title": "SpaceX catches both Starship stages on one flight, a first for an orbital rocket",
+        "url": "https://stockanalysis.com/news/spacex-starship-first-full-rocket-recovery/"
+      },
+      {
+        "title": "DoorDash's $17B Instacart deal faces longer antitrust review as DOJ asks for more information",
+        "url": "https://stockanalysis.com/news/doordash-instacart-doj-second-request/"
+      },
+      {
+        "title": "S&P cuts Nvidia from AA to AA- over weak controls and export probes, warns another downgrade may follow",
+        "url": "https://stockanalysis.com/news/nvidia-credit-rating-cut-sp-aa-minus/"
+      },
+      {
+        "title": "China threatens countermeasures over US chip export bill as trade truce nears January 10 expiry",
+        "url": "https://stockanalysis.com/news/china-countermeasures-us-chip-export-bill/"
+      },
       {
         "title": "Nvidia sets up interim team to run company if it suddenly loses Jensen Huang, but no heir apparent",
         "url": "https://stockanalysis.com/news/nvidia-interim-team-succession-plan-huang/"
@@ -109,28 +125,12 @@
       {
         "title": "US current account deficit expands to $361.4B in the third quarter, widest since the first quarter of 2025",
         "url": "https://stockanalysis.com/news/us-current-account-deficit-q3-2026/"
-      },
-      {
-        "title": "Overhaul of US bank liquidity rules stalls amid Fed divisions, dimming hopes for big-bank relief",
-        "url": "https://stockanalysis.com/news/fed-shelves-bank-liquidity-rule-overhaul/"
-      },
-      {
-        "title": "Congress passes health package with price transparency law for hospitals and insurers, Medicaid PBM curbs",
-        "url": "https://stockanalysis.com/news/congress-passes-health-package-price-transparency/"
-      },
-      {
-        "title": "Altria and Japan Tobacco make 4th offer in 9 days for Imperial Brands at £38.50 per share",
-        "url": "https://stockanalysis.com/news/altria-japan-tobacco-fourth-imperial-brands-bid/"
-      },
-      {
-        "title": "Site behind Anthropic's $45B Nscale deal had steel frame collapse in high winds: FT",
-        "url": "https://stockanalysis.com/news/nscale-monarch-steel-frame-collapse/"
       }
     ],
-    "collected": "2026-12-22T16:59:50+00:00"
+    "collected": "2026-12-22T22:13:25+00:00"
   },
   "MarketBeat": {
-    "checked": "2026-12-22T16:59:50+00:00",
+    "checked": "2026-12-22T22:13:25+00:00",
     "status": "HTTP 403",
     "rows": [
       {
@@ -237,103 +237,199 @@
     "collected": "2026-11-19T21:06:46+00:00"
   },
   "The Motley Fool": {
-    "checked": "2026-12-22T16:59:50+00:00",
+    "checked": "2026-12-22T22:13:25+00:00",
     "status": "Available",
     "rows": [
       {
-        "title": "SpaceX Distributes its Stock to Over 9 Million Kids With Trump Accounts",
+        "title": "WidePoint Soars on Contract Re-Award",
+        "url": "https://www.fool.com/investing/2026/12/22/widepoint-soars-on-contract-re-award/"
+      },
+      {
+        "title": "SpaceX's Starship Flight 16 Catches Super Heavy Booster For First Time Bringing a whole rocket home was the hard part. Flying it again is the real payoff.",
+        "url": "https://www.fool.com/investing/2026/12/22/spacexs-starship-flight-16-catches-super-heavy-booster-for-first-time/"
+      },
+      {
+        "title": "AI Chip Export Control Bills Sink Semiconductors. Here's What Investors Should Do Next. A trio of bills that would tighten AI chip exports weighed on AI chip stocks, but investors should maintain a long-term view.",
+        "url": "https://www.fool.com/investing/2026/12/22/ai-chip-export-control-bills-sink-semiconductors-here-s-what-investors-should-do-next/"
+      },
+      {
+        "title": "SpaceX Distributes its Stock to Over 9 Million Kids With Trump Accounts Each recipient now owns two Class A shares of the company.",
         "url": "https://www.fool.com/investing/2026/12/22/spacex-distributes-its-stock-to-over-9-million-kids-with-trump-accounts/"
       },
       {
-        "title": "Nike Stock Yields 4.9%. Is This a Generational Buying Opportunity for Dividend Investors Before 2027 Hits? Nike stock's dividend yield sits at attractive levels, but the picture is complicated for investors.",
-        "url": "https://www.fool.com/investing/2026/12/22/nike-stock-yields-4-9-is-this-a-generational-buying-opportunity-for-dividend-investors-before-2027-hits/"
-      },
-      {
-        "title": "Elon Musk Is Giving Away SpaceX Stock. Would I Actually Buy It With My Own Money in 2027? Elon Musk is giving away shares of his space and technology company to eligible children. While SpaceX has tremendous growth potential, its valuation is another matter entirely.",
-        "url": "https://www.fool.com/investing/2026/12/22/elon-musk-is-giving-away-spacex-stock-would-i-actually-buy-it-with-my-own-money-in-2027/"
-      },
-      {
-        "title": "Prediction: A $5,000 Investment in Nvidia Will Be Worth This Much By the End of 2027. (But There’s 1 Caveat). Nvidia has seen earnings soar year after year.",
-        "url": "https://www.fool.com/investing/2026/12/22/prediction-a-usd5-000-investment-in-nvidia-will-be-worth-this-much-by-the-end-of-2027-but-there-s-1-caveat/"
+        "title": "Here's Why I'm Not Worried About a Bear Market in 2027 With a bit of patience and plenty of preparation, most bear markets aren't a cause for major worry for most investors.",
+        "url": "https://www.fool.com/investing/2026/12/22/here-s-why-i-m-not-worried-about-a-bear-market-in-2027/"
       },
       {
         "title": "The Motley Fool Team",
         "url": "https://www.fool.com/author/20646/"
       },
       {
-        "title": "Alight: 3 Key Takeaways for Long-Term Investors Alight says commercial activity takes about 12 to 18 months to flow through to revenue, so the liquidity cushion that let management pass on refinancing now matters as much as the sales recovery.",
-        "url": "https://www.fool.com/earnings/takeaways/2026/12/22/alight-3-key-takeaways-for-long-term-investors/"
+        "title": "AudioCodes: 3 Key Takeaways for Long-Term Investors Its Teams-linked bookings and VoiceAI growth point to a business widening beyond legacy telephony.",
+        "url": "https://www.fool.com/earnings/takeaways/2026/12/22/audiocodes-3-key-takeaways-for-long-term-investors/"
       },
       {
-        "title": "Kimberly-Clark vs. Coca-Cola: Which Consumer Staples Company Is Seeing a Better Revenue Trend? Kimberly-Clark's revenue fell in five of seven sequential quarters, while Coca-Cola's peaked in the quarter ended July.",
-        "url": "https://www.fool.com/coverage/charts/2026/12/22/kimberly-clark-vs-coca-cola-which-consumer-staples-company-is-seeing-a-better-revenue-trend/"
+        "title": "3 Reasons to Buy Amazon Stock Like There's No Tomorrow The e-commerce and cloud leader is still a compelling long-term investment.",
+        "url": "https://www.fool.com/investing/2026/12/22/3-reasons-to-buy-amazon-stock-like-theres-no-tomorrow/"
       },
       {
-        "title": "Salesforce Is Down by 36% in 5 Years. This Is Getting Ridiculous. Salesforce is capitalizing on AI tailwinds, but overblown fears have dragged the stock into buying territory.",
-        "url": "https://www.fool.com/investing/2026/12/22/salesforce-is-down-by-36-in-5-years-this-is-getting-ridiculous/"
+        "title": "Lawrence Rothman, CFA",
+        "url": "https://www.fool.com/author/20204/"
       },
       {
-        "title": "This Is the Only Stock That Cathie Wood Bought on Monday Ark Invest's Monday shopping list had one item. The air taxi builder has had a rough 2026, but deals, partners, and a home-field stage in Los Angeles are lining up.",
-        "url": "https://www.fool.com/investing/2026/12/22/this-is-the-only-stock-that-cathie-wood-bought-on-monday/"
+        "title": "Meet the Dividend Stock That Keeps Raising Its Payout No Matter What the Market Does Target is a Dividend King, a special group that has raised dividends for a minimum of 50 straight years.",
+        "url": "https://www.fool.com/investing/2026/12/22/meet-the-dividend-stock-that-keeps-raising-its-payout-no-matter-what-the-market-does/"
       },
       {
-        "title": "This AI Stock Will Beat Nvidia in 2027 (Hint: It's Not Alphabet or Broadcom) Micron's latest results destroyed the bear thesis.",
-        "url": "https://www.fool.com/investing/2026/12/22/this-ai-stock-will-beat-nvidia-in-2027-hint-it-s-not-alphabet-or-broadcom/"
+        "title": "Is Rivian the Next Tesla -- or the Next Lucid? 1 Number Will Decide. Rivian is at a pivotal point in its business development, and the success of the R2 will help determine its future.",
+        "url": "https://www.fool.com/investing/2026/12/22/is-rivian-the-next-tesla-or-the-next-lucid-1-number-will-decide/"
       },
       {
-        "title": "PayPal vs. SoFi Technologies: Which Financial Services Provider Enjoys the Superior Revenue Trend? SoFi Technologies' revenue peaked in the quarter ended Sept. 30, 2026, while PayPal's revenue rose in four of seven sequential quarters over the same period.",
-        "url": "https://www.fool.com/coverage/charts/2026/12/22/paypal-vs-sofi-technologies-which-financial-services-provider-enjoys-the-superior-revenue-trend/"
+        "title": "Key Tronic: 3 Key Takeaways for Long-Term Investors Customer-funded equipment and consigned parts are how Key Tronic is easing working capital strain, and the payoff depends on shipments normalizing.",
+        "url": "https://www.fool.com/earnings/takeaways/2026/12/22/key-tronic-3-key-takeaways-for-long-term-investors/"
       },
       {
-        "title": "Treasuries Are Yielding Nearly 5%. Why Would Anyone Still Buy Dividend Stocks in 2027? The question shouldn't be why dividend stocks, but what dividend stocks are superior to Treasuries next year.",
-        "url": "https://www.fool.com/investing/2026/12/22/treasuries-are-yielding-nearly-5-why-would-anyone-still-buy-dividend-stocks-in-2027/"
+        "title": "Better Buy in 2027: Coca-Cola (KO) or PepsiCo (PEP)? Which of these blue chip dividend stocks has a brighter future?",
+        "url": "https://www.fool.com/investing/2026/12/22/better-buy-in-2027-coca-cola-ko-or-pepsico-pep/"
       },
       {
-        "title": "Ramaco Resources: 3 Key Takeaways for Long-Term Investors Ramaco's rare earth bet now rests on a pilot plant decision, while its low-volatility mine expansion targets premium steel demand.",
-        "url": "https://www.fool.com/earnings/takeaways/2026/12/22/ramaco-resources-3-key-takeaways-for-long-term-investors/"
+        "title": "3 Reasons Netflix Could Bounce Back in 2027 Netflix has stumbled, but advertising, live events, and global content could help set up a better 2027 ahead of its Jan. 21 earnings report.",
+        "url": "https://www.fool.com/investing/2026/12/22/3-reasons-netflix-could-bounce-back-in-2027/"
       },
       {
-        "title": "Nvidia Stock Just Did Something It’s Done Only Twice Since April 2025. Here’s What History Says Is Coming Next. If you missed Nvidia's recent tally, history might have some good news for you.",
-        "url": "https://www.fool.com/investing/2026/12/22/nvidia-stock-just-had-another-double-digit-rally-here-s-what-history-can-tell-us-about-what-happens-next/"
+        "title": "Prediction: Here's the Corning Stock Price I Expect When 2027 Ends Another year of impressive earnings growth may still leave investors with a loss.",
+        "url": "https://www.fool.com/investing/2026/12/22/prediction-here-s-the-corning-stock-price-i-expect-when-2027-ends/"
       },
       {
-        "title": "Prediction: This Vanguard ETF Will Beat the S&P 500 in 2027 If everything goes right in this single sector, this fund could blow up in 2027.",
-        "url": "https://www.fool.com/investing/2026/12/22/prediction-this-vanguard-etf-will-beat-the-sp-500-in-2027/"
+        "title": "Latham Group: 3 Key Takeaways for Long-Term Investors Auto covers, about two-thirds of cover sales, are benefiting from efficiencies tied to three Coverstar acquisitions, an add-on angle that sits apart from pool-material trends.",
+        "url": "https://www.fool.com/earnings/takeaways/2026/12/22/latham-group-3-key-takeaways-for-long-term-investors/"
       },
       {
-        "title": "Why Micron Stock Dropped on Tuesday Will Micron become collateral damage of Congress's anger at Nvidia?",
-        "url": "https://www.fool.com/investing/2026/12/22/why-micron-stock-dropped-on-tuesday/"
+        "title": "Prosper Junior Bakiny",
+        "url": "https://www.fool.com/author/20111/"
       },
       {
-        "title": "Is Micron Stock a Buy on the Dip With Huge Revenue Growth and a Cheap Stock Valuation? Micron continues to deliver strong growth, and the board approved a large share buyback authorization, but the stock still fell after its fiscal 2027 Q1 earnings report.",
-        "url": "https://www.fool.com/investing/2026/12/22/is-micron-stock-a-buy-on-the-dip-with-huge-revenue-growth-and-a-cheap-stock-valuation/"
+        "title": "My 3 Top Magnificent Seven Stocks to Buy Ahead of 2027 Most Magnificent Seven stocks have lagged this year, but Amazon, Alphabet, and Meta look like buys heading into 2027.",
+        "url": "https://www.fool.com/investing/2026/12/22/my-3-top-magnificent-seven-stocks-to-buy-ahead-of-2027/"
       },
       {
-        "title": "Arista Networks vs. Axon Enterprise: Which Company Is Enjoying the Better Revenue Trend? Arista's AI-focused networking push is in the spotlight, while Axon's law enforcement tech business keeps expanding its top line.",
-        "url": "https://www.fool.com/coverage/charts/2026/12/22/arista-networks-vs-axon-enterprise-which-company-is-enjoying-the-better-revenue-trend/"
+        "title": "Nike's Dividend Is Under Pressure. Here Are 3 Dividend Stocks I'd Rather Own in 2027. Nike's dividend yield has surged above 5%. However, I see more compelling opportunities to generate growing passive income from three other well-established dividend stocks.",
+        "url": "https://www.fool.com/investing/2026/12/22/nike-s-dividend-is-under-pressure-here-are-3-dividend-stocks-i-d-rather-own-in-2027/"
       },
       {
-        "title": "Nvidia Is Falling Today. Is the Stock a Buy for 2027? Export concerns are weighing on Nvidia stock again. Is this a buying opportunity?",
-        "url": "https://www.fool.com/investing/2026/12/22/nvidia-is-falling-today-is-the-stock-a-buy-for-2027/"
+        "title": "Reynolds Consumer: 3 Key Takeaways for Long-Term Investors Colored waste bags grew more than 40%, with Hefty Color Series leading category growth and helping Hefty gain distribution.",
+        "url": "https://www.fool.com/earnings/takeaways/2026/12/22/reynolds-consumer-3-key-takeaways-for-long-term-investors/"
       },
       {
-        "title": "Warren Buffett's $280,000 Farm Explains How to Handle a Shaky Stock Market in 2027 A tumbling market feels a lot less threatening when investors pay attention to the right number.",
-        "url": "https://www.fool.com/investing/2026/12/22/warren-buffett-s-usd280-000-farm-explains-how-to-handle-a-shaky-stock-market-in-2027/"
+        "title": "Nvidia vs. Broadcom: Which Artificial Intelligence (AI) Chip Stock Is the Better Buy Into 2027? Both companies are benefiting from the AI chip boom and are on track to deliver impressive growth in 2027.",
+        "url": "https://www.fool.com/investing/2026/12/22/nvidia-vs-broadcom-which-artificial-intelligence-ai-chip-stock-is-the-better-buy-into-2027/"
       },
       {
-        "title": "Why Nvidia Stock Dropped on Tuesday Congress just passed the Export Controls Modernization Act (ECMA), and Nvidia investors aren't happy about it.",
-        "url": "https://www.fool.com/investing/2026/12/22/why-nvidia-stock-dropped-on-tuesday/"
+        "title": "2 Beaten-Down Stocks That Could Bounce Back in 2027 Novo Nordisk and Axsome are each down more than 20% this year, but catalysts in 2027 could turn them around.",
+        "url": "https://www.fool.com/investing/2026/12/22/2-beaten-down-stocks-that-could-bounce-back-in-2027/"
+      },
+      {
+        "title": "If You Put $5,000 Into Intel Stock Today, Here's What It Could Be Worth in 3 Years The chipmaker may be well on its way to record annual sales, but its stock already looks expensive.",
+        "url": "https://www.fool.com/investing/2026/12/22/if-you-put-usd5-000-into-intel-stock-today-here-s-what-it-could-be-worth-in-3-years/"
+      },
+      {
+        "title": "OpenAI Could Go Public in 2027. 3 Ways to Get Exposure Before It Does The AI giant might file its IPO next year -- but you can still profit from its growth today.",
+        "url": "https://www.fool.com/investing/2026/12/22/openai-could-go-public-in-2027-3-ways-to-get-exposure-before-it-does/"
+      },
+      {
+        "title": "California Resources: 3 Key Takeaways for Long-Term Investors Midstream control over regional routes could lift realized crude prices, but the payoff depends on whether the 2027 pipeline restart runs on schedule.",
+        "url": "https://www.fool.com/earnings/takeaways/2026/12/22/california-resources-3-key-takeaways-for-long-term-investors/"
       }
     ],
-    "collected": "2026-12-22T16:59:50+00:00"
+    "collected": "2026-12-22T22:13:25+00:00"
   },
   "Finviz": {
-    "checked": "2026-12-22T16:59:50+00:00",
+    "checked": "2026-12-22T22:13:25+00:00",
     "status": "Available",
     "rows": [
       {
-        "title": "US Stocks Fall on AI Chip Crackdown as Oil Rallies: Markets Wrap",
+        "title": "Wall Street’s Greatest Fear for 2027? AI-Powered Cyberattacks",
+        "url": "https://www.wsj.com/finance/stocks/wall-streets-greatest-fear-for-2027-ai-powered-cyberattacks-3c1c2cf8?mod=rss_markets_main"
+      },
+      {
+        "title": "SpaceX achieves its ‘holy grail’ — and Wall Street should pay attention",
+        "url": "https://www.marketwatch.com/story/spacex-achieves-its-holy-grail-and-wall-street-should-pay-attention-cdfa384f"
+      },
+      {
+        "title": "Charles Payne: Why wasn't this done before?",
+        "url": "https://www.foxbusiness.com/video/6410058836112"
+      },
+      {
+        "title": "Nasdaq 100 Snaps Four-Day Rally as AI Chip Rules Jolt Stocks",
+        "url": "https://www.bloomberg.com/news/articles/2026-12-22/us-stocks-set-to-snap-four-day-advance-on-stricter-chip-rules"
+      },
+      {
+        "title": "Charles Payne: Today's market session has been something of a 'tug-of-war'",
+        "url": "https://www.foxbusiness.com/video/6410006350112"
+      },
+      {
+        "title": "Stocks slip as Nvidia leads chip stocks lower",
+        "url": "https://finance.yahoo.com/markets/live/stock-market-today-tuesday-december-22-dow-sp-500-nasdaq-chip-stocks-090406995.html"
+      },
+      {
+        "title": "Stocks Fall on Chip Curbs as Nvidia Rating Is Cut: Markets Wrap",
         "url": "https://www.bloomberg.com/news/articles/2026-12-21/tock-market-today-dow-s-p-live-updates"
+      },
+      {
+        "title": "Dow ends flat, Nasdaq sharply lower as chip stocks fall on new export controls",
+        "url": "https://www.marketwatch.com/bulletins/redirect/go?g=682a1b02-8d21-4248-944b-eb7e457000c0&mod=mw_rss_bulletins"
+      },
+      {
+        "title": "S&P 500, Nasdaq end lower on chip-export curbs, Nvidia downgrade",
+        "url": "https://www.reuters.com/business/sp-500-nasdaq-futures-slip-chip-export-control-bill-rekindles-ai-jitters-2026-12-22/"
+      },
+      {
+        "title": "Nasdaq drops 1% to end four-day rally as chips sell off on export restrictions measure",
+        "url": "https://www.cnbc.com/2026/12/21/stock-market-today-live-updates.html"
+      },
+      {
+        "title": "Chip Export Bills Could Reorder Trade and Risk Retaliation",
+        "url": "https://www.nytimes.com/2026/12/22/business/economy/chip-export-trade-markets-retaliation.html"
+      },
+      {
+        "title": "Nasdaq leading stocks lower in final hour as rebound rally runs out of steam",
+        "url": "https://www.marketwatch.com/bulletins/redirect/go?g=1a86c150-46c4-4cbe-ad08-96d85607aac7&mod=mw_rss_bulletins"
+      },
+      {
+        "title": "Grammarly and Authors Settle Lawsuit Over A.I. Tool",
+        "url": "https://www.nytimes.com/2026/12/22/business/grammarly-authors-ai-lawsuit-settled.html"
+      },
+      {
+        "title": "Stock Market Today: Chip Restrictions Send Tech Stocks Lower",
+        "url": "https://www.wsj.com/livecoverage/stock-market-today-dow-sp-500-nasdaq-12-22-2026"
+      },
+      {
+        "title": "Cybersecurity is the next big AI trade after an ‘unprecedented’ wave of attacks",
+        "url": "https://www.marketwatch.com/bulletins/redirect/go?g=d80422f0-12a3-4b26-83c8-6f1d787df766&mod=mw_rss_bulletins"
+      },
+      {
+        "title": "Huang says Nvidia aims to build one of the largest recurring revenue businesses",
+        "url": "https://finance.yahoo.com/technology/article/nvidia-ceo-jensen-huang-were-going-to-build-one-of-the-largest-recurring-revenue-businesses-in-the-world-175234871.html"
+      },
+      {
+        "title": "Nvidia, other chip stocks slide after Congress passes export-control legislation",
+        "url": "https://www.marketwatch.com/bulletins/redirect/go?g=0b0657ae-ad59-45a8-afd7-7025d6f3bda0&mod=mw_rss_bulletins"
+      },
+      {
+        "title": "Nvidia’s Credit Rating Cut by S&P on Management ‘Failure’",
+        "url": "https://www.bloomberg.com/news/articles/2026-12-22/nvidia-s-credit-rating-cut-by-s-p-on-senior-management-failure"
+      },
+      {
+        "title": "Goldman Traders See Pension Funds, CTAs Supporting S&P Rebound",
+        "url": "https://www.bloomberg.com/news/articles/2026-12-22/goldman-traders-see-pension-funds-ctas-supporting-s-p-rebound"
+      },
+      {
+        "title": "How to claim free SpaceX shares through Trump Accounts",
+        "url": "https://www.foxbusiness.com/video/6410034176112"
+      },
+      {
+        "title": "Commercial real estate poses biggest threat to US economy in 2027, market expert warns",
+        "url": "https://www.foxbusiness.com/video/6409996973112"
       },
       {
         "title": "How to claim a share of Apple’s $250M Siri settlement",
@@ -350,94 +446,54 @@
       {
         "title": "Inside Sam Altman’s massive Napa Valley compound and Silicon Valley’s tech titan bunker boom",
         "url": "https://foxbusiness.com/technology/inside-sam-altmans-massive-napa-valley-compound-silicon-valleys-tech-titan-bunker-boom"
-      },
-      {
-        "title": "Jensen Huang details Nvidia's plan in case he's 'hit by a bus'",
-        "url": "https://www.marketwatch.com/bulletins/redirect/go?g=fd5f701d-254e-4757-94f1-69d0d2c14322&mod=mw_rss_bulletins"
-      },
-      {
-        "title": "Surging AI debt is driving up mortgage rates — and 2027 looks rough",
-        "url": "https://www.marketwatch.com/bulletins/redirect/go?g=9b85d7eb-9e70-4639-9d33-85fa54f2c364&mod=mw_rss_bulletins"
-      },
-      {
-        "title": "S&P 500 Set to Snap Four-Day Advance on Stricter Chip Rules",
-        "url": "https://www.bloomberg.com/news/articles/2026-12-22/us-stocks-set-to-snap-four-day-advance-on-stricter-chip-rules"
-      },
-      {
-        "title": "Wall St falls as chip export curbs jolt AI trade",
-        "url": "https://www.reuters.com/business/sp-500-nasdaq-futures-slip-chip-export-control-bill-rekindles-ai-jitters-2026-12-22/"
-      },
-      {
-        "title": "Trump held millions in Nvidia stock just before company faced scandal and scrutiny",
-        "url": "https://finance.yahoo.com/markets/article/trump-held-millions-in-nvidia-just-before-scrutiny-intensified-and-stock-foundered-100000227.html"
-      },
-      {
-        "title": "Brian Roberts is Selling His Stake in Owner of CNBC and MS NOW",
-        "url": "https://www.nytimes.com/2026/12/22/business/media/brian-roberts-versant-stake-len-blavatnik.html"
-      },
-      {
-        "title": "Economist touts Trump Accounts: 'It's going to change the whole culture of the country'",
-        "url": "https://www.foxbusiness.com/video/6410039417112"
-      },
-      {
-        "title": "Economy is benefitting enormously from AI, economist explains",
-        "url": "https://www.foxbusiness.com/video/6409996248112"
-      },
-      {
-        "title": "US consumer confidence falls in December amid stock market selloff",
-        "url": "https://www.reuters.com/markets/wealth/us-consumer-confidence-falls-december-amid-stock-market-selloff-2026-12-22/"
-      },
-      {
-        "title": "Festive 1p supermarket veg sale causes farmer fury",
-        "url": "https://www.bbc.co.uk/news/articles/cmdxxrky7xpeo?at_medium=RSS&at_campaign=rss"
-      },
-      {
-        "title": "UK Grid Operator Faces £500 Million Funding Gap as Costs Soar",
-        "url": "https://www.bloomberg.com/news/articles/2026-12-22/uk-grid-operator-faces-500-million-funding-gap-as-costs-soar"
-      },
-      {
-        "title": "Nasdaq falls 1% as 4-day rebound rally runs out of steam",
-        "url": "https://www.marketwatch.com/livecoverage/stock-market-today-dow-s-p-500-nasdaq-fourth-day-gains-chip-stocks-inflation-data"
-      },
-      {
-        "title": "Stock Market Today: Chip Restrictions Send Tech Stocks Lower",
-        "url": "https://www.wsj.com/livecoverage/stock-market-today-dow-sp-500-nasdaq-12-22-2026"
-      },
-      {
-        "title": "Nasdaq falls for the first time in 5 days as chip stocks react to new restriction bill",
-        "url": "https://www.cnbc.com/2026/12/21/stock-market-today-live-updates.html"
-      },
-      {
-        "title": "Dow, S&P 500 and Nasdaq see mixed start as rebound rally runs out of steam",
-        "url": "https://www.marketwatch.com/bulletins/redirect/go?g=c4d774fc-324f-472b-95cc-0a28bb7efbe9&mod=mw_rss_bulletins"
-      },
-      {
-        "title": "Nigeria to Proceed With $2.5 Billion Floating LNG Project",
-        "url": "https://www.bloomberg.com/news/articles/2026-12-22/nigeria-to-proceed-with-2-5-billion-floating-lng-project"
-      },
-      {
-        "title": "Italy’s €2 Billion Ukraine Defense Package Includes Eurofighters",
-        "url": "https://www.bloomberg.com/news/articles/2026-12-22/italy-s-2-billion-ukraine-defense-package-includes-eurofighters"
-      },
-      {
-        "title": "More Software Firms Agree to Higher Funding Costs to Extend Debt",
-        "url": "https://www.bloomberg.com/news/articles/2026-12-22/more-software-firms-agree-to-higher-funding-costs-to-extend-debt"
-      },
-      {
-        "title": "Nvidia stock sinks as export bill heads to Trump's desk",
-        "url": "https://finance.yahoo.com/markets/article/nvidia-stock-leads-chip-sector-lower-as-house-passes-export-bill-135500219.html"
-      },
-      {
-        "title": "Silver Point’s Michael Gatto Steps Back From Private Credit Role",
-        "url": "https://www.bloomberg.com/news/articles/2026-12-22/silver-point-s-michael-gatto-steps-back-from-private-credit-role"
       }
     ],
-    "collected": "2026-12-22T16:59:50+00:00"
+    "collected": "2026-12-22T22:13:25+00:00"
   },
   "Stocktwits": {
-    "checked": "2026-12-22T16:59:50+00:00",
+    "checked": "2026-12-22T22:13:25+00:00",
     "status": "Available",
     "rows": [
+      {
+        "title": "SpaceX Catches Entire Starship For First Time; Elon Musk Says Both Stages Will Fly Again",
+        "url": "https://stocktwits.com/news-articles/markets/equity/space-x-catches-entire-starship-for-first-time-elon-musk-says-both-stages-will-fly-again/cNdhMKrRaIg"
+      },
+      {
+        "title": "INFQ Drops 10% On Announcing First Acquisition Since Trading Debut",
+        "url": "https://stocktwits.com/news-articles/markets/equity/infq-drops-10-on-announcing-first-acquisition-since-trading-debut/cNdhteoRaIX"
+      },
+      {
+        "title": "BofA CEO Says Bank Is Spending $200M More Than Two Quarters Ago To Defend Against AI-Related Cyber Threats",
+        "url": "https://stocktwits.com/news-articles/markets/equity/bof-a-ceo-says-bank-is-spending-200-m-more-than-two-quarters-ago-to-defend-against-ai-related-cyber-threats/cNdhslaRaIQ"
+      },
+      {
+        "title": "SN Stock Eyes Worst Day In Over Three Months As FDA Probes Safety Of CryoGlow LED Face Masks",
+        "url": "https://stocktwits.com/news-articles/markets/equity/sn-stock-eyes-worst-day-in-over-three-months-as-fda-probes-safety-of-cryo-glow-led-face-masks/cNdhA3ORaIf"
+      },
+      {
+        "title": "Michael Burry Says He Used No Indicators To Exit Nvidia, ‘Though Sometimes I Cannot Help But Read The Room’",
+        "url": "https://stocktwits.com/news-articles/markets/equity/michael-burry-says-he-used-no-indicators-to-exit-nvidia-though-sometimes-i-cannot-help-but-read-the-room/cNdh85xRaIO"
+      },
+      {
+        "title": "Dan Ives Warns US Chip Curbs Could Trigger Chinese Rare-Earth Retaliation – MP, CRML, USAR Stocks Gain",
+        "url": "https://stocktwits.com/news-articles/markets/equity/dan-ives-warns-us-chip-curbs-could-trigger-chinese-rare-earth-retaliation-mp-crml-usar-stocks-gain/cNdhF3bRaI7"
+      },
+      {
+        "title": "GM Partners With Google Cloud To Bring Gemini-Powered AI Assistant To OnStar Vehicles",
+        "url": "https://stocktwits.com/news-articles/markets/equity/gm-partners-with-google-cloud-to-bring-gemini-powered-ai-assistant-to-on-star-vehicles/cNdhVFYRaIe"
+      },
+      {
+        "title": "AMZN, COST, WMT, TGT In Focus: US Holiday Sales Clock Strongest Year Since 2022, Mastercard Data Shows",
+        "url": "https://stocktwits.com/news-articles/markets/equity/amzn-cost-wmt-tgt-in-focus-us-holiday-sales-clock-strongest-year-since-2022-mastercard-data-shows/cNdhVWsRaII"
+      },
+      {
+        "title": "COHR Stock Plunges As Chip Export Curbs Rattle AI Infrastructure Trade — LITE, AXTI, AAOI Also Fall",
+        "url": "https://stocktwits.com/news-articles/markets/equity/cohr-stock-plunges-as-chip-export-curbs-rattle-ai-infrastructure-trade-lite-axti-aaoi-also-fall/cNdhNzMRaI3"
+      },
+      {
+        "title": "LEGN Stock Eyes Worst Day In Over A Month As Carvykti Faces New Competitor From Gilead: Analyst Terms It ‘Worst-Case Scenario’",
+        "url": "https://stocktwits.com/news-articles/markets/equity/legn-stock-eyes-worst-day-in-over-a-month-as-carvykti-faces-new-competitor-from-gilead-analyst-terms-it-worst-case-scenario/cNdhNmBRaId"
+      },
       {
         "title": "FLO Stock On Track For Biggest Single-Day Gain In Over 20 Years As Hestia Pushes For Board Changes",
         "url": "https://stocktwits.com/news-articles/markets/equity/flo-stock-on-track-for-biggest-single-day-gain-in-over-20-years-as-hestia-pushes-for-board-changes/cNdhZTZRaI5"
@@ -497,48 +553,8 @@
       {
         "title": "ASML Says MATCH Act Could Disrupt Chip Supply Chains As Shares Fall After House Vote",
         "url": "https://stocktwits.com/news-articles/markets/equity/asml-says-match-act-could-disrupt-chip-supply-chains-as-shares-fall-after-house-vote/cNdhQHuRa4Z"
-      },
-      {
-        "title": "Stock Futures Mixed After Four-Day Rally — NVDA, ORCL, INTC, VKTX In Focus",
-        "url": "https://stocktwits.com/news-articles/markets/equity/stock-futures-mixed-after-four-day-rally-nvda-orcl-intc-vktx-in-focus/cNdhfVzRa4m"
-      },
-      {
-        "title": "Bitcoin Faces Holiday Liquidity Squeeze As Network Fees Sink To 2020 Lows, ETF Outflows Top $900M",
-        "url": "https://stocktwits.com/news-articles/markets/cryptocurrency/bitcoin-holiday-liquidity-squeeze-network-fees-sink-2020-lows-etf-outflows/cNdhfdpRa4l"
-      },
-      {
-        "title": "Jim Cramer Says Google-Backed TeraWulf Is A ‘Real Good Spec’ After Over 60% Slide From All-Time Highs — ‘I Would Take A Shot’",
-        "url": "https://stocktwits.com/news-articles/markets/equity/jim-cramer-google-backed-tera-wulf-is-a-real-good-spec-take-a-shot/cNdh9p8Ra4K"
-      },
-      {
-        "title": "INTC, NVDA Stocks In Focus: Nvidia’s China Setback Reportedly Opens A $20B Door For Intel",
-        "url": "https://stocktwits.com/news-articles/markets/equity/intc-nvda-stocks-in-focus-nvidia-china-setback-opens-20-billion-door-for-intel/cNdh9X2Ra4g"
-      },
-      {
-        "title": "KEEL, CIFR, CORZ, GEMI, CLSK, RIOT — Keefe Bruyette Turns Cautious On Crypto Stocks, Slashes Price Targets As Quantum Fears Cloud 2027 Outlook",
-        "url": "https://stocktwits.com/news-articles/markets/equity/keel-cifr-corz-gemi-clsk-riot-keefe-bruyette-quantum-ai-btc/cNdhJltRa4X"
-      },
-      {
-        "title": "Nvidia’s Jensen Huang Backs Open Model Cybersecurity As OpenAI Builds Its Own AI Stack — ‘Should Be Defended By Swarms Of Free Models’",
-        "url": "https://stocktwits.com/news-articles/markets/equity/nvidia-jensen-huang-open-weight-models-cybersecurity-open-ai/cNdhJ3BRa4Q"
-      },
-      {
-        "title": "MU, NVDA, AMD In Spotlight As Beth Kindig Warns Next-Gen AI Memory Could Worsen DRAM Shortage",
-        "url": "https://stocktwits.com/news-articles/markets/equity/mu-nvda-amd-beth-kindig-next-gen-ai-memory-worsen-dram-shortage/cNdhIOaRa4B"
-      },
-      {
-        "title": "Dan Ives Sees A March 2027 Tech Recovery, But 3 Things Need To Go Right First — Jim Cramer Says NVDA, ORCL Are Already Turning The Tide",
-        "url": "https://stocktwits.com/news-articles/markets/equity/dan-ives-march-2027-tech-recovery-3-things-right-jim-cramer-nvda-orcl-turning-tide/cNdhIPYRa4I"
-      },
-      {
-        "title": "ASTS Stock Gets Another Boost After Big Three Carrier Win As Nokia Pushes FCC To Approve 96-Satellite Broadband Plan",
-        "url": "https://stocktwits.com/news-articles/markets/equity/asts-nokia-ligado-fcc-96-satellite-broadband-plan/cNdhIP9Ra44"
-      },
-      {
-        "title": "Jim Cramer Sees More Upside In CSCO, ANET Stocks After More Than 70% Rally This Year — Why This Strategist Is Buying Cisco For 2027",
-        "url": "https://stocktwits.com/news-articles/markets/equity/jim-cramer-sees-more-upside-in-csco-anet-stocks-after-more-than-70-rally-this-year/cNdh46vRa4E"
       }
     ],
-    "collected": "2026-12-22T16:59:50+00:00"
+    "collected": "2026-12-22T22:13:25+00:00"
   }
 }
