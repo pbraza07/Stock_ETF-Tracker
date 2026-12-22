@@ -8,6 +8,13 @@ on:
     branches: [main]
     paths-ignore:
       - 'data/**'
+      - 'rankfolio/analyst_refresh.json'
+      - 'rankfolio/cnn_facts.json'
+      - 'rankfolio/earnings.json'
+      - 'rankfolio/dividends.json'
+      - 'rankfolio/funds.json'
+      - 'rankfolio/funds_yahoo.json'
+      - 'rankfolio/etf_catalog.json.gz'
       - 'data/macro_snapshots/**'
       - 'data/default_universe.csv'
       - 'data/market_snapshot.csv'
@@ -136,13 +143,6 @@ jobs:
         if: steps.core-rankings.outcome == 'success'
         run: |
           bash scripts/persist_generated_files.sh "data: refresh RankFolio core rankings" data/rankfolio_sector_scores.csv data/top12_recession_history.json data/top12_max_profit_history.json
-
-      - name: Refresh RankFolio dividend data
-        continue-on-error: true
-        run: |
-          python rankfolio/dividends.py
-          python rankfolio/funds.py
-          bash scripts/persist_generated_files.sh "data: refresh RankFolio dividends and holdings" rankfolio/dividends.json rankfolio/funds.json rankfolio/funds_yahoo.json
 
       - name: Update daily Favorite Picks change ledger
         id: favorite-picks-history

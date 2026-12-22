@@ -1,0 +1,51 @@
+name: RankFolio independent reference data refresh
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/rankfolio_reference_data.yml', 'rankfolio/analyst_refresh.py']
+  schedule:
+    - cron: '15 22 * * 1-5'
+      timezone: 'America/New_York'
+permissions:
+  contents: write
+concurrency:
+  group: rankfolio-reference-refresh
+  cancel-in-progress: false
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - dataset: analyst
+            script: analyst_refresh.py
+            files: rankfolio/analyst_refresh.json
+          - dataset: company
+            script: company_facts.py
+            files: rankfolio/cnn_facts.json
+          - dataset: earnings
+            script: company_calendar.py
+            files: rankfolio/earnings.json
+          - dataset: dividends
+            script: dividends.py
+            files: rankfolio/dividends.json
+          - dataset: holdings
+            script: funds.py
+            files: rankfolio/funds.json rankfolio/funds_yahoo.json
+    name: Refresh ${{ matrix.dataset }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - if: matrix.dataset == 'analyst'
+        run: pip install 'yfinance==1.6.0'
+      - run: python rankfolio/${{ matrix.script }}
+      - run: |
+          bash scripts/persist_generated_files.sh "data: refresh RankFolio ${{ matrix.dataset }}" ${{ matrix.files }}

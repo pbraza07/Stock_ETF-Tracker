@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from current_stock_ranks import rank_snapshot
 from company_calendar import calendar, ISSUER
+from analyst_refresh import read_cache, overlay, stamp as analyst_stamp
 from dividends import dividend_data
 from funds import fund_data
 from etf_catalog import public_catalog
@@ -59,6 +60,9 @@ for row in snapshot[snapshot.Type.isin(['Stock', 'ETF'])].fillna('').to_dict('re
                           rating=row.get('Analyst Rating') or 'Not Rated', ratingSource=row.get('Rating Source') or '',
                           ratingDate=row.get('Rating Updated ET') or '', change=number(row['1D']), date=row['Data As Of'], cap=number(row['MarketCap']),
                           returns=[number(row[key]) for key in ('1M','3M','6M','YTD')])
+analyst_cache = read_cache()
+for symbol, stock in stocks.items():
+    overlay(stock, analyst_cache.get('records', {}).get(symbol, {}))
 ranked, date, _ = rank_snapshot(snapshot, 'Sustained momentum')
 leaders = []
 for row in ranked.sort_values(['Sector rank','Score','Symbol'],ascending=[True,False,True]).to_dict('records'):
@@ -197,6 +201,8 @@ data_updates = {
     'catalog': catalog.get('asOf'),
     'drawdownInputs': latest_date([*stock_monthly['observation_dates'].values(), *fund_monthly['observation_dates'].values()]),
     'analystRatings': latest_analyst_stamp('ratingDate'),
+    'analystAttempt': analyst_cache.get('attemptedAt'),
+    'analystCoverage': {kind: {'fresh': sum((datetime.now(ZoneInfo('America/New_York')) - analyst_stamp(stock.get(field,''))).days <= 4 for stock in stocks.values()), 'total': len(stocks)} for kind,field in [('ratings','ratingDate'),('targets','targetDate')]},
     'priceTargets': latest_analyst_stamp('targetDate'),
     'earnings': latest_date(row.get('checked') for row in earnings.values()),
     'company': latest_date(row.get('checked') for row in cnn_facts.values()),

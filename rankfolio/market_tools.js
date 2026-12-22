@@ -639,6 +639,24 @@ function rankingFreshness(value,now=new Date()){
  for(let t=start+86400000;t<=end&&days<3;t+=86400000){if(![0,6].includes(new Date(t).getUTCDay()))days++;}
  return days>=3?{label:'Stale',color:'#dc2626'}:days>=2?{label:'Needs refresh',color:'#b7791f'}:{label:'Current',color:'#16845b'};
 }
+function datasetHealth(label,stamp,stamps){
+ const unavailable={label:'Unavailable',color:'#dc2626'}, stale={label:'Stale',color:'#dc2626'}, current={label:'Current',color:'#16845b'}, warning={label:'Needs refresh',color:'#b7791f'};
+ if(!stamp)return unavailable;
+ if(label==='Analyst refresh attempt')return {label:'Attempt recorded',color:'#b7791f'};
+ if(label==='Nasdaq last attempt')return ['fallback','alternate'].includes(stamps.universeStatus)?{label:'Fallback active',color:'#b7791f'}:rankingFreshness(stamp);
+ if(label==='Annual returns & CAGR'){
+   const year=Number(new Intl.DateTimeFormat('en-US',{year:'numeric',timeZone:'America/New_York'}).format(new Date()));
+   return Number(stamp)===year-1?current:stale;
+ }
+ const value=typeof stamp==='number'?new Date(stamp*1000):stamp;
+ if(!Number.isFinite(new Date(value).getTime()))return unavailable;
+ const windows={'ETF catalog':8,'ETF holdings & allocations':100,'Historical drawdown inputs':40,'Dividends, distributions & yield inputs':8,'Company profiles & reported earnings growth':8,'Earnings calendar':5,'Analyst ratings':5,'Analyst price targets':5};
+ const limit=windows[label];
+ let health=limit?(Date.now()-new Date(value).getTime()>limit*86400000?stale:current):rankingFreshness(value);
+ const coverage=label==='Analyst ratings'?stamps.analystCoverage?.ratings:label==='Analyst price targets'?stamps.analystCoverage?.targets:null;
+ if(coverage?.total&&coverage.fresh<coverage.total*.9&&health.label==='Current')health={label:'Partial coverage',color:'#b7791f'};
+ return health;
+}
 function renderDataUpdates(){
  const stamps=publishedUpdates||data.dataUpdates||{};
  const stocks=Object.entries(data.stocks), funds=Object.entries(data.funds);
@@ -661,8 +679,9 @@ function renderDataUpdates(){
    ['Weekly trading ranges',newestUpdate(instruments.map(([symbol,item])=>(quotes.get(symbol)?.value.weeklyRanges||item.weeklyRanges)?.through)),'Prices through'],
    ['Annual returns & CAGR',data.cagrYear ? String(data.cagrYear) : null,'Latest completed year'],
    ['Historical drawdown inputs',stamps.drawdownInputs,'Latest monthly observation through'],
-   ['Analyst ratings',stamps.analystRatings,'Most recent rating update'],
-   ['Analyst price targets',stamps.priceTargets,'Most recent target update'],
+   ['Analyst ratings',stamps.analystRatings,'Latest verified consensus'+(stamps.analystCoverage?.ratings?' · '+stamps.analystCoverage.ratings.fresh+'/'+stamps.analystCoverage.ratings.total+' recently checked':'')],
+   ['Analyst refresh attempt',stamps.analystAttempt,'Independent provider refresh attempt'],
+   ['Analyst price targets',stamps.priceTargets,'Latest verified target'+(stamps.analystCoverage?.targets?' · '+stamps.analystCoverage.targets.fresh+'/'+stamps.analystCoverage.targets.total+' recently checked':'')],
    ['Company profiles & reported earnings growth',stamps.company,'Most recent successful profile check'],
    ['Earnings calendar',stamps.earnings,'Most recent calendar check'],
    ['Dividends, distributions & yield inputs',newestUpdate(instruments.map(([,item])=>item.dividend?.trailingAsOf)),'Latest trailing payout data through'],
@@ -677,10 +696,9 @@ function renderDataUpdates(){
  const format=value=>!value?'Unavailable':typeof value==='number'?changeTime.format(value*1000):
    /^\d{4}$/.test(value)?value:/^\d{4}-\d{2}-\d{2}$/.test(value)?rankingDate(value):changeTime.format(new Date(value));
  return '<section class="dataUpdates" aria-labelledby="dataUpdatesHeading"><h2 id="dataUpdatesHeading">Data Updates</h2>'+
-   '<p class="small">Quotes are checked about every two minutes while this tab is open and can be delayed. Published dates advance when a new dataset or scan is available. Times are Eastern.</p><dl>'+
+   '<p class="small">Quotes are checked about every two minutes while this tab is open. Server datasets refresh automatically on their own schedules. Dates show verified data, not just attempted refreshes. Times are Eastern.</p><dl>'+
    rows.map(([label,stamp,basis],i)=>{
-     const health=i<8&&label!=='Nasdaq last attempt'?rankingFreshness(stamp):null;
-     const status=label==='Nasdaq last attempt'&&['fallback','alternate'].includes(stamps.universeStatus)?{label:'Fallback active',color:'#b7791f'}:health;
+     const status=datasetHealth(label,stamp,stamps);
      return '<div><dt>'+esc(label)+'<small>'+esc(basis)+'</small></dt><dd>'+esc(format(stamp))+(status?'<small style="display:block;color:'+status.color+';font-weight:700">● '+esc(status.label)+'</small>':'')+'</dd></div>';
    }).join('')+'</dl></section>';
 }

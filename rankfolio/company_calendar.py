@@ -80,13 +80,14 @@ def calendar(symbols, cnn_facts=None):
         for t, result in zip(pending, pool.map(lambda t: lookup(t, today, cnn_by_issuer.get(t)), pending)):
             if result:
                 previous[t] = result
-            elif previous.get(t, {}).get("date", "") < today:
-                previous[t] = {"checked": today}
+            else:
+                previous[t] = {**previous.get(t, {}), "lastAttempt": today}
     return previous
 
 
 if __name__ == "__main__":
     import csv
     with (ROOT.parent / "data/market_snapshot.csv").open() as file:
-        records = calendar(row["Symbol"] for row in csv.DictReader(file) if row["Type"] == "Stock")
+        facts = ROOT / "cnn_facts.json"
+        records = calendar((row["Symbol"] for row in csv.DictReader(file) if row["Type"] == "Stock"), json.loads(facts.read_text()) if facts.exists() else {})
     (ROOT / "earnings.json").write_text(json.dumps(records, sort_keys=True, indent=1) + "\n")

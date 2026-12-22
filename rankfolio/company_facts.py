@@ -114,3 +114,9 @@ def supplement(stocks):
                 profile = {**base.get('profile', {}), **latest.get('profile', {})}
                 cached[symbol] = {**base, **{k: v for k, v in latest.items() if v}, 'profile': profile}
     return cached
+
+if __name__ == '__main__':
+    import csv
+    with (SEED.parent.parent / 'data/market_snapshot.csv').open() as file:
+        symbols = [row['Symbol'] for row in csv.DictReader(file) if row['Type'] == 'Stock']
+    SEED.write_text(json.dumps(supplement(symbols), sort_keys=True, indent=1)+'\n')

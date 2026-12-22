@@ -137,8 +137,15 @@ def fetch_alternate_universe(existing: pd.DataFrame, prior_symbols: set[str]) ->
         prior = previous.get(symbol, {})
         name = row.get("longName") or row.get("shortName") or prior.get("Name") or symbol
         cap = _parse_market_cap(row.get("marketCap"))
+        if symbol and (row.get("currency") != "USD" or row.get("quoteType") != "EQUITY" or cap is None):
+            # Screener responses can omit details; verify missing fields from the exact listing.
+            info = yf.Ticker(row["symbol"]).get_info()
+            if _symbol(info.get("symbol", "")) != symbol:
+                raise RuntimeError(f"Alternate identity mismatch: {symbol}")
+            row = {**row, **{k: v for k, v in info.items() if v is not None}}
+            cap = _parse_market_cap(row.get("marketCap"))
         if not symbol or row.get("currency") != "USD" or row.get("quoteType") != "EQUITY" or cap is None:
-            raise RuntimeError("Unverified stock identity, currency or market capitalization")
+            raise RuntimeError(f"Unverified stock identity, currency or market capitalization: {symbol}")
         if cap <= MIN_MARKET_CAP:
             raise RuntimeError("Alternate screener returned a stock below its market-cap threshold")
         if _looks_like_non_stock(name):

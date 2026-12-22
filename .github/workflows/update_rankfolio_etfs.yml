@@ -2,6 +2,9 @@ name: Refresh RankFolio Yahoo ETF catalog
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/update_rankfolio_etfs.yml']
   schedule:
     - cron: '27 11 * * 6'
 
@@ -24,4 +27,5 @@ jobs:
           cache: pip
       - run: pip install 'yfinance==1.6.0'
       - run: python rankfolio/etf_catalog.py
-      - run: bash scripts/persist_generated_files.sh "data: refresh RankFolio Yahoo ETF catalog" rankfolio/etf_catalog.json.gz
+      - run: |
+          bash scripts/persist_generated_files.sh "data: refresh RankFolio Yahoo ETF catalog" rankfolio/etf_catalog.json.gz
