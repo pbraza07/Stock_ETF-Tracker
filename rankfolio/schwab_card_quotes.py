@@ -7,7 +7,7 @@ import time
 from urllib.error import HTTPError
 
 from broker_settings import PATH as SETTINGS, digest, identity, sql
-from schwab_live_view import number, provider, quotes
+from schwab_live_view import number, provider
 from schwab_market_check import AuthorizationUnavailable, authorized_grant
 
 ORIGIN = 'https://rankfolio.onrender.com'
@@ -76,6 +76,52 @@ def reply(handler, status, payload=None, *, renewed_session=None):
         handler.wfile.write(body)
 
 
+# Only expose an allowlisted set of market fields, never tokens or account data.
+MARKET_FIELDS = {
+    'bid':'bidPrice', 'ask':'askPrice', 'bidSize':'bidSize', 'askSize':'askSize',
+    'volume':'totalVolume', 'open':'openPrice', 'previous':'closePrice',
+    'high':'highPrice', 'low':'lowPrice', 'mark':'mark', 'lastSize':'lastSize',
+    'week52High':'52WeekHigh', 'week52Low':'52WeekLow', 'openInterest':'openInterest',
+    'tick':'tick', 'tickAmount':'tickAmount',
+}
+FUNDAMENTAL_FIELDS = ('marketCap', 'peRatio', 'pegRatio', 'pbRatio', 'eps', 'beta',
+                      'dividendYield', 'dividendAmount', 'avg10DaysVolume',
+                      'avg3MonthsVolume', 'returnOnEquity', 'returnOnAssets',
+                      'grossMargin', 'netProfitMargin', 'debtToEquity', 'currentRatio')
+
+
+def market_fields(quote):
+    result = {label: quote[key] for label, key in MARKET_FIELDS.items()
+              if number(quote.get(key))}
+    status = quote.get('securityStatus')
+    if isinstance(status, str) and len(status) <= 64:
+        result['securityStatus'] = status
+    return result
+
+
+def card_equity_quotes(get, aliases):
+    if not aliases:
+        return {}
+    payload = get('/marketdata/v1/quotes', {
+        'symbols': ','.join(aliases), 'fields': 'quote,fundamental'})
+    output = {}
+    now = time.time()*1000
+    for key, ticker in aliases.items():
+        data = payload.get(key) or {}
+        quote = data.get('quote') or {}
+        fundamental = data.get('fundamental') or {}
+        price, change, stamp = (quote.get(k) for k in ('lastPrice', 'netPercentChange', 'quoteTime'))
+        realtime = data.get('realtime')
+        output[ticker] = dict(
+            price=price if number(price) and price > 0 else None,
+            change=change if number(change) else None,
+            at=stamp if type(stamp) is int and 0 < stamp <= now+5000 else None,
+            realtime=realtime if type(realtime) is bool else None,
+            market=market_fields(quote),
+            fundamentals={key: fundamental[key] for key in FUNDAMENTAL_FIELDS if number(fundamental.get(key))})
+    return output
+
+
 def future_quotes(get, symbols):
     """Read the provider's active futures quotes, never a public fallback."""
     payload = get('/marketdata/v1/quotes', {
@@ -114,7 +160,7 @@ def future_quotes(get, symbols):
         output[root] = dict(price=price, previous=previous, low=low, high=high,
                             change=100*(price/previous-1) if price and previous else None,
                             at=stamp, realtime=realtime if type(realtime) is bool else None,
-                            contract=symbol)
+                            contract=symbol, market=market_fields(quote))
     return output
 
 
@@ -144,7 +190,7 @@ def snapshot(handler):
         get = provider(access_token)
         future_symbols = set(symbols) & FUTURES
         aliases = {symbol.replace('-','/'):symbol for symbol in sorted(set(symbols)-FUTURES)}
-        result = quotes(get,aliases) if aliases else {}
+        result = card_equity_quotes(get,aliases)
         if future_symbols:
             try:
                 result.update(future_quotes(get,future_symbols))

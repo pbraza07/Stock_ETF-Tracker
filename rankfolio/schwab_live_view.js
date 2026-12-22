@@ -77,13 +77,29 @@ function renderActivity(activity) {
   element('accountStatus').textContent = activity
     ? activity.positions.length+' positions · '+activity.orders.length+' recent orders (up to 100 over seven days)'
     : 'Schwab account activity is temporarily unavailable.';
-  fill('positions',(activity?.positions||[]).map(row=>[row.symbol,row.long??'—',row.short??'—']),
-    activity?'No positions.':'Positions unavailable.',3);
+  const balances=element('balances');
+  balances.replaceChildren();
+  const fields=[['Liquidation value','liquidationValue'],['Account equity','equity'],
+    ['Cash balance','cashBalance'],['Cash available to trade','cashAvailableForTrading'],
+    ['Settled cash','settledCash'],['Buying power','buyingPower'],['Available funds','availableFunds'],
+    ['Maintenance requirement','maintenanceRequirement'],['Margin balance','marginBalance']];
+  for(const [label,key] of fields){
+    const value=activity?.balances?.[key];
+    if(!Number.isFinite(value))continue;
+    const card=document.createElement('div'),caption=document.createElement('small'),amount=document.createElement('strong');
+    caption.textContent=label;amount.textContent=dollars(value);card.append(caption,amount);balances.append(card);
+  }
+  fill('positions',(activity?.positions||[]).map(row=>[row.symbol,row.long??'—',row.short??'—',
+    dollars(row.averagePrice),dollars(row.marketValue),dollars(row.openProfit),dollars(row.dayProfit),
+    dollars(row.maintenance)]), activity?'No positions.':'Positions unavailable.',8);
   fill('orders',(activity?.orders||[]).map(row=>[
     when(Date.parse(row.enteredAt)),
     row.legs.map(leg=>[leg.side,leg.quantity,leg.symbol].filter(value=>value!=null).join(' ')).join(' / ')||'—',
-    row.status||'—',row.filled??'—',row.rankfolio?'Matched':'—'
-  ]),activity?'No recent orders.':'Orders unavailable.',5);
+    row.status||'—',row.filled??'—',row.rankfolio?'Matched':'—',row.type||'—',dollars(row.limit),
+    row.remaining??'—',row.duration||'—',(row.fills||[]).map(fill=>
+      [fill.quantity??'—',dollars(fill.price),when(Date.parse(fill.at))].join(' · ')).join(' / ')||'—',
+    when(Date.parse(row.closedAt))
+  ]),activity?'No recent orders.':'Orders unavailable.',11);
 }
 
 async function load() {
