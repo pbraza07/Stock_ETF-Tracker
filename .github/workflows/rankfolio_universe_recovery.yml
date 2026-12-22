@@ -1,0 +1,28 @@
+name: RankFolio verified universe recovery
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/rankfolio_universe_recovery.yml']
+permissions:
+  contents: write
+concurrency:
+  group: rankfolio-universe-recovery
+  cancel-in-progress: false
+jobs:
+  recover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: pip install pandas requests 'yfinance==1.6.0'
+      - run: python scripts/update_universe.py --alternate-only
+      - run: |
+          bash scripts/persist_generated_files.sh "data: verified stock membership recovery" data/default_universe.csv data/universe_metadata.json data/universe_change_history.json

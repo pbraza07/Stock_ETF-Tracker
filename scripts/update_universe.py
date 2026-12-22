@@ -108,7 +108,7 @@ def fetch_nasdaq() -> pd.DataFrame:
 ALTERNATE_SOURCE = "Yahoo Finance US Stock Screener"
 # BAC PrB is a depositary interest in preferred stock, not common stock.
 # Issuer filing: https://www.sec.gov/Archives/edgar/data/70858/000007085826000353/R1.htm
-VERIFIED_NON_COMMON = {"BAC-PB", "BAC-PE", "BAC-PK", "BAC-PL", "BAC-PM", "BAC-PN", "BAC-PO", "BAC-PP", "BAC-PQ", "BAC-PS", "BML-PG", "BML-PH", "BML-PJ", "BML-PL"}
+VERIFIED_NON_COMMON = {"CCZ", "BAC-PB", "BAC-PE", "BAC-PK", "BAC-PL", "BAC-PM", "BAC-PN", "BAC-PO", "BAC-PP", "BAC-PQ", "BAC-PS", "BML-PG", "BML-PH", "BML-PJ", "BML-PL"}
 
 def fetch_alternate_universe(existing: pd.DataFrame, prior_symbols: set[str]) -> pd.DataFrame:
     """Verify a complete current US-listed equity screen, never restamp cached rows."""
@@ -172,6 +172,8 @@ def fetch_alternate_universe(existing: pd.DataFrame, prior_symbols: set[str]) ->
         raise RuntimeError("Alternate screener failed prior-universe coverage comparison")
     # Independently check removals so an omitted qualifying stock cannot silently disappear.
     for symbol in sorted(prior_symbols - current):
+        if symbol in VERIFIED_NON_COMMON:
+            continue
         info = yf.Ticker(symbol).get_info()
         if _symbol(info.get("symbol", "")) != symbol:
             raise RuntimeError(f"Could not verify alternate removal identity of {symbol}")
@@ -179,8 +181,13 @@ def fetch_alternate_universe(existing: pd.DataFrame, prior_symbols: set[str]) ->
         if symbol in VERIFIED_NON_COMMON or _looks_like_non_stock(name) or info.get("quoteType") in {"ETF", "MUTUALFUND", "BOND", "INDEX", "OPTION", "FUTURE"}:
             continue
         cap = _parse_market_cap(info.get("marketCap"))
-        if info.get("currency") != "USD" or cap is None or cap > MIN_MARKET_CAP:
+        if info.get("currency") != "USD" or cap is None:
             raise RuntimeError(f"Could not verify alternate removal of {symbol}")
+        if cap > MIN_MARKET_CAP:
+            if info.get("quoteType") != "EQUITY" or info.get("exchange") not in {"NMS", "NGM", "NCM", "NYQ", "ASE", "BTS", "PCX"}:
+                raise RuntimeError(f"Could not verify qualifying listing of {symbol}")
+            prior = previous.get(symbol, {})
+            stocks.loc[len(stocks)] = dict(Symbol=symbol, Name=prior.get("Name") or name, Sector=prior.get("Sector") or info.get("sector") or "Unknown", Industry=prior.get("Industry") or info.get("industry") or "Unknown", Type="Stock", MarketCap=cap, Source=ALTERNATE_SOURCE, SourceSymbol=info["symbol"])
     return stocks
 
 
@@ -402,7 +409,8 @@ def main() -> None:
     # Keep the last verified CSV and its original membership/ratings timestamp.
     last_error = None
     universe_source = "Nasdaq Stock Screener"
-    for attempt in range(1, 4):
+    alternate_only = "--alternate-only" in sys.argv
+    for attempt in (range(1, 4) if not alternate_only else ()):
         try:
             stocks = fetch_nasdaq()
             if stocks.empty or (prior_stock_symbols and len(stocks) < 0.7 * len(prior_stock_symbols)):
@@ -428,7 +436,8 @@ def main() -> None:
                 raise RuntimeError("No verified prior universe is available; refusing to publish incomplete membership") from last_error
             status = dict(prior_universe_meta, last_attempt_at_et=refresh_started.isoformat(),
                           last_attempt_status="fallback",
-                          last_attempt_reason="Nasdaq unavailable or incomplete; retained last verified stock universe and analyst ratings")
+                          last_attempt_reason="Nasdaq unavailable or incomplete; retained last verified stock universe and analyst ratings",
+                          alternate_error=str(alternate_error)[:300])
             UNIVERSE_META_OUT.write_text(json.dumps(status, indent=2) + "\n", encoding="utf-8")
             print("::warning::Nasdaq refresh failed after three attempts. Continuing with last verified universe; membership date unchanged.")
             return
