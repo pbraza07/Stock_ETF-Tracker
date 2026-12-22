@@ -43,11 +43,11 @@ const criteria = [
  'Recession Resilience weights defense during stress (30%), smaller drawdowns (20%), recovery (15%), bear-market projections (15%), consistency (10%), current strength (5%) and profitability (5%). High risk and gaps in stress or recovery evidence reduce the score.',
  'Profit Potential weights historical returns (25%), median projected return (20%), recent returns (15%), the 75th-percentile projected return (15%), fundamentals (10%), consistency (5%), relative strength (5%) and downside quality (5%). Excessive risk reduces the score.'
 ];
-function targetMetrics(stock){
- const price=stock.price,targets=stock.targets||{};
+function targetMetrics(stock,price=stock.price){
+ const targets=stock.targets||{};
  const {low,average,high}=targets;
- const upside=price>0&&average>0?(average/price-1)*100:null;
- const difference=price>0&&low>0?price-low:null;
+ const upside=Number.isFinite(price)&&price>0&&average>0?(average/price-1)*100:null;
+ const difference=Number.isFinite(price)&&price>0&&low>0?price-low:null;
  return {price,low:low>0?low:null,average,high,upside,difference};
 }
 function formatScore(value){return Number.isFinite(value)?value+'/100':'—'}
@@ -385,12 +385,13 @@ function renderSchwabCards(symbols){
  for(const symbol of symbols){
    if(symbol.startsWith('/')){refreshFutureDisplay(symbol.slice(1));continue}
    for(const node of document.querySelectorAll('[data-quote="'+symbol+'"]'))node.innerHTML=stockQuoteLine(symbol);
+   refreshTargetReference(symbol);
  }
  const hero=$('detail').querySelector('[data-schwab-card-quote]');
  const quote=schwabCard(selected);
  if(hero&&quote){
    hero.innerHTML='<p class="muted">'+esc(schwabCardStamp(quote))+'</p><div class="headline"><div>Schwab price<div class="price">'+
-     money(quote.price)+'</div></div><div>Day change<br>'+pill(pct(quote.change),quote.change)+'</div></div>';
+     money(stockPriceReference(selected).price,stockPriceReference(selected).currency)+'</div></div><div>Day change<br>'+pill(pct(quote.change),quote.change)+'</div></div>';
  }
 }
 async function refreshSchwabCards(symbols){
@@ -435,16 +436,23 @@ async function refreshSchwabCards(symbols){
  }
 }
 
+function stockPriceReference(symbol){
+ const d=instrument(symbol),q=quotes.get(symbol)?.value,privateQuote=schwabCard(symbol);
+ const price=privateQuote?privateQuote.price:q?.price??d.price;
+ return {price:Number.isFinite(price)&&price>0?price:null,
+   currency:privateQuote?'USD':q?.currency||d.settled?.currency||'USD',
+   stamp:privateQuote?schwabCardStamp(privateQuote):q?changeTime.format(new Date(q.time*1000))+' · Regular session · May be delayed':snapshotLabel(d)};
+}
 function stockQuoteLine(symbol){
  const d=instrument(symbol),q=quotes.get(symbol)?.value;
  const privateQuote=schwabCard(symbol);
  const change=privateQuote?privateQuote.change:q?(q.prev>0?100*(q.price/q.prev-1):null):d.change;
- const stamp=privateQuote?schwabCardStamp(privateQuote):q?changeTime.format(new Date(q.time*1000))+' · Regular session · May be delayed':snapshotLabel(d);
+ const {price,currency,stamp}=stockPriceReference(symbol);
  const earnings=nextEarnings(d);
  const date=earnings?rankingDate(earnings.date):'Unavailable';
  const status=earnings?.status;
  const earningsBadge=d.kind==='ETF'?'':'<span class="cardEarnings"><small>Next earnings</small><strong>'+esc(date)+'</strong>'+(status?'<small>'+esc(status)+'</small>':'')+'</span>';
- return '<span class="stockQuoteSummary"><span class="prices"><b class="price">'+money(privateQuote?privateQuote.price:q?.price??d.price,privateQuote?'USD':q?.currency||d.settled?.currency||'USD')+'</b>'+pill(pct(change),change)+'</span><span class="cardCalendar">'+dividendCard(d)+earningsBadge+'</span></span><span class="small">'+esc(stamp)+'</span>'+cagrCard(d);
+ return '<span class="stockQuoteSummary"><span class="prices"><b class="price">'+money(price,currency)+'</b>'+pill(pct(change),change)+'</span><span class="cardCalendar">'+dividendCard(d)+earningsBadge+'</span></span><span class="small">'+esc(stamp)+'</span>'+cagrCard(d);
 }
 function detailVisible(){
  return !sectorsOpen&&(!settingsOpen||gradeHistoryStock)&&!fxOpen&&!changesOpen&&(!matchMedia('(max-width:760px)').matches||document.body.classList.contains('detail-open'));
@@ -485,6 +493,7 @@ async function refreshQuote(symbol){
      if(kind&&previousScore!==optionEvaluation(symbol,kind)?.score)refreshGradeOrder(symbol);
      else if(data.stocks[symbol])renderStrategyBoxes(symbol);
      for(const el of document.querySelectorAll('[data-quote="'+symbol+'"]'))el.innerHTML=stockQuoteLine(symbol);
+     if(data.stocks[symbol])refreshTargetReference(symbol);
      refreshWeeklyRanges(symbol);
      if(detailVisible()&&!futuresDetailActive()&&selected===symbol&&companyView==='overview')detail();
    }
@@ -598,7 +607,7 @@ function update(){
  visible=pool.filter(r=>!query||(r.symbol+' '+name(r.symbol)+(etfsOpen?' '+(data.funds[r.symbol]?.exchange||''):'')).toLowerCase().includes(query));
  if(entryFilterEnabled())visible=visible.filter(row=>entryResult(row.symbol).state===$('entryStatus').value);
  controls.querySelector('summary').textContent=etfsOpen?'About ETF data':'How stocks are ranked';
- $('rankGuide').textContent=etfsOpen?'ETF listings are quoted in U.S. dollars and grouped by fund category. The 10-year return sort uses the annualized return shown on the card. ETF prices, historical returns and available fund data are sourced from Yahoo Finance. Distribution yield uses the reported yield when available, with trailing distributions divided by snapshot price as a fallback. Missing values appear last.':criteria[mode]+' '+ 'All tracked sector stocks are included. '+'Each badge shows the selected model’s score rank within the selected sector scope. Sorting, searching and opening the watchlist preserve that rank. Daily return sorts the dated MarketScope snapshot’s one-day total return, highest or lowest first. Target sorts use the dated snapshot price and analyst targets. The 10-year return sort uses the annualized return shown on the card. Dividend yield uses trailing 12-month cash distributions divided by the snapshot price. Dividend ex-date sorts use the next announced ex-date or the latest reported ex-date. Equal values are ordered by ticker. Missing values appear last.';
+ $('rankGuide').textContent=etfsOpen?'ETF listings are quoted in U.S. dollars and grouped by fund category. The 10-year return sort uses the annualized return shown on the card. ETF prices, historical returns and available fund data are sourced from Yahoo Finance. Distribution yield uses the reported yield when available, with trailing distributions divided by snapshot price as a fallback. Missing values appear last.':criteria[mode]+' '+ 'All tracked sector stocks are included. '+'Each badge shows the selected model’s score rank within the selected sector scope. Sorting, searching and opening the watchlist preserve that rank. Daily return sorts the dated MarketScope snapshot’s one-day total return, highest or lowest first. Target-based sorting uses the dated snapshot price for consistent whole-universe ranking; card target comparisons use the displayed quote. The 10-year return sort uses the annualized return shown on the card. Dividend yield uses trailing 12-month cash distributions divided by the snapshot price. Dividend ex-date sorts use the next announced ex-date or the latest reported ex-date. Equal values are ordered by ticker. Missing values appear last.';
  if(!visible.some(r=>r.symbol===selected))selected=visible[0]?.symbol||'';
  $('heading').textContent=watch?(etfsOpen?'ETF Watchlist':'Watchlist'):(etfsOpen?'ETFs':'Top Stocks Today');
  $('stamp').textContent=etfsOpen?
@@ -613,7 +622,7 @@ function update(){
  const s=r.symbol,d=instrument(s);
  const expanded=expandedRanges.has(s);
  if(d.kind==='ETF')return fundCard(s,d,expanded);
- return '<div class="card '+(s===selected?'active':'')+'"><div class="stockCardHeading"><button class="stockHeadingLink" data-open="'+esc(s)+'"><span class="rank" title="'+modelNames[mode]+' model rank">'+(r.rank?'#'+r.rank:'—')+'</span>'+logo(s)+'<span class="company">'+esc(name(s))+'</span></button><div class="stockTickerLine"><button class="ticker stockTickerLink" data-open="'+esc(s)+'">'+esc(s)+'</button>'+entryBadge(s)+'<span class="ticker">'+esc(r.sector)+'</span></div><span data-signal="'+esc(s)+'">'+cardSignal(signalCache.get(s)?.value,s)+'</span></div><button class="open stockQuoteButton" aria-label="Open '+esc(name(s))+' overview" data-open="'+esc(s)+'"><span data-quote="'+esc(s)+'">'+stockQuoteLine(s)+'</span></button><div data-weekly-ranges="'+esc(s)+'">'+rollingRanges(d,quotes.get(s)?.value,expanded)+'</div><div class="cardResearch"><span data-scorecard="'+esc(s)+'">'+scoreBox(s)+'</span><span class="card-facts">'+analystBadge(d)+'<span class="cap-chip">Market cap <b>'+esc(d.cap>0?compactDollars.format(d.cap):'—')+'</b></span></span>'+targetTiles(d)+'<span class="small">Targets and ranking use '+money(d.price)+' snapshot · '+esc(d.date||'unavailable')+'</span><span class="driver"><b>Ranking driver</b> · '+esc(driver(r))+'</span></div>'+strategyBoxes(s)+save(s)+'</div>'
+ return '<div class="card '+(s===selected?'active':'')+'"><div class="stockCardHeading"><button class="stockHeadingLink" data-open="'+esc(s)+'"><span class="rank" title="'+modelNames[mode]+' model rank">'+(r.rank?'#'+r.rank:'—')+'</span>'+logo(s)+'<span class="company">'+esc(name(s))+'</span></button><div class="stockTickerLine"><button class="ticker stockTickerLink" data-open="'+esc(s)+'">'+esc(s)+'</button>'+entryBadge(s)+'<span class="ticker">'+esc(r.sector)+'</span></div><span data-signal="'+esc(s)+'">'+cardSignal(signalCache.get(s)?.value,s)+'</span></div><button class="open stockQuoteButton" aria-label="Open '+esc(name(s))+' overview" data-open="'+esc(s)+'"><span data-quote="'+esc(s)+'">'+stockQuoteLine(s)+'</span></button><div data-weekly-ranges="'+esc(s)+'">'+rollingRanges(d,quotes.get(s)?.value,expanded)+'</div><div class="cardResearch"><span data-scorecard="'+esc(s)+'">'+scoreBox(s)+'</span><span class="card-facts">'+analystBadge(d)+'<span class="cap-chip">Market cap <b>'+esc(d.cap>0?compactDollars.format(d.cap):'—')+'</b></span></span>'+'<div data-target-reference="'+esc(s)+'">'+targetReferenceMarkup(s)+'</div><span class="driver"><b>Ranking driver</b> · '+esc(driver(r))+'</span></div>'+strategyBoxes(s)+save(s)+'</div>'
  }).join('')||'<p class="empty">'+(etfsOpen?(watch?'Save an ETF with its bookmark to see it here, or clear your filters.':'No ETFs match these filters.'):watch&&![...saved].some(s=>data.stocks[s]||s.startsWith('/'))?'Save a stock or futures contract with its bookmark to see it here.':entryFilterEnabled()?entryResultNote():!rows.length?'No completed MarketScope run is available for this ranking.':'No stocks match these filters.')+'</p>';
  if(watch&&!etfsOpen&&!entryFilterEnabled()){
    const roots=Object.keys(futureNames).filter(root=>saved.has('/'+root)&&sector==='All sectors'&&('/'+root+' '+futureNames[root]).toLowerCase().includes(query));
@@ -641,14 +650,23 @@ function analystBadge(stock){
  return '<span class="analyst '+tone+'" title="'+esc([displayedSource(stock.ratingSource),stock.ratingDate].filter(Boolean).join(' · '))+'">Analyst · '+label+'</span>';
 }
 const compactDollars=rankfolioFormatter(Intl.NumberFormat,{style:'currency',currency:'USD',notation:'compact',maximumFractionDigits:2});
-function targetTiles(stock){
- const {price,low,average,high,upside,difference}=targetMetrics(stock);
+function targetTiles(stock,referencePrice){
+ const {price,low,average,high,upside,difference}=targetMetrics(stock,referencePrice);
  const box=(label,value,tone='flat')=>'<span class="card-stat '+tone+'"><small>'+label+'</small><strong>'+esc(value)+'</strong></span>';
  const targetBox=(label,value)=>box(label,value>0?money(value):'—',performanceTone(value>0&&price>0?value-price:null));
  const spread=difference===null?'—':(difference>0?'+':'')+money(difference);
  return '<span class="target-grid" title="'+esc([displayedSource(stock.targetSource),stock.targetDate].filter(Boolean).join(' · '))+'">'+
    targetBox('Low target',low)+targetBox('Average target',average)+targetBox('High target',high)+
    box('Avg. target upside',pct(upside),performanceTone(upside))+box('Price − low target',spread,performanceTone(difference))+'</span>';
+}
+function targetReferenceMarkup(symbol){
+ const {price,currency,stamp}=stockPriceReference(symbol);
+ const label=price===null?'Target reference unavailable · '+stamp:'Targets use '+money(price,currency)+' · '+stamp;
+ return targetTiles(instrument(symbol),price)+'<p class="small">'+esc(label)+'</p>';
+}
+function refreshTargetReference(symbol){
+ if(!data.stocks[symbol])return;
+ for(const node of document.querySelectorAll('[data-target-reference="'+symbol+'"]'))node.innerHTML=targetReferenceMarkup(symbol);
 }
 function financialTiles(stock,future=false){
  const metric=(label,value,tone)=>'<div class="metric '+tone+'"><small>'+label+'</small><strong>'+value+'</strong></div>';
@@ -1124,15 +1142,14 @@ function detail(){
  const cc=settled.prev>0?(settled.close/settled.prev-1)*100:null;
  const today=new Intl.DateTimeFormat('en-CA',{timeZone:d.settled.tz,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
  const tile=(label,value,date='',tone='')=>'<div class="tile '+tone+'"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong><small>'+esc(date)+'</small></div>';
- const targets=fund?'':'<section aria-label="Analyst price targets">'+targetTiles(d)+
-   '<p class="small">Targets use '+money(d.price)+' snapshot · '+esc(d.date||'unavailable')+'</p></section>';
- const privateQuote=schwabCard(s);
+ const targets=fund?'':'<section aria-label="Analyst price targets" data-target-reference="'+esc(s)+'">'+targetReferenceMarkup(s)+'</section>';
+ const privateQuote=schwabCard(s), reference=stockPriceReference(s);
  const schwabQuote=fund?'':'<div data-schwab-connection>'+schwabConnectionLink()+'</div>';
  const quoteHero=privateQuote?'<div data-schwab-card-quote><p class="muted">'+esc(schwabCardStamp(privateQuote))+
-   '</p><div class="headline"><div>Schwab price<div class="price">'+money(privateQuote.price)+
+   '</p><div class="headline"><div>Schwab price<div class="price">'+money(reference.price,reference.currency)+
    '</div></div><div>Day change<br>'+pill(pct(privateQuote.change),privateQuote.change)+'</div></div></div>':
    '<p class="muted">'+esc(q?q.status+' · '+q.trade+' '+fmtTime(q.time)+' ET · regular-session quote · May be delayed':snapshotLabel(d))+
-   '</p><div class="headline"><div>'+(q?'Current price':'Snapshot price')+'<div class="price">'+money(q?.price??d.price,currency)+
+   '</p><div class="headline"><div>'+(q?'Current price':'Snapshot price')+'<div class="price">'+money(reference.price,reference.currency)+
    '</div></div><div>'+(q?'Day change':'1D total return')+'<br>'+
    pill(q?(delta!==null?((delta>0?'+':'')+money(delta,currency)+' ('+pct(move)+')'):'—'):pct(d.change),q?delta:d.change)+'</div></div>';
  const common=companyHeader+quoteHero+schwabQuote+'<div class="tiles">'+tile('Previous close',money(settled.prev,currency),settled.prevDate)+
