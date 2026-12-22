@@ -1,0 +1,20 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),vm=require('node:vm');
+const source=fs.readFileSync(__dirname+'/app.js','utf8');
+const fn=source.slice(source.indexOf('function v3Research('),source.indexOf('function v3ResearchMarkup('));
+const now=Date.now(),frameNames=['1H','1D','30M','15M','1W','1Mo'];
+const entryWeights=Object.fromEntries(frameNames.map((n,i)=>[n,[25,25,20,15,10,5][i]]));
+const readings=Object.fromEntries(frameNames.map(n=>[n,{score:80,time:now/1000,components:{'Relative volume':80}}]));
+readings['15M'].entry={expires:now/1000+60,expected:Object.fromEntries(frameNames.map(n=>[n,now/1000-1])),
+ entryChecks:{atrPct:2,roomPct:2,market:{SPY:true,QQQ:true,XLK:true},sectorETF:'XLK'}};
+const ctx={publishedScores:{TEST:readings},entryWeights,schwabCardProblem:''};vm.createContext(ctx);vm.runInContext(fn,ctx);
+const quote={realtime:true,at:now,market:{bid:100,ask:100}};
+assert.equal(ctx.v3Research('TEST',quote,now).score,88);
+assert.equal(ctx.v3Research('TEST',{...quote,realtime:false},now).score,null);
+assert.equal(ctx.v3Research('TEST',{...quote,at:now-121000},now).score,null);
+assert.equal(ctx.v3Research('TEST',{...quote,market:{bid:101,ask:100}},now).score,null);
+readings['15M'].components['Relative volume']=null;
+assert.equal(ctx.v3Research('TEST',quote,now).score,null);
+assert.equal(ctx.v3Research('UNKNOWN',quote,now).score,null);
+console.log('V3 research tests passed');

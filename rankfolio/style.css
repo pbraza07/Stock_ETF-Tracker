@@ -263,3 +263,21 @@ button.entryBadge::after{content:'›';padding-left:5px;font-size:.9rem}
 #sectorHoldingsTable th small{display:block;max-width:17ch;overflow:hidden;text-overflow:ellipsis;font-weight:400}
 .sectorMethod p{margin-top:8px}
 @media(max-width:680px){footer nav{overflow-x:auto}footer nav button{width:auto;flex:1 0 52px}}
+
+/* Four task-oriented destinations; no horizontal navigation scrolling. */
+.rf-nav-shell{position:relative;isolation:isolate}
+.rf-nav-shell nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));overflow:visible}
+.rf-nav-shell nav button{width:100%;min-width:0;min-height:58px;padding:6px 2px;font-size:.8rem;line-height:1.15}
+.rf-nav-shell nav button.rf-current{color:light-dark(#00695f,#91d2d3);font-weight:800}
+.rf-nav-shell nav button.rf-current::after{content:"";position:absolute;bottom:0;width:36px;height:3px;border-radius:4px;background:#008078}
+.rf-nav-panel{position:absolute;z-index:12;bottom:100%;left:8px;right:8px;padding:14px;border-radius:16px;border:1px solid light-dark(#c2d3d2,#546474);background:light-dark(#fff,#202b38);box-shadow:0 -6px 30px #0003;max-height:60dvh;overflow:auto}
+.rf-nav-panel[hidden],.rf-nav-panel section[hidden]{display:none}
+.rf-nav-panel section{display:grid;gap:6px}
+.rf-nav-panel h2{font-size:1rem;margin:0 0 4px}
+.rf-nav-panel button,.rf-nav-panel a{display:flex;align-items:center;min-height:44px;border-radius:8px;text-align:left;padding:10px 12px;text-decoration:none;color:inherit;background:light-dark(#eef5f4,#2d3947);font-weight:600}
+.rf-nav-panel [aria-current=page]{color:light-dark(#00695f,#91d2d3);border:1px solid #008078}
+.rf-market-details{border:1px solid light-dark(#cbdad8,#546474);border-radius:11px;margin:10px 0;padding:0 8px}
+.rf-market-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0 12px}
+.rf-market-metrics div{background:light-dark(#f0f6f5,#2b3745);padding:9px;border-radius:8px;min-width:0}
+.rf-market-metrics dt{font-size:.78rem;color:light-dark(#53636b,#c6d1de)}
+.rf-market-metrics dd{margin:3px 0 0;font-weight:750;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}

@@ -1,6 +1,19 @@
 'use strict';
 
 const rankfolioTranslations = new Map(`
+Markets|Mercados
+Watchlists|Listas de acompanhamento
+Stock Watchlist|Lista de ações
+Signals|Sinais
+Signals & performance|Sinais e desempenho
+Account|Conta
+Account & settings|Conta e configurações
+Schwab portfolio & orders|Carteira e ordens Schwab
+Schwab market data & fundamentals|Dados de mercado e fundamentos Schwab
+Schwab quote details|Detalhes da cotação Schwab
+V3 strategy research|Pesquisa da estratégia V3
+Insufficient fresh evidence|Dados recentes insuficientes
+
 Trading settings|Configurações de negociação
 Broker disconnected · Live orders unavailable|Corretora desconectada · Ordens reais indisponíveis
 Size each order by|Dimensionar cada ordem por
