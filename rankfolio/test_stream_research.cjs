@@ -1,0 +1,12 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const code=fs.readFileSync(__dirname+'/app.js','utf8'),ctx=vm.createContext({Number,Date});
+vm.runInContext(code.slice(code.indexOf('function mergeStreamQuote'),code.indexOf('async function refreshSchwabStream')),ctx);
+const now=1700000000000,prev={price:100,at:now-1000,realtime:true,market:{previous:100}};
+const row={realtime:true,price:101,at:now,quoteAt:now,bid:100.9,ask:101.1};
+let r=ctx.mergeStreamQuote(prev,row,now);
+assert.equal(r.price,101);assert.equal(r.market.bid,100.9);assert.ok(Math.abs(r.change-1)<1e-9);
+assert.equal(ctx.mergeStreamQuote({...prev,realtime:false},row,now),null);
+assert.equal(ctx.mergeStreamQuote(prev,{...row,at:now-180000},now),null);
+assert.equal(ctx.mergeStreamQuote(prev,{...row,at:now-2000},now),null);
+assert.equal(ctx.mergeStreamQuote(prev,{...row,quoteAt:now-180000},now).market.bid,null);
+console.log('Stream merge tests passed');
