@@ -157,7 +157,7 @@ def scan(owner,get,readings,catalog,now,regular):
                 continue
             score,ask,qt=verified
             candidates.append(dict(symbol=symbol,sector=catalog[symbol].get('sector'),barAt=bar,
-                baseScore=base,score=score,quoteAt=qt,publishedAt=stamp,entryAt=(stamp//300+1)*300,
+                baseScore=base,score=score,scores={f:readings[symbol][f]['score'] for f in WEIGHTS},quoteAt=qt,publishedAt=stamp,entryAt=(stamp//300+1)*300,
                 entryRules=RULE,invalidation=level,profitStrategy='daily',
                 profitExitPrice=ask*1.01,reference=ask))
         stage(owner,candidates)

@@ -115,6 +115,12 @@ def model(row, bars, daily, *, partial=False):
         return dict(output, reason='entry-bar')
     entry = prices[entered][0]
     output.update(entry=entry, entryAt=entered)
+    if row['cohort']=='v3-paper':
+        observed=[(stamp,prices[1]) for stamp,prices in bars if stamp>=entered]
+        if observed:
+            peak_at,peak=max(observed,key=lambda item:item[1])
+            output.update(peakReturn=net_return(entry,peak),
+                peakDate=datetime.fromtimestamp(peak_at,EASTERN).date().isoformat())
     rule = row.get('profitStrategy')
     if rule == 'daily':
         entry_day = datetime.fromtimestamp(entered,EASTERN).date()
