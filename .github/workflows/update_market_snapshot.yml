@@ -130,12 +130,12 @@ jobs:
         continue-on-error: true
         env:
           MARKETSCOPE_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python scripts/update_top12_rankings.py
+        run: python scripts/update_top12_rankings.py --local-only
 
       - name: Persist RankFolio core ranking scores
         if: steps.core-rankings.outcome == 'success'
         run: |
-          bash scripts/persist_generated_files.sh "data: refresh RankFolio core rankings" data/rankfolio_sector_scores.csv
+          bash scripts/persist_generated_files.sh "data: refresh RankFolio core rankings" data/rankfolio_sector_scores.csv data/top12_recession_history.json data/top12_max_profit_history.json
 
       - name: Refresh RankFolio dividend data
         continue-on-error: true

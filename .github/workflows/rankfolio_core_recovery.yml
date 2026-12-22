@@ -1,0 +1,41 @@
+name: Recover RankFolio core rankings
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/rankfolio_core_recovery.yml'
+permissions:
+  contents: write
+concurrency:
+  group: rankfolio-core-recovery
+  cancel-in-progress: false
+jobs:
+  recover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Require a recently rebuilt market snapshot
+        run: |
+          python - <<'PY'
+          import json
+          from datetime import datetime, timezone
+          from pathlib import Path
+          meta=json.loads(Path('data/snapshot_metadata.json').read_text())
+          stamp=datetime.fromisoformat(meta['updated_at_et'])
+          assert 0 <= (datetime.now(timezone.utc)-stamp).total_seconds() < 48*3600, 'Snapshot is not recent'
+          assert meta['updated_instruments'] > 0, 'No populated instruments'
+          PY
+      - name: Recalculate both models from the verified snapshot
+        run: python scripts/update_top12_rankings.py --local-only
+      - name: Publish both histories and score table together
+        run: |
+          bash scripts/persist_generated_files.sh "data: recover RankFolio core rankings" data/rankfolio_sector_scores.csv data/top12_recession_history.json data/top12_max_profit_history.json

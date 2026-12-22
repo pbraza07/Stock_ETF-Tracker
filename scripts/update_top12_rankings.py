@@ -10,7 +10,7 @@ if str(BASE) not in sys.path:
 import pandas as pd
 from top12_rankings import build_top12_rankings
 from top12_data import load_monthly
-from top12_history import load_ledger, current_table, record_run, persist_ledger
+from top12_history import load_ledger, current_table, record_run, persist_ledger, ledger_path, _save_local
 from future_projection_live import fetch_live_projection_context
 from providers import YahooFinanceProvider
 
@@ -19,7 +19,8 @@ def main():
     market = pd.read_csv(BASE / "data/market_snapshot.csv")
     years = [c for c in market if c.isdigit() and len(c) == 4]
     symbols = market.loc[market.Type.eq("Stock"), "Symbol"].tolist()
-    histories = {kind: load_ledger(kind) for kind in ("Recession", "Max Profit")}
+    local_only = '--local-only' in sys.argv
+    histories = {kind: load_ledger(kind, remote=not local_only) for kind in ("Recession", "Max Profit")}
     try:
         live = fetch_live_projection_context(YahooFinanceProvider(), symbols, market)
     except Exception:
@@ -51,6 +52,11 @@ def main():
     ).to_csv(BASE / "data/rankfolio_sector_scores.csv", index=False)
     for kind in histories:
         ledger = record_run(histories[kind], kind, result[kind], result["metadata"])
+        if local_only:
+            # The scheduled runner publishes both complete ledgers and scores in one Git commit.
+            _save_local(ledger_path(kind), ledger)
+            print(kind + ': prepared local ledger for atomic Git persistence')
+            continue
         ok, msg = persist_ledger(kind, ledger)
         if not ok:
             raise RuntimeError(msg)
