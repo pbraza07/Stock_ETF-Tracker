@@ -628,7 +628,8 @@ const quoteChecks={
  etf:['/quote/SPY','SPY'],
  future:['/futures/ES','E-mini S&P 500'],
 };
-const checkedQuotes={};
+const checkedQuotes={}, checkedQuoteSources={};
+const schwabCheckSymbols={stock:'AAPL',etf:'SPY',future:'/ES'};
 let publishedUpdates, dataCheckPending, lastDataCheck=0, lastReferenceCheck=0;
 function rankingFreshness(value,now=new Date()){
  if(!value)return {label:'Unavailable',color:'#dc2626'};
@@ -672,23 +673,23 @@ function renderDataUpdates(){
    ...modelNames.map((name,i)=>[name,(stamps.rankings||data.dates)[i],'Ranking data as of']),
    ['Ranking change history',newestUpdate(stamps.changes||[]),'Newest recorded observation'],
    ...[['Stock quotes','stock',stocks],['ETF quotes','etf',funds]].map(([label,key,entries])=>[
-     label,checkedQuotes[key]||loadedQuote(entries),checkedQuotes[key]?'Quote check · '+quoteChecks[key][1]:'Newest quote loaded on this device',
+     label,checkedQuotes[key]||loadedQuote(entries),checkedQuotes[key]?(checkedQuoteSources[key]||'Public quote')+' · '+quoteChecks[key][1]:'Newest quote loaded on this device',
    ]),
-   ['Stock charts & price history',latestHistory(stocks),'Latest completed session'],
-   ['ETF charts & price history',latestHistory(funds),'Latest completed session'],
-   ['Weekly trading ranges',newestUpdate(instruments.map(([symbol,item])=>(quotes.get(symbol)?.value.weeklyRanges||item.weeklyRanges)?.through)),'Prices through'],
-   ['Annual returns & CAGR',data.cagrYear ? String(data.cagrYear) : null,'Latest completed year'],
+   ['Stock charts & price history',stamps.stockHistory||latestHistory(stocks),'Latest completed session'],
+   ['ETF charts & price history',stamps.etfHistory||latestHistory(funds),'Latest completed session'],
+   ['Weekly trading ranges',newestUpdate([stamps.weeklyRanges,...instruments.map(([symbol,item])=>(quotes.get(symbol)?.value.weeklyRanges||item.weeklyRanges)?.through)]),'Prices through'],
+   ['Annual returns & CAGR',(stamps.annualYear||data.cagrYear) ? String(stamps.annualYear||data.cagrYear) : null,'Latest completed year'],
    ['Historical drawdown inputs',stamps.drawdownInputs,'Latest monthly observation through'],
    ['Analyst ratings',stamps.analystRatings,'Latest verified consensus'+(stamps.analystCoverage?.ratings?' · '+stamps.analystCoverage.ratings.fresh+'/'+stamps.analystCoverage.ratings.total+' recently checked':'')],
    ['Analyst refresh attempt',stamps.analystAttempt,'Independent provider refresh attempt'],
    ['Analyst price targets',stamps.priceTargets,'Latest verified target'+(stamps.analystCoverage?.targets?' · '+stamps.analystCoverage.targets.fresh+'/'+stamps.analystCoverage.targets.total+' recently checked':'')],
    ['Company profiles & reported earnings growth',stamps.company,'Most recent successful profile check'],
    ['Earnings calendar',stamps.earnings,'Most recent calendar check'],
-   ['Dividends, distributions & yield inputs',newestUpdate(instruments.map(([,item])=>item.dividend?.trailingAsOf)),'Latest trailing payout data through'],
+   ['Dividends, distributions & yield inputs',stamps.dividends||newestUpdate(instruments.map(([,item])=>item.dividend?.trailingAsOf)),'Latest trailing payout data through'],
    ['ETF catalog',stamps.catalog,'Catalog published'],
    ['ETF holdings & allocations',stamps.holdings,'Latest dated holdings snapshot'],
-   ['Futures quotes',checkedQuotes.future||Math.max(0,...histories.map(item=>item.time||0)),checkedQuotes.future?'Quote check · '+quoteChecks.future[1]:'Newest contract quote loaded'],
-   ['Futures price history',newestUpdate(histories.map(item=>item.history?.trade)),'Latest completed session'],
+   ['Futures quotes',checkedQuotes.future||Math.max(0,...histories.map(item=>item.time||0)),checkedQuotes.future?(checkedQuoteSources.future||'Public quote')+' · '+quoteChecks.future[1]:'Newest contract quote loaded'],
+   ['Futures price history',stamps.futuresHistory||newestUpdate(histories.map(item=>item.history?.trade)),'Latest completed session'],
    ['Currency quotes & charts',fxUpdate?.time,fxUpdate?'Latest quote checked for '+fxUpdate.pair:'Awaiting a currency quote'],
    ['Currency reference rates',fxDaily?.time_last_update_unix,'Provider’s daily update'],
    ['Technical grades & trade signals',monitorStatus?.lastSuccess,'Latest successful market scan'],
@@ -1519,10 +1520,22 @@ function refreshDataUpdates(force){
  lastDataCheck=Date.now();
  const [base,target]=fxBase===fxTarget?['USD','BRL']:[fxBase,fxTarget];
  const pair=base+' / '+target;
- const checks=Object.entries(quoteChecks).map(([key,[path]])=>
-   loadUpdateJSON(data.api+path).then(q=>{
-     if(Number.isFinite(q.time)&&q.time>0)checkedQuotes[key]=Math.max(checkedQuotes[key]||0,q.time);
+ const checks=[(async()=>{
+   if(schwabCardSession)await refreshSchwabCards(new Set(Object.values(schwabCheckSymbols)));
+   await Promise.allSettled(Object.entries(quoteChecks).map(async ([key,[path]])=>{
+     const q=schwabCard(schwabCheckSymbols[key]);
+     if(Number.isFinite(q?.price)&&Number.isFinite(q?.at)&&q.at>0&&!schwabCardProblem){
+       checkedQuotes[key]=q.at/1000;
+       checkedQuoteSources[key]=q.realtime===true?'Schwab real-time':q.realtime===false?'Schwab delayed':'Schwab entitlement unverified';
+       return;
+     }
+     const publicQuote=await loadUpdateJSON(data.api+path);
+     if(Number.isFinite(publicQuote.time)&&publicQuote.time>0){
+       checkedQuotes[key]=publicQuote.time;
+       checkedQuoteSources[key]='Public fallback quote';
+     }
    }));
+ })()];
  checks.push(loadUpdateJSON(data.api+'/fx/'+base+'/'+target+'/1D').then(q=>{
    if(Number.isFinite(q.time)&&(fxUpdate?.pair!==pair||q.time>=fxUpdate.time))fxUpdate={time:q.time,pair};
  }));
