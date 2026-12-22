@@ -56,8 +56,16 @@ function renderQuotes() {
 
 function renderTrades(data) {
   element('ledger').textContent = 'Published Scorecard updated '+when(data.ledgerAt*1000)+'.';
+  const summary = [['V1','v1-live'],['V2','live'],['V3 · Simulated','v3-paper']].map(([label,cohort])=>{
+    const sample=data.trades.filter(r=>r.cohort===cohort);
+    const closed=sample.filter(r=>r.exitAt&&Number.isFinite(r.netReturn)&&!r.partial);
+    const entered=sample.filter(r=>Number.isFinite(r.entry)).length;
+    const avg=closed.length?closed.reduce((n,r)=>n+r.netReturn,0)/closed.length:null;
+    return [label,entered,closed.length,sample.length-closed.length,avg===null?'—':percent.format(avg/100)];
+  });
+  fill('strategyComparison',summary,'No modeled samples.',5);
   const rows = data.trades.map(row => {
-    const strategy = row.cohort==='v1-live'?'V1':row.cohort==='comparison'?'V2 · 70+':'V2';
+    const strategy = row.cohort==='v3-paper'?'V3 · Simulated':row.cohort==='v1-live'?'V1':row.cohort==='comparison'?'V2 · 70+':'V2';
     let result = 'Awaiting Schwab entry bar';
     if (row.unavailable) result = 'Schwab history unavailable';
     else if (row.exitAt) result = 'Target observed · '+dollars(row.exitPrice);

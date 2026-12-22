@@ -107,7 +107,7 @@ def net_return(entry, price):
 
 def model(row, bars, daily, *, partial=False):
     entered = row['entryAt']
-    output = dict(symbol=row['symbol'], cohort=row['cohort'], publishedAt=row['publishedAt'],
+    output = dict(signalId=row.get('id'), symbol=row['symbol'], cohort=row['cohort'], publishedAt=row['publishedAt'],
                   entry=None, entryAt=None, target=None, strategy=None, markAt=None,
                   markPrice=None, exitAt=None, exitPrice=None, netReturn=None, partial=partial)
     prices = dict(bars)
@@ -158,7 +158,7 @@ def trades(get, records, now, aliases):
     candidates = [r for r in records if (r.get('status')=='open' or
                   (r.get('status')=='target' and (r.get('exitAt') or 0)>=recent)) and
                   isinstance(r.get('symbol'), str) and SYMBOL.fullmatch(r['symbol']) and
-                  r.get('cohort') in ('live','v1-live','comparison') and
+                  r.get('cohort') in ('live','v1-live','comparison','v3-paper') and
                   all(number(r.get(k)) and r[k]>0 for k in ('publishedAt','entryAt','profitExitPrice'))]
     groups = {}
     for row in candidates:
@@ -238,6 +238,8 @@ def payload_for(owner):
     market = quotes(api, aliases)
     activity = FETCH_POOL.submit(broker_activity,api,account_hash,token,owner)
     modeled = trades(api, ledger['rows'],now,aliases)
+    from v3_forward import paper_report
+    modeled.extend(paper_report(owner))
     return dict(retrievedAt=now,ledgerAt=ledger['updatedAt'],quotes=market,trades=modeled,
                 activity=activity.result())
 

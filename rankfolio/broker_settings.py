@@ -94,9 +94,9 @@ def identity(handler, *, renew=True):
 
 def settings(owner):
     value = sql(f"""SELECT json_build_object('mode',sizing_mode,'shares',shares,'dollars',dollars,
-        'symbols',symbols,'sectors',sectors,'live',enabled_at IS NOT NULL,'versions',versions)
+        'symbols',symbols,'sectors',sectors,'live',enabled_at IS NOT NULL,'versions',versions, 'v3_sim',v3_sim_enabled_at IS NOT NULL, 'v3_live',v3_live_enabled_at IS NOT NULL)
         FROM rankfolio.trading_settings WHERE owner_id='{owner}';""")
-    return json.loads(value) if value else dict(mode='shares',shares=1,dollars=10000,symbols=[],sectors=[],versions=['V2'],live=False)
+    return json.loads(value) if value else dict(mode='shares',shares=1,dollars=10000,symbols=[],sectors=[],versions=['V2'],live=False,v3_sim=False,v3_live=False)
 
 def save(owner, fields):
     mode = fields['mode'][0]
@@ -114,12 +114,19 @@ def save(owner, fields):
     versions = list(dict.fromkeys(fields.get('version',[])))
     if any(v not in ('V1','V2') for v in versions): raise ValueError('Invalid strategy')
     enabled = 'now()' if fields.get('live')==['on'] else 'NULL'
+    sim = 'now()' if fields.get('v3_sim')==['on'] else 'NULL'
+    v3 = 'now()' if fields.get('v3_live')==['on'] else 'NULL'
+    # A new real-money opt-in requires explicit acknowledgement; an existing opt-in persists.
+    if v3 != 'NULL' and not settings(owner).get('v3_live') and fields.get('v3_ack')!=['on']:
+        raise ValueError('V3 live acknowledgement required')
     sql(f"""INSERT INTO rankfolio.trading_settings AS s
-        (owner_id,sizing_mode,shares,dollars,symbols,sectors,versions,enabled_at)
-        VALUES ('{owner}','{mode}',{shares},{dollars:f},{array(symbols)},{array(sectors)},{array(versions)},{enabled})
+        (owner_id,sizing_mode,shares,dollars,symbols,sectors,versions,enabled_at,v3_sim_enabled_at,v3_live_enabled_at)
+        VALUES ('{owner}','{mode}',{shares},{dollars:f},{array(symbols)},{array(sectors)},{array(versions)},{enabled},{sim},{v3})
         ON CONFLICT(owner_id) DO UPDATE SET sizing_mode=excluded.sizing_mode,shares=excluded.shares,
         dollars=excluded.dollars,symbols=excluded.symbols,sectors=excluded.sectors,versions=excluded.versions,
-        enabled_at=CASE WHEN excluded.enabled_at IS NULL THEN NULL ELSE coalesce(s.enabled_at,excluded.enabled_at) END;""")
+        enabled_at=CASE WHEN excluded.enabled_at IS NULL THEN NULL ELSE coalesce(s.enabled_at,excluded.enabled_at) END,
+        v3_sim_enabled_at=CASE WHEN excluded.v3_sim_enabled_at IS NULL THEN NULL ELSE coalesce(s.v3_sim_enabled_at,excluded.v3_sim_enabled_at) END,
+        v3_live_enabled_at=CASE WHEN excluded.v3_live_enabled_at IS NULL THEN NULL ELSE coalesce(s.v3_live_enabled_at,excluded.v3_live_enabled_at) END;""")
 
 SECTOR_SCRIPT = """const boxes=[...form.querySelectorAll('[name=sector]')], master=form.querySelector('[data-all]');
  function sync(){const n=boxes.filter(b=>b.checked).length;master.checked=n>0&&n===boxes.length;master.indeterminate=n>0&&n<boxes.length}
@@ -157,7 +164,7 @@ def dashboard(handler):
             length=int(handler.headers.get('Content-Length','0'))
             if not 0<length<=8192:
                 return page(handler,400,'Invalid form size.')
-            fields=parse_qs(handler.rfile.read(length).decode(),max_num_fields=30)
+            fields=parse_qs(handler.rfile.read(length).decode(),max_num_fields=40)
             if not hmac.compare_digest(fields.get('csrf', [''])[0].encode(), csrf.encode()):
                 return page(handler,403,'Reload trading settings and try saving again.',header)
             if fields.get('action') == ['forget']:
@@ -177,7 +184,7 @@ def dashboard(handler):
             'verified',coalesce(last_account_read >= now()-interval '6 minutes',false))
             FROM rankfolio.broker_connection WHERE owner_id='{owner}';""") or '{}')
     except (ValueError,KeyError,InvalidOperation):
-        return page(handler,400,'Check the order size, symbols and sectors and try again.')
+        return page(handler,400,'Check order size, symbols, sectors and the V3 live-trading acknowledgement, then try again.')
     except (OSError,subprocess.SubprocessError):
         return page(handler,503,'RankFolio could not access the saved settings. Please retry.')
     options=''.join(f'<option value="{v}" {"selected" if p["mode"]==v else ""}>{label}</option>' for v,label in [('shares','Whole shares'),('dollars','Investment dollars')])
@@ -190,6 +197,19 @@ def dashboard(handler):
         status, color = 'Schwab account verified · Live trading enabled', '#176d3e'
     else:
         status, color = 'Waiting for a successful Schwab account read', '#795400'
+    v3_status = 'Off'
+    if p.get('v3_live'):
+        if not p['live']: v3_status = 'Selected · master live switch off'
+        elif connection.get('reconnect'): v3_status = 'Reconnect required'
+        elif not p['symbols'] and not p['sectors']: v3_status = 'No eligible symbols or sectors'
+        elif not connection.get('verified'): v3_status = 'Waiting for Schwab account verification'
+        else:
+            try:
+                active = sql(f"""SELECT 1 FROM rankfolio.v3_worker_status
+                    WHERE owner_id='{owner}' AND checked>0 AND scanned_at>now()-interval '3 minutes';""")
+                v3_status = 'Enabled · recent verified scan; awaiting qualifying entry' if active else 'Enabled · awaiting fresh verified scan'
+            except (OSError,subprocess.SubprocessError):
+                v3_status = 'Scanner status unavailable'
     return page(handler,200,saved+f"""<p><strong style="color:{color}">{status}</strong></p>
         <form method="post">{csrf_input}<label>Size each order by <select name="mode">{options}</select></label>
         <label>Whole shares <input name="shares" type="number" min="1" required value="{p['shares'] or 1}"></label>
@@ -197,7 +217,15 @@ def dashboard(handler):
         <label>Stock symbols <input name="symbols" value="{html.escape(', '.join(p['symbols']),quote=True)}"></label>
         <fieldset><legend>Eligible sectors</legend><label><input type="checkbox" data-all> Select all sectors</label>{checks}</fieldset><p>A confirmed entry must match a selected symbol or sector.</p>
         <fieldset><legend>Entry strategy</legend><label><input type="checkbox" name="version" value="V1" {'checked' if 'V1' in p['versions'] else ''}> V1 · Previous</label> <label><input type="checkbox" name="version" value="V2" {'checked' if 'V2' in p['versions'] else ''}> V2 · Current</label></fieldset>
-        <p>With both versions selected, the first eligible confirmation can open the trade. V1 takes priority when both confirm at the same time.</p>
+        <p>With both versions selected, the first eligible confirmation can open the trade. V1 then V2 then V3 take priority for simultaneous confirmations.</p>
+        <fieldset><legend>V3 · Advanced strategy</legend>
+        <label><input type="checkbox" name="v3_sim" {'checked' if p.get('v3_sim') else ''}> Enable V3 research and simulated trading</label>
+        <p>Paper results only; compare with V1 and V2 using Schwab market data.</p>
+        <label><input type="checkbox" name="v3_live" {'checked' if p.get('v3_live') else ''}> Enable V3 live Schwab trading</label>
+        <p><strong>V3 live status: {v3_status}</strong></p>
+        <label><input type="checkbox" name="v3_ack"> I understand V3 live trading can place real-money equity orders when the master live switch is on. Required when first enabling.</label>
+        <p>V3 uses the existing order size and filters. Turning V3 live off stops new V3 entries; existing orders and positions are not canceled.</p>
+        <p><a href="/api/schwab/live-data">Compare simulated V1, V2 and V3 trades</a></p></fieldset>
         <label><input type="checkbox" name="live" {'checked' if p['live'] else ''}> Request live trading</label>
         <button>Save trading settings</button></form>
         <p>Your settings stay saved until you edit them. <a href="/api/schwab/connect">Renew Schwab authorization</a></p>
@@ -207,3 +235,4 @@ def dashboard(handler):
         <p>Check quote coverage, minute bars, positions and recent orders. This check does not place orders.</p>
         <form method="post">{csrf_input}<button name="action" value="market-data-check">Check Schwab market data</button></form>
         <form method="post">{csrf_input}<button name="action" value="forget">Forget this device</button></form><!--controls-->""",header)
+

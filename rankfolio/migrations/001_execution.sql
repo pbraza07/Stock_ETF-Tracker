@@ -85,5 +85,27 @@ CREATE TABLE IF NOT EXISTS rankfolio.routing_restart_simulation (
     created_at timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE rankfolio.routing_intent ADD COLUMN IF NOT EXISTS exit_signal jsonb;
+ALTER TABLE rankfolio.trading_settings ADD COLUMN IF NOT EXISTS v3_sim_enabled_at timestamptz;
+ALTER TABLE rankfolio.trading_settings ADD COLUMN IF NOT EXISTS v3_live_enabled_at timestamptz;
+ALTER TABLE rankfolio.routing_signal DROP CONSTRAINT IF EXISTS routing_signal_cohort_check;
+ALTER TABLE rankfolio.routing_signal ADD CONSTRAINT routing_signal_cohort_check CHECK (cohort IN ('v1-live','live','v3-live'));
+CREATE TABLE IF NOT EXISTS rankfolio.v3_forward_state (
+    owner_id text NOT NULL REFERENCES rankfolio.broker_connection,
+    symbol text NOT NULL, mode text NOT NULL CHECK (mode IN ('paper','live')),
+    enabled_at timestamptz NOT NULL, bar_at bigint NOT NULL, above boolean NOT NULL,
+    PRIMARY KEY(owner_id,symbol,mode)
+);
+CREATE TABLE IF NOT EXISTS rankfolio.v3_paper_signal (
+    owner_id text NOT NULL REFERENCES rankfolio.broker_connection,
+    signal_id text NOT NULL, symbol text NOT NULL, payload jsonb NOT NULL,
+    outcome jsonb, closed_at timestamptz,
+    PRIMARY KEY(owner_id,signal_id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS v3_paper_active_symbol ON rankfolio.v3_paper_signal(owner_id,symbol) WHERE closed_at IS NULL;
+CREATE TABLE IF NOT EXISTS rankfolio.v3_worker_status (
+    owner_id text PRIMARY KEY REFERENCES rankfolio.broker_connection,
+    scanned_at timestamptz NOT NULL, checked integer NOT NULL
+);
 COMMIT;
+
 

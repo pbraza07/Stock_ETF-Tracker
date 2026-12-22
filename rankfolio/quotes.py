@@ -390,6 +390,8 @@ if __name__=='__main__':
     initialize_execution_store()
     if os.environ.get('DATABASE_URL'):
         from order_worker import run
+        from v3_forward import run as run_v3
+        threading.Thread(target=run_v3,args=(chart,),daemon=True).start()
         threading.Thread(target=run,args=(chart,),daemon=True).start()
         threading.Thread(target=stage_scanner_signals, daemon=True).start()
         threading.Thread(target=run_routing_restart_simulation, daemon=True).start()

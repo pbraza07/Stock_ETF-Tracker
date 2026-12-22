@@ -32,6 +32,8 @@
 <h2 id="modeledTitle">Modeled trades</h2>
 <p class="muted">Replay of published signals using the opening price of the corresponding Schwab five-minute bar. Targets are recalculated when the strategy is known. Includes published open trades and target exits from the past three days.</p>
 <p id="ledger" class="muted"></p>
+<p class="muted">Comparison of available modeled rows (not actual brokerage fills). V3 starts accruing data only after opt-in; sample periods may differ.</p>
+<div class="table" role="region" aria-label="Strategy comparison" tabindex="0"><table><thead><tr><th>Strategy</th><th>Modeled entries</th><th>Targets observed</th><th>Awaiting / open</th><th>Average closed net return</th></tr></thead><tbody id="strategyComparison"></tbody></table></div>
 <div class="table" role="region" aria-label="Modeled trades" tabindex="0">
 <table><thead><tr><th scope="col">Stock</th><th scope="col">Strategy</th><th scope="col">Modeled entry</th><th scope="col">Target</th><th scope="col">Modeled result</th><th scope="col">Net return</th><th scope="col">Bar time</th></tr></thead><tbody id="trades"></tbody></table></div>
 </section>

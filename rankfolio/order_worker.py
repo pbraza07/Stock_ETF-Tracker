@@ -206,12 +206,15 @@ def cycle(c,broker,chart):
     working = rows(f"SELECT * FROM rankfolio.routing_intent WHERE owner_id='{owner}' AND terminal_at IS NULL ORDER BY id DESC")
     for i in working:
         reconcile(i,broker,chart,c['enabled_at'])
-    if not c['enabled_at'] or not c['versions']:
+    if not c['enabled_at'] or (not c['versions'] and not c.get('v3_live_enabled_at')):
         return
     signals = rows(f"""SELECT i.cohort, i.payload FROM rankfolio.routing_signal i JOIN rankfolio.trading_settings s
-            ON s.owner_id='{owner}' WHERE (CASE i.cohort WHEN 'v1-live' THEN 'V1' WHEN 'live' THEN 'V2' END) = ANY(s.versions)
+            ON s.owner_id='{owner}' WHERE ((CASE i.cohort WHEN 'v1-live' THEN 'V1' WHEN 'live' THEN 'V2' END) = ANY(s.versions)
+            OR (i.cohort='v3-live' AND s.v3_live_enabled_at IS NOT NULL
+                AND i.payload->>'ownerId'=s.owner_id AND i.payload->>'entryRules'='v3-composite-1'
+                AND i.published_at>s.v3_live_enabled_at AND i.published_at>now()-interval '3 minutes'))
             AND i.published_at>s.enabled_at
-            AND published_at BETWEEN now()-interval '15 minutes' AND now() ORDER BY i.published_at, (i.cohort = 'v1-live') DESC, i.signal_id""")
+            AND published_at BETWEEN now()-interval '15 minutes' AND now() ORDER BY i.published_at, CASE i.cohort WHEN 'v1-live' THEN 1 WHEN 'live' THEN 2 ELSE 3 END, i.signal_id""")
     active_symbols = {order['symbol'] for order in working}
     remaining = None
     for row in signals:
@@ -229,7 +232,18 @@ def cycle(c,broker,chart):
         regular = meta['currentTradingPeriod']['regular']
         if not (regular['start']<=now<regular['end'] and 0<=now-meta['regularMarketTime']<=90):
             continue
-        price = Decimal(limit_order(symbol,'BUY',1,meta['regularMarketPrice'])['price'])
+        if row['cohort']=='v3-live':
+            from v3_forward import quote_score
+            from schwab_live_view import provider
+            key=symbol.replace('-','/')
+            get=provider(broker.access_token)
+            quote=get('/marketdata/v1/quotes',{'symbols':key,'fields':'quote'}).get(key) or {}
+            verified=quote_score(quote,time.time(),signal['baseScore'])
+            if not verified or verified[0]<75:
+                continue
+            price=Decimal(limit_order(symbol,'BUY',1,verified[1])['price'])
+        else:
+            price = Decimal(limit_order(symbol,'BUY',1,meta['regularMarketPrice'])['price'])
         qty = c['shares'] if c['sizing_mode']=='shares' else int(Decimal(str(c['dollars']))//price)
         account = account_state(broker)
         balances = account['currentBalances']
@@ -240,6 +254,12 @@ def cycle(c,broker,chart):
         exit_price = target(chart,signal,price,now)
         if exit_price is None:
             continue
+        if row['cohort']=='v3-live':
+            # Recheck the current quote immediately before the atomic reservation.
+            quote=get('/marketdata/v1/quotes',{'symbols':key,'fields':'quote'}).get(key) or {}
+            verified=quote_score(quote,time.time(),signal['baseScore'])
+            if not verified or verified[0]<75 or Decimal(str(verified[1]))>price:
+                continue
         if submit_selected_entry(owner,signal['id'],row['cohort'],symbol,sector,qty,price,broker,exit_price):
             remaining -= price*qty
             active_symbols.add(symbol)
@@ -283,3 +303,4 @@ def run(chart):
         except Exception as error:
             print(f'Worker polling failed: {type(error).__name__}',flush=True)
         READY.wait(30)
+

@@ -13,9 +13,9 @@ def submit_selected_entry(owner, signal_id, cohort, symbol, sector, quantity, pr
     if not re.fullmatch('[0-9a-f]{64}', owner):
         raise ValueError('Invalid owner')
     order = limit_order(symbol, 'BUY', quantity, price)
-    if cohort not in ('live', 'v1-live'):
+    if cohort not in ('live', 'v1-live', 'v3-live'):
         raise ValueError('Invalid signal cohort')
-    version = 'V2' if cohort == 'live' else 'V1'
+    version = {'live':'V2','v1-live':'V1','v3-live':'V3'}[cohort]
     # Values are encoded as JSON to keep untrusted identifiers out of SQL syntax.
     limit_price = Decimal(order['price'])
     exit_price = limit_order(symbol, 'SELL', quantity, exit_price)['price']
@@ -29,12 +29,18 @@ def submit_selected_entry(owner, signal_id, cohort, symbol, sector, quantity, pr
         INSERT INTO rankfolio.routing_intent
             (owner_id,signal_id,symbol,side,quantity,limit_price,exit_signal)
         SELECT s.owner_id,i.signal_id,j->>'symbol','BUY',{quantity},{limit_price},i.payload || jsonb_build_object('reservedProfitExitPrice', j->>'reservedProfitExitPrice','buyOrderType','MARKET')
-        FROM rankfolio.trading_settings s
+        FROM (SELECT * FROM rankfolio.trading_settings WHERE owner_id='{owner}' FOR UPDATE) s
         JOIN rankfolio.broker_connection b USING(owner_id)
         CROSS JOIN input
         JOIN rankfolio.routing_signal i ON i.signal_id=j->>'signal_id'
         WHERE s.owner_id='{owner}' AND s.enabled_at IS NOT NULL AND NOT b.reconnect_required
-          AND '{version}'=ANY(s.versions) AND i.cohort='{cohort}'
+          AND i.cohort='{cohort}' AND (
+              ('{version}' IN ('V1','V2') AND '{version}'=ANY(s.versions)) OR
+              ('{version}'='V3' AND s.v3_live_enabled_at IS NOT NULL
+               AND i.payload->>'ownerId'=s.owner_id AND i.payload->>'entryRules'='v3-composite-1'
+               AND i.published_at>s.v3_live_enabled_at AND i.published_at>now()-interval '3 minutes'
+               AND to_timestamp((i.payload->>'barAt')::bigint)>greatest(s.enabled_at,s.v3_live_enabled_at)
+               AND (i.payload->>'score')::int>=75))
           AND i.payload->>'symbol'=j->>'symbol'
           AND i.published_at>s.enabled_at AND i.published_at BETWEEN now()-interval '15 minutes' AND now()
           AND (j->>'symbol'=ANY(s.symbols) OR j->>'sector'=ANY(s.sectors))
@@ -55,4 +61,5 @@ def submit_selected_entry(owner, signal_id, cohort, symbol, sector, quantity, pr
         raise ReconciliationRequired('Reservation requires reconciliation')
     print(f'Schwab accepted {symbol} buy in {monotonic()-started:.2f}s after reservation',flush=True)
     return broker_id
+
 
