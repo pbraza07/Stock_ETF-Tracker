@@ -421,17 +421,24 @@ function schwabCardStamp(quote){
  return basis+' · '+changeTime.format(quote.at)+(Date.now()-quote.at>120000?' · Quote older than 2 min':'')+
    (schwabCardProblem?' · '+schwabCardProblem:'');
 }
-function schwabMetrics(quote,currency='USD'){
+function fundamentalResearch(f,symbol){
+ const d=data.stocks?.[symbol];if(!d||/financ|real estate/i.test(d.sector||''))return '';
+ const checks=[['Profitability',f.netProfitMarginTTM??f.netProfitMargin,v=>v>0],['Valuation (P/E)',f.peRatio,v=>v>0&&v<=30],['Liquidity (current ratio)',f.currentRatio,v=>v>=1],['Return on equity',f.returnOnEquity,v=>v>0]];
+ const complete=checks.every(([,v])=>Number.isFinite(v));
+ const score=complete?checks.filter(([,v,test])=>test(v)).length*25:null;
+ return '<h3>Fundamental research grade</h3><p><b>'+ (score===null?'Incomplete data':score+'/100')+'</b> · Equal-weight screening checks</p><dl class="rf-market-metrics">'+checks.map(([label,v,test])=>'<div><dt>'+esc(label)+'</dt><dd>'+(!Number.isFinite(v)?'Unavailable':test(v)?'Pass':'Not met')+'</dd></div>').join('')+'</dl><p class="small">Research only. Positive profit margin and ROE, P/E 0–30, current ratio ≥1. Not industry-adjusted or backtested; excludes financials and real estate.</p>';
+}
+function schwabMetrics(quote,currency='USD',symbol=''){
  const m=quote?.market||{}, f=quote?.fundamentals||{};
  const price=v=>money(v,currency), count=v=>Number.isFinite(v)?new Intl.NumberFormat(rankfolioLocale,{maximumFractionDigits:2}).format(v):'—';
  const spread=Number.isFinite(m.bid)&&Number.isFinite(m.ask)&&m.bid>0&&m.ask>=m.bid?m.ask-m.bid:null;
  const rows=(items)=>items.map(([label,value])=>'<div><dt>'+esc(label)+'</dt><dd>'+esc(value)+'</dd></div>').join('');
  const market=[['Bid',price(m.bid)],['Ask',price(m.ask)],['Spread',price(spread)],['Bid size',count(m.bidSize)],['Ask size',count(m.askSize)],['Volume',count(m.volume)],['Open',price(m.open)],['Previous close',price(m.previous)],['Session high',price(m.high)],['Session low',price(m.low)],['Mark',price(m.mark)],['Last trade size',count(m.lastSize)],['52-week high',price(m.week52High)],['52-week low',price(m.week52Low)],['Open interest',count(m.openInterest)],['Security status',m.securityStatus||'—']];
- const fundamental=[['Market cap (provider units)',count(f.marketCap)],['P/E',count(f.peRatio)],['PEG',count(f.pegRatio)],['P/B',count(f.pbRatio)],['EPS',price(f.eps)],['Beta',count(f.beta)],['Dividend yield',Number.isFinite(f.dividendYield)?count(f.dividendYield)+'%':'—'],['Dividend amount',price(f.dividendAmount)],['Average volume (10 day)',count(f.avg10DaysVolume)],['Average volume (3 month)',count(f.avg3MonthsVolume)]];
+ const fundamental=[['Market cap (provider units)',count(f.marketCap)],['P/E',count(f.peRatio)],['PEG',count(f.pegRatio)],['P/B',count(f.pbRatio)],['EPS',price(f.eps)],['Beta',count(f.beta)],['Dividend yield',Number.isFinite(f.dividendYield)?count(f.dividendYield)+'%':'—'],['Dividend amount',price(f.dividendAmount)],['Average volume (10 day)',count(f.avg10DaysVolume)],['Average volume (3 month)',count(f.avg3MonthsVolume)],['Gross margin TTM',count(f.grossMarginTTM)],['Net margin TTM',count(f.netProfitMarginTTM)],['Operating margin TTM',count(f.operatingMarginTTM)],['Current ratio',count(f.currentRatio)],['Debt/equity (provider units)',count(f.totalDebtToEquity??f.debtToEquity)],['Return on equity',count(f.returnOnEquity)],['Return on assets',count(f.returnOnAssets)]];
  const haveMarket=Object.values(m).some(v=>v!==null&&v!==undefined), haveFund=Object.values(f).some(v=>v!==null&&v!==undefined);
  return '<p class="small">'+esc(schwabCardStamp(quote||{}))+'</p>'+
  (haveMarket?'<dl class="rf-market-metrics">'+rows(market)+'</dl>':'<p class="small">Additional Schwab market fields unavailable.</p>')+
- (haveFund?'<h3>Fundamentals</h3><dl class="rf-market-metrics">'+rows(fundamental)+'</dl><p class="small">Reported fundamentals may be updated less frequently than quotes.</p>':'');
+ (haveFund?'<h3>Fundamentals</h3><dl class="rf-market-metrics">'+rows(fundamental)+'</dl><p class="small">Reported fundamentals may be updated less frequently than quotes.</p>'+fundamentalResearch(f,symbol):'');
 }
 // Research-only V3 composite. Never publishes signals or routes orders.
 function v3Research(symbol,quote,now=Date.now()){
@@ -473,7 +480,7 @@ function renderSchwabCards(symbols){
  const hero=$('detail').querySelector('[data-schwab-card-quote]');
  const quote=schwabCard(selected);
  const metrics=$('detail').querySelector('[data-schwab-metrics]');
- if(metrics&&quote)metrics.innerHTML=schwabMetrics(quote,stockPriceReference(selected).currency);
+ if(metrics&&quote)metrics.innerHTML=schwabMetrics(quote,stockPriceReference(selected).currency,selected);
  const v3=$('detail').querySelector('[data-v3-research]');if(v3)v3.innerHTML=v3ResearchMarkup(selected,quote);
  if(hero&&quote){
    hero.innerHTML='<p class="muted">'+esc(schwabCardStamp(quote))+'</p><div class="headline"><div>Schwab price<div class="price">'+
@@ -1239,9 +1246,10 @@ function detail(){
    '</p><div class="headline"><div>'+(q?'Current price':'Snapshot price')+'<div class="price">'+money(reference.price,reference.currency)+
    '</div></div><div>'+(q?'Day change':'1D total return')+'<br>'+
    pill(q?(delta!==null?((delta>0?'+':'')+money(delta,currency)+' ('+pct(move)+')'):'—'):pct(d.change),q?delta:d.change)+'</div></div>';
- const marketDetails=privateQuote?'<details class="rf-market-details"><summary>Schwab market data &amp; fundamentals</summary><div data-schwab-metrics>'+schwabMetrics(privateQuote,reference.currency)+'</div></details>':'';
+ const marketDetails=privateQuote?'<details class="rf-market-details"><summary>Schwab market data &amp; fundamentals</summary><div data-schwab-metrics>'+schwabMetrics(privateQuote,reference.currency,s)+'</div></details>':'';
  const v3Details=fund?'':'<details class="rf-market-details"><summary>V3 strategy research</summary><div data-v3-research>'+v3ResearchMarkup(s,privateQuote)+'</div></details>';
- const common=companyHeader+quoteHero+schwabQuote+marketDetails+v3Details+'<div class="tiles">'+tile('Previous close',money(settled.prev,currency),settled.prevDate)+
+ const optionButton=schwabCardEligible(s)?'<button class="rf-option-launch" data-option-open="'+esc(s)+'">Schwab options intelligence <span aria-hidden="true">›</span></button>':'';
+ const common=companyHeader+quoteHero+schwabQuote+optionButton+marketDetails+v3Details+'<div class="tiles">'+tile('Previous close',money(settled.prev,currency),settled.prevDate)+
    tile(settled.trade===today?'Today’s close':'Latest close',money(settled.close,currency),settled.trade)+
    tile('Closing change',pct(cc),'',performanceTone(cc))+'</div>'+targets+cagrCard(d)+rollingRanges(d,q,weeklyExpanded);
  const stockResearch=fund?'':'<section data-scorecard="'+esc(s)+'" data-expanded>'+scoreBox(s,true)+'</section><section id="priceChart"></section><section id="signalDetail"></section>'+'<section class="reason">'+analystBadge(d)+'<small class="rating-source">'+esc([displayedSource(d.ratingSource),d.ratingDate].filter(v=>v&&v!=='—').join(' · '))+'</small><h3>'+(r.rank?modelNames[mode]+' rank #'+r.rank:'Outside '+modelNames[mode]+' rankings')+'</h3><small>'+esc((gradeHistoryStock||$('sector').value==='All sectors'?'All sectors':r.sector)+(' · '+selectedField.label+' '+detailSortValue))+'</small><p><b>Ranking driver</b> · '+esc(driver(r))+'</p>'+drawdownSummary(d.drawdown)+'</section>';
@@ -1252,6 +1260,7 @@ function detail(){
 function closeDetail(){document.body.classList.remove('detail-open');if(location.hash)history.replaceState(null,'',location.pathname+location.search)}
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b||!data)return;
+ if(b.dataset.optionOpen){showOptionResearch(b.dataset.optionOpen);return}
  if(b.dataset.companyView){companyView=b.dataset.companyView;detail();$('detail').querySelector('[data-company-view="'+companyView+'"]').focus({preventScroll:true});return}
  if(b.dataset.period){activeRange=b.dataset.period;selectedPriceFrame='';renderPriceChart(currentChartSymbol(),futuresDetailActive()?null:quotes.get(selected)?.value);return}
  if(b.hasAttribute('data-chart-retry')){chartCache.delete(currentChartSymbol());renderPriceChart(currentChartSymbol(),futuresDetailActive()?null:quotes.get(selected)?.value);return}
@@ -1300,3 +1309,77 @@ fetch('market.json').then(r=>{if(!r.ok)throw Error();return r.json()}).then(payl
 
 document.addEventListener('rankfolio-language-change',()=>{if(data)update()});
 
+
+// Read-only options research. No broker order submission.
+function optionFresh(at,now){return Number.isFinite(at)&&at<=now+5000&&now-at<=120000}
+function optionNormal(z){
+ const x=Math.abs(z),t=1/(1+0.2316419*x);
+ const p=1-Math.exp(-x*x/2)/Math.sqrt(2*Math.PI)*t*(0.319381530+t*(-0.356563782+t*(1.781477937+t*(-1.821255978+t*1.330274429))));
+ return z<0?1-p:p;
+}
+function optionMetrics(c,spot,chain,now=Date.now()){
+ if(!Number.isFinite(spot)||spot<=0||!['CALL','PUT'].includes(c.kind)||c.multiplier!==100||!Number.isFinite(c.dte)||c.dte<=0||!Number.isFinite(c.strike)||c.strike<=0||!Number.isFinite(c.bid)||c.bid<=0||!Number.isFinite(c.ask)||c.ask<c.bid)return null;
+ const put=c.kind==='PUT',k=c.strike,b=c.bid;
+ if((put&&k>spot)||(!put&&k<spot)||b>=Math.min(spot,k))return null;
+ const base=put?k:spot, premium=b*100, collateral=base*100, breakeven=base-b;
+ const yieldPct=100*b/base, annual=yieldPct*365/c.dte, buffer=100*(spot-breakeven)/spot;
+ const iv=c.iv/100,T=c.dte/365,r=chain.interestRate/100;
+ const probability=Number.isFinite(c.iv)&&iv>0&&Number.isFinite(chain.interestRate)?100*optionNormal((Math.log(spot/breakeven)+(r-iv*iv/2)*T)/(iv*Math.sqrt(T))):null;
+ const spread=100*(c.ask-b)/((c.ask+b)/2);
+ const clamp=x=>Math.min(1,Math.max(0,x));
+ const rankable=chain.realtime===true&&chain.referenceFresh===true&&optionFresh(chain.retrievedAt,now)&&optionFresh(c.at,now)&&Number.isFinite(probability)&&Number.isFinite(c.volume)&&Number.isFinite(c.openInterest);
+ const parts=rankable?[30*clamp(annual/30),35*(.5*clamp(1-spread/30)+.25*clamp(c.volume/100)+.25*clamp(c.openInterest/500)),35*(.5*clamp(buffer/10)+.5*clamp(probability/100))]:null;
+ return {premium,collateral,breakeven,yieldPct,annual,buffer,probability,spread,maxLoss:breakeven*100,maxGain:put?premium:(k-spot+b)*100,score:parts?Math.round(parts.reduce((a,b)=>a+b,0)):null,parts};
+}
+let rfOptionDialog,rfOptionSymbol='',rfOptionHorizon=30,rfOptionKind='PUT',rfOptionChain=null,rfOptionError='',rfOptionBusy=false,rfOptionGeneration=0,rfOptionTimer=null;
+function optionReference(chain,symbol,now){
+ const card=schwabCard(symbol);
+ if(Number.isFinite(card?.price)&&card.price>0){
+  return {spot:card.price,at:card.at,fresh:card.realtime===true&&optionFresh(card.at,now),label:'Current Schwab stock card'};
+ }
+ return {spot:chain?.underlying,at:chain?.underlyingAt,fresh:chain?.realtime===true&&optionFresh(chain?.underlyingAt,now),label:'Schwab option-chain underlying (card unavailable)'};
+}
+function showOptionResearch(symbol){
+ if(!rfOptionDialog){
+  rfOptionDialog=document.createElement('dialog');rfOptionDialog.className='rf-option-dialog';rfOptionDialog.setAttribute('aria-label','Schwab options research');document.body.append(rfOptionDialog);
+  rfOptionDialog.addEventListener('click',e=>{
+   const btn=e.target.closest('button');if(!btn)return;
+   if(btn.dataset.optionClose!==undefined)rfOptionDialog.close();
+   if(btn.dataset.optionKind){rfOptionKind=btn.dataset.optionKind;renderOptionResearch()}
+   if(btn.dataset.optionRefresh!==undefined)loadOptionResearch();
+  });
+  rfOptionDialog.addEventListener('change',e=>{if(e.target.id==='rfOptionHorizon'){rfOptionHorizon=Number(e.target.value);rfOptionChain=null;loadOptionResearch(true)}});
+  rfOptionDialog.addEventListener('close',()=>{clearInterval(rfOptionTimer);rfOptionGeneration++;rfOptionBusy=false;rfOptionChain=null;});
+ }
+ rfOptionSymbol=symbol;rfOptionChain=null;rfOptionError='';rfOptionKind='PUT';rfOptionDialog.showModal();loadOptionResearch(true);
+ clearInterval(rfOptionTimer);rfOptionTimer=setInterval(()=>{if(rfOptionDialog.open)loadOptionResearch()},60000);
+}
+async function loadOptionResearch(force=false){
+ if(rfOptionBusy&&!force)return;
+ const generation=++rfOptionGeneration;rfOptionBusy=true;rfOptionError='';renderOptionResearch();
+ try{
+  if(!validSchwabSession(schwabCardSession))throw Error('Connect Schwab to view private option quotes.');
+  const response=await fetch(schwabCardsOrigin+'/api/schwab/option-research',{method:'POST',headers:{Authorization:'Bearer '+schwabCardSession,'Content-Type':'application/json'},body:JSON.stringify({symbol:rfOptionSymbol,horizon:rfOptionHorizon}),signal:AbortSignal.timeout(20000)});
+  const payload=await response.json();
+  if(generation!==rfOptionGeneration)return;
+  if(!response.ok)throw Error(payload.error||'Schwab option chain unavailable.');
+  const renewal=response.headers.get('X-RankFolio-Quote-Session');if(renewal)rememberSchwabSession(renewal);
+  if(payload.symbol!==rfOptionSymbol||payload.horizon!==rfOptionHorizon||!Array.isArray(payload.contracts))throw Error('Option chain response invalid.');
+  rfOptionChain=payload;
+ }catch(e){if(generation===rfOptionGeneration){rfOptionError=e.message||'Option chain unavailable.';rfOptionChain=null;}}
+ finally{if(generation===rfOptionGeneration){rfOptionBusy=false;renderOptionResearch()}}
+}
+function renderOptionResearch(){
+ if(!rfOptionDialog?.open)return;
+ const now=Date.now(),chain=rfOptionChain,ref=optionReference(chain,rfOptionSymbol,now),fmt=n=>Number.isFinite(n)?n.toFixed(2)+'%':'—',val=n=>Number.isFinite(n)?money(n,'USD'):'—';
+ const tile=(label,value)=>'<div><small>'+esc(label)+'</small><strong>'+esc(value)+'</strong></div>';
+ const candidates=(chain?.contracts||[]).filter(c=>c.kind===rfOptionKind).map(c=>({c,m:optionMetrics(c,ref.spot,{...chain,referenceFresh:ref.fresh},now)})).filter(x=>x.m).sort((a,b)=>(b.m.score??-1)-(a.m.score??-1)||a.c.dte-b.c.dte||Math.abs(a.c.strike-ref.spot)-Math.abs(b.c.strike-ref.spot));
+ const ranked=candidates.some(x=>x.m.score!==null);
+ const cards=candidates.slice(0,12).map(({c,m},i)=>'<article class="rf-option-card"><div class="rf-option-head"><strong>'+((i===0&&m.score!==null)?'Highest-ranked · ':'')+esc(rfOptionKind==='PUT'?'Cash-secured put':'Covered call')+'</strong><b>'+esc(m.score===null?'Unranked':m.score+'/100')+'</b></div><p class="small">'+esc(c.symbol)+' · '+esc(c.expiry)+' · '+c.dte+' days</p><div class="rf-option-grid">'+
+  tile('Strike',val(c.strike))+tile('Gross premium / contract',val(m.premium))+tile(rfOptionKind==='PUT'?'Gross cash collateral':'100 shares · current value',val(m.collateral))+tile('Breakeven at expiration',val(m.breakeven))+tile('Premium yield',fmt(m.yieldPct))+tile('Simple annualized yield',fmt(m.annual))+tile('Downside buffer',fmt(m.buffer))+tile('Model chance above breakeven',fmt(m.probability))+tile('Max gain at expiration',val(m.maxGain))+tile('Max loss if stock goes to zero',val(m.maxLoss))+tile('Bid / ask',val(c.bid)+' / '+val(c.ask))+tile('Bid-ask spread',fmt(m.spread))+tile('Volume / open interest',(c.volume??'—')+' / '+(c.openInterest??'—'))+tile('Implied volatility',fmt(c.iv))+tile('Delta / theta',(c.delta??'—')+' / '+(c.theta??'—'))+tile('Gamma / vega',(c.gamma??'—')+' / '+(c.vega??'—'))+
+  '</div><p class="small">Quote: '+esc(Number.isFinite(c.at)?changeTime.format(c.at):'timestamp unavailable')+'</p>'+(m.parts?'<p class="small">Score: premium '+m.parts[0].toFixed(0)+'/30 · liquidity '+m.parts[1].toFixed(0)+'/35 · risk '+m.parts[2].toFixed(0)+'/35</p>':'')+'</article>').join('');
+ rfOptionDialog.innerHTML='<div class="rf-option-head"><h2>'+esc(rfOptionSymbol)+' · Options research</h2><button data-option-close aria-label="Close options research">×</button></div><p class="small">Schwab · Read-only · No orders</p><div class="rf-option-head"><label>Expiration within <select id="rfOptionHorizon">'+[7,14,30,45,60].map(n=>'<option value="'+n+'"'+(n===rfOptionHorizon?' selected':'')+'>'+n+' days</option>').join('')+'</select></label><button data-option-refresh '+(rfOptionBusy?'disabled':'')+'>Refresh</button></div><div class="companyTabs"><button data-option-kind="PUT" aria-pressed="'+(rfOptionKind==='PUT')+'">Cash-secured puts</button><button data-option-kind="CALL" aria-pressed="'+(rfOptionKind==='CALL')+'">Covered calls</button></div>'+
+  (rfOptionBusy?'<p role="status">Refreshing Schwab option chain…</p>':'')+(rfOptionError?'<p role="status">'+esc(rfOptionError)+'</p>'+(!validSchwabSession(schwabCardSession)||rfOptionError.includes('Renew')?schwabConnectionLink():''):'')+
+  (chain?'<p><b>'+esc(ref.label)+': '+val(ref.spot)+'</b><br><small>'+esc(Number.isFinite(ref.at)?changeTime.format(ref.at):'Timestamp unavailable')+' · '+esc(chain.realtime===true?'Real-time entitlement':chain.realtime===false?'Delayed options':'Entitlement unknown')+' · '+(ref.fresh?'Fresh underlying':'Underlying not verified fresh')+'</small></p><p class="small">'+(ranked?'Ranked by premium (30), liquidity (35), and model risk (35).':'No verified fresh, complete contract rankings. Values are indicative only.')+' Showing up to 12 standard out-of-the-money contracts.</p>'+(cards||'<p>No eligible bid/ask contracts for this window.</p>'):'')+
+  '<details><summary>Calculation method &amp; risks</summary><p>Premium uses the quoted bid, before fees; fills are not guaranteed. Put collateral is strike × 100. Covered-call returns use the current stock price, not your cost basis; shares must already be owned for a covered position. Annualized yield is simple premium yield × 365 / days, not a forecast. Model probability uses a lognormal terminal price, Schwab implied volatility and interest rate, assuming no dividends; it is not assignment probability. Early assignment is possible. Covered calls cap stock upside; both strategies can incur substantial losses. Rankings are a heuristic, not backtested or personalized advice.</p></details>';
+}

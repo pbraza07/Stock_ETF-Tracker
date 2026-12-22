@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const code=fs.readFileSync(__dirname+'/app.js','utf8');
+const ctx=vm.createContext({Date,Math,Number});
+vm.runInContext(code.slice(code.indexOf('function optionFresh('),code.indexOf('let rfOptionDialog')),ctx);
+const now=1700000000000, chain={realtime:true,referenceFresh:true,retrievedAt:now,interestRate:4};
+const put={kind:'PUT',multiplier:100,dte:30,strike:95,bid:2.5,ask:2.6,iv:25,volume:100,openInterest:500,at:now};
+let m=ctx.optionMetrics(put,100,chain,now);
+assert.equal(m.premium,250);assert.equal(m.collateral,9500);assert.equal(m.breakeven,92.5);assert.equal(m.maxLoss,9250);assert.equal(m.maxGain,250);assert.ok(Math.abs(m.yieldPct-2.631578947)<1e-6);assert.ok(Math.abs(m.buffer-7.5)<1e-6);assert.ok(m.score>0&&m.score<=100);
+m=ctx.optionMetrics({...put,kind:'CALL',strike:105},100,chain,now);
+assert.equal(m.collateral,10000);assert.equal(m.maxLoss,9750);assert.equal(m.maxGain,750);assert.equal(m.breakeven,97.5);
+assert.equal(ctx.optionMetrics(put,100,{...chain,realtime:false},now).score,null);
+assert.equal(ctx.optionMetrics({...put,at:now-180000},100,chain,now).score,null);
+assert.equal(ctx.optionMetrics({...put,iv:null},100,chain,now).probability,null);
+assert.equal(ctx.optionMetrics({...put,ask:1},100,chain,now),null);
+assert.equal(ctx.optionMetrics({...put,strike:105},100,chain,now),null);
+console.log('Options calculation tests passed');
