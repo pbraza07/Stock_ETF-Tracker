@@ -1,5 +1,5 @@
 """Publish only RankFolio public assets and MarketScope stock research fields."""
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 import json
 import math
@@ -208,9 +208,11 @@ data_updates = {
     'drawdownInputs': latest_date([*stock_monthly['observation_dates'].values(), *fund_monthly['observation_dates'].values()]),
     'analystRatings': latest_analyst_stamp('ratingDate'),
     'analystAttempt': analyst_cache.get('attemptedAt'),
+    'analystAttemptResult': {'total': analyst_cache.get('total',0), **analyst_cache.get('succeeded',{})},
     'analystCoverage': {kind: {'fresh': sum((datetime.now(ZoneInfo('America/New_York')) - analyst_stamp(stock.get(field,''))).days <= 4 for stock in stocks.values()), 'total': len(stocks)} for kind,field in [('ratings','ratingDate'),('targets','targetDate')]},
     'priceTargets': latest_analyst_stamp('targetDate'),
-    'earnings': latest_date(row.get('checked') for row in earnings.values()),
+    'earnings': latest_date(earnings.get(issuer, {}).get('checked') for issuer in {ISSUER.get(symbol,symbol) for symbol in stocks}),
+    'earningsCoverage': {'total': len({ISSUER.get(symbol,symbol) for symbol in stocks}), 'fresh': sum(bool(earnings.get(issuer, {}).get('checked')) and earnings.get(issuer, {}).get('checked','') >= (datetime.now(ZoneInfo('America/New_York')).date()-timedelta(days=5)).isoformat() and earnings.get(issuer, {}).get('date','') >= datetime.now(ZoneInfo('America/New_York')).date().isoformat() for issuer in {ISSUER.get(symbol,symbol) for symbol in stocks})},
     'company': latest_date(row.get('checked') for row in cnn_facts.values()),
     'holdings': latest_date(row.get('date') for row in fund_profiles.values() if row.get('holdings')),
 }

@@ -4,7 +4,7 @@ import html
 import json
 import re
 import subprocess
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from urllib.parse import quote
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -42,7 +42,33 @@ def estimated_earnings(ticker, today):
     return {"date": day, "status": "Estimated", "provider": "TipRanks", "source": url, "checked": today}
 
 
-def lookup(ticker, today, cnn=None):
+def yahoo_earnings(ticker, today):
+    """Use the issuer's structured earnings calendar; never treat estimates as confirmed."""
+    try:
+        import yfinance as yf
+        result = yf.Ticker(ticker.replace('.', '-')).get_calendar()
+        values = result.get("Earnings Date", []) if isinstance(result, dict) else []
+        if not isinstance(values, (list, tuple)):
+            values = [values]
+        start = date.fromisoformat(today)
+        days = sorted({v.date() if isinstance(v, datetime) else v if isinstance(v, date) else date.fromisoformat(str(v)[:10]) for v in values if v is not None})
+        days = [v for v in days if start <= v <= start + timedelta(days=370)]
+        if not days:
+            return {}
+        record = {"date": days[0].isoformat(), "status": "Estimated", "provider": "Yahoo Finance",
+                  "source": "https://finance.yahoo.com/quote/" + quote(ticker.replace('.', '-'), safe='') + "/calendar/", "checked": today}
+        if len(days) > 1:
+            record["endDate"] = days[-1].isoformat()
+        return record
+    except Exception:
+        return {}
+
+
+def lookup(ticker, today, cnn=None, use_yahoo=False):
+    if use_yahoo:
+        result = yahoo_earnings(ticker, today)
+        if result:
+            return result
     first = "NASDAQ" if ticker in NASDAQ or ticker == "CMCSA" else "NYSE"
     for exchange in (first, "NYSE" if first == "NASDAQ" else "NASDAQ"):
         url = f"https://www.marketbeat.com/stocks/{exchange}/{ticker}/earnings/"
@@ -67,7 +93,7 @@ def lookup(ticker, today, cnn=None):
     return estimated_earnings(ticker, today)
 
 
-def calendar(symbols, cnn_facts=None):
+def calendar(symbols, cnn_facts=None, use_yahoo=False):
     seed = ROOT / "earnings.json"
     previous = json.loads(seed.read_text()) if seed.exists() else {}
     today = datetime.now(ZoneInfo("America/New_York")).date().isoformat()
@@ -77,7 +103,7 @@ def calendar(symbols, cnn_facts=None):
     pending = sorted(t for t in tickers if previous.get(t, {}).get("checked") != today or
                      previous.get(t, {}).get("date", "") < today)
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
-        for t, result in zip(pending, pool.map(lambda t: lookup(t, today, cnn_by_issuer.get(t)), pending)):
+        for t, result in zip(pending, pool.map(lambda t: lookup(t, today, cnn_by_issuer.get(t), use_yahoo), pending)):
             if result:
                 previous[t] = result
             else:
@@ -89,5 +115,7 @@ if __name__ == "__main__":
     import csv
     with (ROOT.parent / "data/market_snapshot.csv").open() as file:
         facts = ROOT / "cnn_facts.json"
-        records = calendar((row["Symbol"] for row in csv.DictReader(file) if row["Type"] == "Stock"), json.loads(facts.read_text()) if facts.exists() else {})
+        records = calendar((row["Symbol"] for row in csv.DictReader(file) if row["Type"] == "Stock"), json.loads(facts.read_text()) if facts.exists() else {}, use_yahoo=True)
+    today = datetime.now(ZoneInfo("America/New_York")).date().isoformat()
+    print("Validated earnings dates today:", sum(row.get("checked") == today and row.get("date", "") >= today for row in records.values()))
     (ROOT / "earnings.json").write_text(json.dumps(records, sort_keys=True, indent=1) + "\n")

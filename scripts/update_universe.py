@@ -61,8 +61,8 @@ def _looks_like_non_stock(name: str) -> bool:
     text = f" {str(name).lower()} "
     phrases = [
         " warrant", " warrants", " right ", " rights ", " units", " unit ",
-        " notes due ", " note due ", " senior notes", " subordinated notes",
-        " preferred stock", " preferred shares", " preferred securities",
+        " notes due ", " note due ", " senior notes", " subordinated notes", " subordinated debentures", " exchangeable debentures",
+        " preferred stock", " preferred shares", " preferred securities", " preferred depositary", " non-cumulative preferred",
     ]
     return any(p in text for p in phrases)
 
@@ -106,6 +106,9 @@ def fetch_nasdaq() -> pd.DataFrame:
 
 
 ALTERNATE_SOURCE = "Yahoo Finance US Stock Screener"
+# BAC PrB is a depositary interest in preferred stock, not common stock.
+# Issuer filing: https://www.sec.gov/Archives/edgar/data/70858/000007085826000353/R1.htm
+VERIFIED_NON_COMMON = {"BAC-PB", "BAC-PE", "BAC-PK", "BAC-PL", "BAC-PM", "BAC-PN", "BAC-PO", "BAC-PP", "BAC-PQ", "BAC-PS", "BML-PG", "BML-PH", "BML-PJ", "BML-PL"}
 
 def fetch_alternate_universe(existing: pd.DataFrame, prior_symbols: set[str]) -> pd.DataFrame:
     """Verify a complete current US-listed equity screen, never restamp cached rows."""
@@ -136,6 +139,8 @@ def fetch_alternate_universe(existing: pd.DataFrame, prior_symbols: set[str]) ->
         symbol = _symbol(row.get("symbol") or "")
         prior = previous.get(symbol, {})
         name = row.get("longName") or row.get("shortName") or prior.get("Name") or symbol
+        if symbol in VERIFIED_NON_COMMON or _looks_like_non_stock(name):
+            continue
         cap = _parse_market_cap(row.get("marketCap"))
         if symbol and (row.get("currency") != "USD" or row.get("quoteType") != "EQUITY" or cap is None):
             # Screener responses can omit details; verify missing fields from the exact listing.
@@ -143,11 +148,15 @@ def fetch_alternate_universe(existing: pd.DataFrame, prior_symbols: set[str]) ->
             if _symbol(info.get("symbol", "")) != symbol:
                 raise RuntimeError(f"Alternate identity mismatch: {symbol}")
             row = {**row, **{k: v for k, v in info.items() if v is not None}}
+            name = info.get("longName") or info.get("shortName") or name
+            if _looks_like_non_stock(name) or info.get("quoteType") in {"ETF", "MUTUALFUND", "BOND", "INDEX", "OPTION", "FUTURE"}:
+                continue
             cap = _parse_market_cap(row.get("marketCap"))
         if not symbol or row.get("currency") != "USD" or row.get("quoteType") != "EQUITY" or cap is None:
             raise RuntimeError(f"Unverified stock identity, currency or market capitalization: {symbol}")
         if cap <= MIN_MARKET_CAP:
-            raise RuntimeError("Alternate screener returned a stock below its market-cap threshold")
+            # A verified listing can cross the threshold between screen and quote.
+            continue
         if _looks_like_non_stock(name):
             continue
         result.append(dict(Symbol=symbol, Name=prior.get("Name") or name,
@@ -164,6 +173,11 @@ def fetch_alternate_universe(existing: pd.DataFrame, prior_symbols: set[str]) ->
     # Independently check removals so an omitted qualifying stock cannot silently disappear.
     for symbol in sorted(prior_symbols - current):
         info = yf.Ticker(symbol).get_info()
+        if _symbol(info.get("symbol", "")) != symbol:
+            raise RuntimeError(f"Could not verify alternate removal identity of {symbol}")
+        name = info.get("longName") or info.get("shortName") or previous.get(symbol, {}).get("Name", "")
+        if symbol in VERIFIED_NON_COMMON or _looks_like_non_stock(name) or info.get("quoteType") in {"ETF", "MUTUALFUND", "BOND", "INDEX", "OPTION", "FUTURE"}:
+            continue
         cap = _parse_market_cap(info.get("marketCap"))
         if info.get("currency") != "USD" or cap is None or cap > MIN_MARKET_CAP:
             raise RuntimeError(f"Could not verify alternate removal of {symbol}")

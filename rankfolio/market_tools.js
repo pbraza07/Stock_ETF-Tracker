@@ -643,8 +643,18 @@ function rankingFreshness(value,now=new Date()){
 function datasetHealth(label,stamp,stamps){
  const unavailable={label:'Unavailable',color:'#dc2626'}, stale={label:'Stale',color:'#dc2626'}, current={label:'Current',color:'#16845b'}, warning={label:'Needs refresh',color:'#b7791f'};
  if(!stamp)return unavailable;
- if(label==='Analyst refresh attempt')return {label:'Attempt recorded',color:'#b7791f'};
- if(label==='Nasdaq last attempt')return ['fallback','alternate'].includes(stamps.universeStatus)?{label:'Fallback active',color:'#b7791f'}:rankingFreshness(stamp);
+ if(label==='Analyst refresh attempt'){
+   const result=stamps.analystAttemptResult;
+   if(!result?.total)return warning;
+   if(!result.ratings||!result.targets)return {label:'Refresh failed',color:'#dc2626'};
+   if(Math.min(result.ratings,result.targets)/result.total<.9)return {label:'Partial coverage',color:'#b7791f'};
+   const age=rankingFreshness(stamp);return age.label==='Current'?{label:'Successful',color:'#16845b'}:age;
+ }
+ if(label==='Stock universe refresh attempt'){
+   if(stamps.universeStatus==='fallback')return {label:'Cached fallback active',color:'#b7791f'};
+   const health=rankingFreshness(stamp);
+   return health.label==='Current'&&stamps.universeStatus==='alternate'?{label:'Alternate verified',color:'#16845b'}:health;
+ }
  if(label==='Annual returns & CAGR'){
    const year=Number(new Intl.DateTimeFormat('en-US',{year:'numeric',timeZone:'America/New_York'}).format(new Date()));
    return Number(stamp)===year-1?current:stale;
@@ -654,7 +664,7 @@ function datasetHealth(label,stamp,stamps){
  const windows={'ETF catalog':8,'ETF holdings & allocations':100,'Historical drawdown inputs':40,'Dividends, distributions & yield inputs':8,'Company profiles & reported earnings growth':8,'Earnings calendar':5,'Analyst ratings':5,'Analyst price targets':5};
  const limit=windows[label];
  let health=limit?(Date.now()-new Date(value).getTime()>limit*86400000?stale:current):rankingFreshness(value);
- const coverage=label==='Analyst ratings'?stamps.analystCoverage?.ratings:label==='Analyst price targets'?stamps.analystCoverage?.targets:null;
+ const coverage=label==='Analyst ratings'?stamps.analystCoverage?.ratings:label==='Analyst price targets'?stamps.analystCoverage?.targets:label==='Earnings calendar'?stamps.earningsCoverage:null;
  if(coverage?.total&&coverage.fresh<coverage.total*.9&&health.label==='Current')health={label:'Partial coverage',color:'#b7791f'};
  return health;
 }
@@ -669,7 +679,7 @@ function renderDataUpdates(){
    ['Market snapshot',stamps.snapshot,'Snapshot created'],
    ['Snapshot prices through',stamps.snapshotPricesThrough,'Newest source session'],
    ['US stock universe',stamps.universe,stamps.universeStatus==='fallback'?'Fallback · last verified membership':('Verified membership · '+(stamps.universeSource||'Nasdaq Stock Screener'))],
-   ['Nasdaq last attempt',stamps.universeAttempt,stamps.universeStatus==='alternate'?'Provider unavailable · alternate screen verified':stamps.universeStatus==='fallback'?'Provider unavailable · cached universe used':stamps.universeStatus==='success'?'Provider succeeded':'No attempt status published'],
+   ['Stock universe refresh attempt',stamps.universeAttempt,stamps.universeStatus==='alternate'?'Nasdaq unavailable · alternate screen verified':stamps.universeStatus==='fallback'?'Provider unavailable · cached universe used':stamps.universeStatus==='success'?'Provider succeeded':'No attempt status published'],
    ...modelNames.map((name,i)=>[name,(stamps.rankings||data.dates)[i],'Ranking data as of']),
    ['Ranking change history',newestUpdate(stamps.changes||[]),'Newest recorded observation'],
    ...[['Stock quotes','stock',stocks],['ETF quotes','etf',funds]].map(([label,key,entries])=>[
@@ -681,10 +691,10 @@ function renderDataUpdates(){
    ['Annual returns & CAGR',(stamps.annualYear||data.cagrYear) ? String(stamps.annualYear||data.cagrYear) : null,'Latest completed year'],
    ['Historical drawdown inputs',stamps.drawdownInputs,'Latest monthly observation through'],
    ['Analyst ratings',stamps.analystRatings,'Latest verified consensus'+(stamps.analystCoverage?.ratings?' · '+stamps.analystCoverage.ratings.fresh+'/'+stamps.analystCoverage.ratings.total+' recently checked':'')],
-   ['Analyst refresh attempt',stamps.analystAttempt,'Independent provider refresh attempt'],
+   ['Analyst refresh attempt',stamps.analystAttempt,stamps.analystAttemptResult?.total?stamps.analystAttemptResult.ratings+'/'+stamps.analystAttemptResult.total+' ratings · '+stamps.analystAttemptResult.targets+' targets verified':'Independent provider refresh attempt'],
    ['Analyst price targets',stamps.priceTargets,'Latest verified target'+(stamps.analystCoverage?.targets?' · '+stamps.analystCoverage.targets.fresh+'/'+stamps.analystCoverage.targets.total+' recently checked':'')],
    ['Company profiles & reported earnings growth',stamps.company,'Most recent successful profile check'],
-   ['Earnings calendar',stamps.earnings,'Most recent calendar check'],
+   ['Earnings calendar',stamps.earnings,'Latest valid earnings dates'+(stamps.earningsCoverage?.total?' · '+stamps.earningsCoverage.fresh+'/'+stamps.earningsCoverage.total+' issuers recently verified':'')],
    ['Dividends, distributions & yield inputs',stamps.dividends||newestUpdate(instruments.map(([,item])=>item.dividend?.trailingAsOf)),'Latest trailing payout data through'],
    ['ETF catalog',stamps.catalog,'Catalog published'],
    ['ETF holdings & allocations',stamps.holdings,'Latest dated holdings snapshot'],
