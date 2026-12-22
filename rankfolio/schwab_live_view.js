@@ -89,6 +89,21 @@ function renderActivity(activity) {
     const card=document.createElement('div'),caption=document.createElement('small'),amount=document.createElement('strong');
     caption.textContent=label;amount.textContent=dollars(value);card.append(caption,amount);balances.append(card);
   }
+  const risk=element('portfolioRisk');risk.replaceChildren();
+  const positions=activity?.positions, equity=activity?.balances?.liquidationValue;
+  const complete=Array.isArray(positions)&&positions.every(p=>Number.isFinite(p.marketValue));
+  const percentage=n=>Number.isFinite(n)?n.toFixed(1)+'%':'—';
+  const rows=[];
+  if(complete){
+    const gross=positions.reduce((a,p)=>a+Math.abs(p.marketValue),0),net=positions.reduce((a,p)=>a+p.marketValue,0);
+    const sorted=[...positions].sort((a,b)=>Math.abs(b.marketValue)-Math.abs(a.marketValue));
+    rows.push(['Gross market value',dollars(gross)],['Net reported market value',dollars(net)],['Gross / liquidation value',percentage(equity>0?100*gross/equity:null)]);
+    if(gross>0)rows.push(['Largest position · '+sorted[0].symbol,percentage(100*Math.abs(sorted[0].marketValue)/gross)],['Top 5 concentration',percentage(100*sorted.slice(0,5).reduce((a,p)=>a+Math.abs(p.marketValue),0)/gross)]);
+  }else rows.push(['Exposure','Unavailable · incomplete position data']);
+  const cash=activity?.balances?.cashBalance, maintenance=activity?.balances?.maintenanceRequirement;
+  if(equity>0&&Number.isFinite(cash))rows.push(['Cash / liquidation value',percentage(100*cash/equity)]);
+  if(equity>0&&Number.isFinite(maintenance))rows.push(['Maintenance / liquidation value',percentage(100*maintenance/equity)]);
+  for(const [label,value] of rows){const card=document.createElement('div'),caption=document.createElement('small'),amount=document.createElement('strong');caption.textContent=label;amount.textContent=value;card.append(caption,amount);risk.append(card);}
   fill('positions',(activity?.positions||[]).map(row=>[row.symbol,row.long??'—',row.short??'—',
     dollars(row.averagePrice),dollars(row.marketValue),dollars(row.openProfit),dollars(row.dayProfit),
     dollars(row.maintenance)]), activity?'No positions.':'Positions unavailable.',8);

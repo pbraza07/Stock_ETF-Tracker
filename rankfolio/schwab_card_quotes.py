@@ -87,7 +87,10 @@ MARKET_FIELDS = {
 FUNDAMENTAL_FIELDS = ('marketCap', 'peRatio', 'pegRatio', 'pbRatio', 'eps', 'beta',
                       'dividendYield', 'dividendAmount', 'avg10DaysVolume',
                       'avg3MonthsVolume', 'returnOnEquity', 'returnOnAssets',
-                      'grossMargin', 'netProfitMargin', 'debtToEquity', 'currentRatio')
+                      'grossMargin', 'netProfitMargin', 'debtToEquity', 'currentRatio',
+                      'grossMarginTTM', 'netProfitMarginTTM', 'operatingMarginTTM',
+                      'totalDebtToCapital', 'totalDebtToEquity','interestCoverage', 'quickRatio',
+                      'prRatio','pcfRatio','returnOnInvestment')
 
 
 def market_fields(quote):
