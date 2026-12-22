@@ -12,6 +12,15 @@ Schwab portfolio & orders|Carteira e ordens Schwab
 Schwab market data & fundamentals|Dados de mercado e fundamentos Schwab
 Schwab quote details|Detalhes da cotação Schwab
 V3 strategy research|Pesquisa da estratégia V3
+V3 · Advanced composite|V3 · Composto avançado
+Simulation enabled|Simulação ativada
+Simulation disabled · saved results remain visible|Simulação desativada · resultados salvos permanecem visíveis
+Connect Schwab to view your private V3 scorecard|Conecte a Schwab para ver seu histórico privado V3
+V3 scorecard data is temporarily unavailable|Os dados do histórico V3 estão temporariamente indisponíveis
+Loading private V3 scorecard…|Carregando histórico privado V3…
+Private Schwab paper trading|Simulação privada com dados da Schwab
+V3 trading settings|Configurações de negociação V3
+V1 and V2 use their published confirmation rules. V3 uses a 75+ composite and verified Schwab bid-ask liquidity. Positions and returns are modeled, not brokerage fills|V1 e V2 usam suas regras de confirmação publicadas. V3 usa nota composta de 75+ e liquidez de compra e venda verificada pela Schwab. As posições e retornos são simulados, não execuções reais
 Insufficient fresh evidence|Dados recentes insuficientes
 
 Trading settings|Configurações de negociação
