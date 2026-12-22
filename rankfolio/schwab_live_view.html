@@ -6,12 +6,12 @@
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f3f8f7,#18212a);--panel:light-dark(#fff,#222e39);--line:light-dark(#c7dcda,#455968);--ink:light-dark(#17302f,#e0edef);--muted:light-dark(#415e61,#afc4cd);--accent:light-dark(#00675f,#8cd9d0)}
 *{box-sizing:border-box}body{margin:auto;max-width:64rem;padding:1rem;color:var(--ink);background:var(--bg);font:1rem/1.5 system-ui,sans-serif}a{color:var(--accent)}h1{margin:.6rem 0 .3rem;line-height:1.08;font-size:clamp(1.9rem,5vw,3rem)}h2{margin:.2rem 0 .4rem}p{margin:.4rem 0}small,.muted{color:var(--muted)}section{padding:1rem;margin:1rem 0;border:1px solid var(--line);border-radius:.75rem;background:var(--panel)}button,input{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:.4rem;padding:.45rem .6rem}button{cursor:pointer;color:var(--accent);font-weight:650}input{width:min(18rem,100%)}.table{overflow:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}td,th{padding:.5rem;text-align:left;white-space:nowrap;border-bottom:1px solid var(--line)}.status{min-height:1.5rem}label{display:block;margin:.6rem 0}.nav{display:flex;flex-wrap:wrap;align-items:center;gap:1rem}
-</style>
+.balanceGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;margin:12px 0}.balanceGrid>div{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:10px}.balanceGrid strong,.balanceGrid small{display:block}.balanceGrid strong{font-size:1.1rem;margin-top:4px}summary{cursor:pointer;padding:8px 0;font-weight:650}details+details{margin-top:10px}</style>
 <script defer src="/api/schwab/live-data/script.js"></script>
 </head><body>
 <header>
-<div class="nav"><a href="/api/schwab/settings">← Trading settings</a><button type="button" id="refresh">Refresh now</button></div>
-<h1>Live Schwab data</h1>
+<div class="nav"><a href="https://rankfolio.onrender.com/">← RankFolio</a><a href="/api/schwab/settings">Trading settings</a><button type="button" id="refresh">Refresh now</button></div>
+<h1>Schwab portfolio &amp; orders</h1>
 <p class="muted">Private RankFolio view. Refreshes every 30 seconds while open.</p>
 <p id="status" class="status" role="status">Reading Schwab data…</p>
 </header>
@@ -22,11 +22,11 @@
 </section>
 <section aria-labelledby="accountTitle">
 <h2 id="accountTitle">Schwab account activity</h2>
-<p id="accountStatus" class="muted"></p>
-<details><summary>Positions</summary><div class="table" role="region" aria-label="Schwab positions" tabindex="0">
-<table><thead><tr><th scope="col">Symbol</th><th scope="col">Long</th><th scope="col">Short</th></tr></thead><tbody id="positions"></tbody></table></div></details>
+<p id="accountStatus" class="muted"></p><div id="balances" class="balanceGrid" aria-label="Current brokerage balances"></div>
+<details open><summary>Positions</summary><div class="table" role="region" aria-label="Schwab positions" tabindex="0">
+<table><thead><tr><th scope="col">Symbol</th><th scope="col">Long</th><th scope="col">Short</th><th scope="col">Average cost</th><th scope="col">Market value</th><th scope="col">Open P/L (long)</th><th scope="col">Daily P/L</th><th scope="col">Maintenance</th></tr></thead><tbody id="positions"></tbody></table></div></details>
 <details><summary>Recent orders</summary><div class="table" role="region" aria-label="Recent Schwab orders" tabindex="0">
-<table><thead><tr><th scope="col">Entered</th><th scope="col">Order legs</th><th scope="col">Status</th><th scope="col">Filled quantity</th><th scope="col">RankFolio match</th></tr></thead><tbody id="orders"></tbody></table></div></details>
+<table><thead><tr><th scope="col">Entered</th><th scope="col">Order legs</th><th scope="col">Status</th><th scope="col">Filled quantity</th><th scope="col">RankFolio match</th><th scope="col">Order type</th><th scope="col">Limit</th><th scope="col">Remaining</th><th scope="col">Time in force</th><th scope="col">Execution fills</th><th scope="col">Closed</th></tr></thead><tbody id="orders"></tbody></table></div></details>
 </section>
 <section id="scorecard" aria-labelledby="modeledTitle">
 <h2 id="modeledTitle">Modeled trades</h2>

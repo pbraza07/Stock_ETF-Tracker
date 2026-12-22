@@ -197,7 +197,15 @@ def broker_activity(get, account_hash, token, owner):
     try:
         account, orders = account_details(get,account_hash,token,read)
         positions = [dict(symbol=p['instrument']['symbol'], long=p.get('longQuantity'),
-                          short=p.get('shortQuantity')) for p in account.get('positions') or []]
+                          short=p.get('shortQuantity'),
+                          averagePrice=p.get('averagePrice'), marketValue=p.get('marketValue'),
+                          openProfit=p.get('longOpenProfitLoss'), dayProfit=p.get('currentDayProfitLoss'),
+                          dayProfitPercent=p.get('currentDayProfitLossPercentage'),
+                          maintenance=p.get('maintenanceRequirement')) for p in account.get('positions') or []]
+        balances = account.get('currentBalances') or {}
+        balances = {key: balances[key] for key in ('liquidationValue','equity','cashBalance',
+                    'cashAvailableForTrading','settledCash','buyingPower','availableFunds',
+                    'maintenanceRequirement','marginBalance') if number(balances.get(key))}
         try:
             routed = sql(f"""SELECT coalesce(json_agg(broker_order_id),'[]') FROM rankfolio.routing_intent
                 WHERE owner_id='{owner}' AND broker_order_id IS NOT NULL;""")
@@ -206,11 +214,18 @@ def broker_activity(get, account_hash, token, owner):
             routed_ids = set()
         history = [dict(enteredAt=order.get('enteredTime'), status=order.get('status'),
                         rankfolio=str(order.get('orderId')) in routed_ids,
-                        filled=order.get('filledQuantity'), legs=[
+                        filled=order.get('filledQuantity'), remaining=order.get('remainingQuantity'),
+                        type=order.get('orderType'), limit=order.get('price'), stop=order.get('stopPrice'),
+                        closedAt=order.get('closeTime'), duration=order.get('duration'),
+                        fills=[dict(at=leg.get('time'), price=leg.get('price'), quantity=leg.get('quantity'),
+                                    legId=leg.get('legId'))
+                               for activity in order.get('orderActivityCollection') or []
+                               if activity.get('activityType')=='EXECUTION'
+                               for leg in activity.get('executionLegs') or []], legs=[
             dict(symbol=leg['instrument'].get('symbol'), side=leg.get('instruction'), quantity=leg.get('quantity'))
             for leg in order.get('orderLegCollection') or []])
             for order in orders]
-        return dict(positions=positions, orders=history)
+        return dict(positions=positions, orders=history, balances=balances)
     except ERRORS:
         return None
 
