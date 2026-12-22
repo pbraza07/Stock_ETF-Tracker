@@ -470,6 +470,17 @@ function v3ResearchMarkup(symbol,quote){
  '<h3>'+ (result.score===null?'Insufficient fresh evidence':result.score+'/100 · Research composite')+'</h3>'+
  '<dl class="rf-market-metrics">'+result.rows.map(([name,weight,value])=>'<div><dt>'+esc(name)+' ('+weight+'%)</dt><dd>'+ (Number.isFinite(value)?Math.round(value)+'/100':'Unavailable')+'</dd></div>').join('')+'</dl>';
 }
+// Compute the tile from the same Schwab stock price and reference close as the live card.
+function schwabClosingChange(quote){
+ const price=quote?.price;
+ const previous=[quote?.previous,quote?.market?.previous].find(v=>Number.isFinite(v)&&v>0);
+ return {previous,change:Number.isFinite(price)&&price>0&&previous>0?100*(price/previous-1):null};
+}
+function schwabClosingChangeTile(symbol,quote){
+ const {previous,change}=schwabClosingChange(quote);
+ const basis=Number.isFinite(change)?'Schwab vs '+money(previous,'USD')+' close':'Schwab quote unavailable';
+ return '<div class="tile '+performanceTone(change)+'" data-schwab-closing-change="'+esc(symbol)+'"><span>Closing change</span><strong>'+esc(pct(change))+'</strong><small>'+esc(basis)+'</small></div>';
+}
 function renderSchwabCards(symbols){
  const link=$('detail').querySelector('[data-schwab-connection]');
  if(link)link.innerHTML=schwabConnectionLink();
@@ -480,6 +491,8 @@ function renderSchwabCards(symbols){
  }
  const hero=$('detail').querySelector('[data-schwab-card-quote]');
  const quote=schwabCard(selected);
+ const closing=$('detail').querySelector('[data-schwab-closing-change]');
+ if(closing&&closing.dataset.schwabClosingChange===selected)closing.outerHTML=schwabClosingChangeTile(selected,quote);
  const metrics=$('detail').querySelector('[data-schwab-metrics]');
  if(metrics&&quote)metrics.innerHTML=schwabMetrics(quote,stockPriceReference(selected).currency,selected);
  const v3=$('detail').querySelector('[data-v3-research]');if(v3)v3.innerHTML=v3ResearchMarkup(selected,quote);
@@ -1262,7 +1275,7 @@ function detail(){
  const historyButton=schwabCardEligible(s)?'<button class="rf-option-launch" data-history-research="'+esc(s)+'">Historical data &amp; V3 backtest <span aria-hidden="true">›</span></button>':'';
  const common=companyHeader+quoteHero+schwabQuote+optionButton+historyButton+marketDetails+v3Details+'<div class="tiles">'+tile('Previous close',money(settled.prev,currency),settled.prevDate)+
    tile(settled.trade===today?'Today’s close':'Latest close',money(settled.close,currency),settled.trade)+
-   tile('Closing change',pct(cc),'',performanceTone(cc))+'</div>'+targets+cagrCard(d)+rollingRanges(d,q,weeklyExpanded);
+   (schwabCardEligible(s)?schwabClosingChangeTile(s,privateQuote):tile('Closing change',pct(cc),'',performanceTone(cc)))+'</div>'+targets+cagrCard(d)+rollingRanges(d,q,weeklyExpanded);
  const stockResearch=fund?'':'<section data-scorecard="'+esc(s)+'" data-expanded>'+scoreBox(s,true)+'</section><section id="priceChart"></section><section id="signalDetail"></section>'+'<section class="reason">'+analystBadge(d)+'<small class="rating-source">'+esc([displayedSource(d.ratingSource),d.ratingDate].filter(v=>v&&v!=='—').join(' · '))+'</small><h3>'+(r.rank?modelNames[mode]+' rank #'+r.rank:'Outside '+modelNames[mode]+' rankings')+'</h3><small>'+esc((gradeHistoryStock||$('sector').value==='All sectors'?'All sectors':r.sector)+(' · '+selectedField.label+' '+detailSortValue))+'</small><p><b>Ranking driver</b> · '+esc(driver(r))+'</p>'+drawdownSummary(d.drawdown)+'</section>';
  const stockFinancials=fund?'':'<details><summary>More financials &amp; methodology</summary>'+financialTiles(d)+'<p>'+esc($('rankGuide').textContent||criteria[mode])+'</p><p>Snapshot updated '+esc(data.updated)+'</p></details>';
  $('detail').innerHTML=common+(fund?'<section id="priceChart"></section><section class="reason">'+drawdownSummary(d.drawdown)+'</section>':stockResearch)+(fund?financialTiles(d)+'<section class="holdingsPanel" id="fundHoldings"></section>':stockFinancials);

@@ -123,6 +123,20 @@ jobs:
             data/monthly_returns_10y.csv \
             data/monthly_returns_full_history.csv
 
+      # Core RankFolio model rankings use the verified snapshot, not the slower
+      # withdrawal/annual products. Persist immediately so failures remain isolated.
+      - name: Refresh Top 12 stock rankings and append histories
+        id: core-rankings
+        continue-on-error: true
+        env:
+          MARKETSCOPE_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python scripts/update_top12_rankings.py
+
+      - name: Persist RankFolio core ranking scores
+        if: steps.core-rankings.outcome == 'success'
+        run: |
+          bash scripts/persist_generated_files.sh "data: refresh RankFolio core rankings" data/rankfolio_sector_scores.csv
+
       - name: Refresh RankFolio dividend data
         continue-on-error: true
         run: |
@@ -160,16 +174,10 @@ jobs:
       - name: Build recession-balanced 10Y rankings
         run: python scripts/build_recession_rankings.py
 
-      - name: Refresh Top 12 stock rankings and append histories
-        env:
-          MARKETSCOPE_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python scripts/update_top12_rankings.py
-
       - name: Persist refreshed ranking data
         run: |
           bash scripts/persist_generated_files.sh \
             "chore: refresh MarketScope ranking datasets" \
-            data/rankfolio_sector_scores.csv \
             data/top200_profit_generators_5y.csv \
             data/top200_best_worst_year_5y.csv \
             data/top200_profit_generators_10y.csv \

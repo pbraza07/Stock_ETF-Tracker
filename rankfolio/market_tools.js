@@ -630,6 +630,15 @@ const quoteChecks={
 };
 const checkedQuotes={};
 let publishedUpdates, dataCheckPending, lastDataCheck=0, lastReferenceCheck=0;
+function rankingFreshness(value,now=new Date()){
+ if(!value)return {label:'Unavailable',color:'#dc2626'};
+ const day=(v)=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)?v:new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(v));
+ if(!Number.isFinite(new Date(value).getTime()))return {label:'Unavailable',color:'#dc2626'};
+ const start=Date.parse(day(value)+'T00:00:00Z'),end=Date.parse(day(now)+'T00:00:00Z');
+ let days=0;
+ for(let t=start+86400000;t<=end&&days<3;t+=86400000){if(![0,6].includes(new Date(t).getUTCDay()))days++;}
+ return days>=3?{label:'Stale',color:'#dc2626'}:days>=2?{label:'Needs refresh',color:'#b7791f'}:{label:'Current',color:'#16845b'};
+}
 function renderDataUpdates(){
  const stamps=publishedUpdates||data.dataUpdates||{};
  const stocks=Object.entries(data.stocks), funds=Object.entries(data.funds);
@@ -639,6 +648,9 @@ function renderDataUpdates(){
  const histories=Object.values(data.futures);
  const rows=[
    ['Market snapshot',stamps.snapshot,'Snapshot created'],
+   ['Snapshot prices through',stamps.snapshotPricesThrough,'Newest source session'],
+   ['Nasdaq stock universe',stamps.universe,stamps.universeStatus==='fallback'?'Fallback · last verified membership':'Last verified membership'],
+   ['Nasdaq last attempt',stamps.universeAttempt,stamps.universeStatus==='fallback'?'Provider unavailable · cached universe used':stamps.universeStatus==='success'?'Provider succeeded':'No attempt status published'],
    ...modelNames.map((name,i)=>[name,(stamps.rankings||data.dates)[i],'Ranking data as of']),
    ['Ranking change history',newestUpdate(stamps.changes||[]),'Newest recorded observation'],
    ...[['Stock quotes','stock',stocks],['ETF quotes','etf',funds]].map(([label,key,entries])=>[
@@ -666,7 +678,11 @@ function renderDataUpdates(){
    /^\d{4}$/.test(value)?value:/^\d{4}-\d{2}-\d{2}$/.test(value)?rankingDate(value):changeTime.format(new Date(value));
  return '<section class="dataUpdates" aria-labelledby="dataUpdatesHeading"><h2 id="dataUpdatesHeading">Data Updates</h2>'+
    '<p class="small">Quotes are checked about every two minutes while this tab is open and can be delayed. Published dates advance when a new dataset or scan is available. Times are Eastern.</p><dl>'+
-   rows.map(([label,stamp,basis])=>'<div><dt>'+esc(label)+'<small>'+esc(basis)+'</small></dt><dd>'+esc(format(stamp))+'</dd></div>').join('')+'</dl></section>';
+   rows.map(([label,stamp,basis],i)=>{
+     const health=i<8&&label!=='Nasdaq last attempt'?rankingFreshness(stamp):null;
+     const status=label==='Nasdaq last attempt'&&stamps.universeStatus==='fallback'?{label:'Fallback active',color:'#b7791f'}:health;
+     return '<div><dt>'+esc(label)+'<small>'+esc(basis)+'</small></dt><dd>'+esc(format(stamp))+(status?'<small style="display:block;color:'+status.color+';font-weight:700">● '+esc(status.label)+'</small>':'')+'</dd></div>';
+   }).join('')+'</dl></section>';
 }
 const gradeHistoryHash='#technical-grade-changes', entryTrackerHash='#entry-tracker';
 let settingsView='settings', gradeHistorySlot=null, gradeHistoryStock=null, gradeHistoryEvents, gradeHistoryRequest, gradeHistoryError=false;

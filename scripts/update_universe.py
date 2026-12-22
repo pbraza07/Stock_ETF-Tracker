@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import sys
+import time
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parents[1]
@@ -318,7 +319,33 @@ def main() -> None:
         prior_stock_symbols = set(existing.loc[prior_mask, "Symbol"].astype(str).str.upper().str.strip())
 
     refresh_started = now_et()
-    stocks = fetch_nasdaq()
+    # A provider outage must not remove valid members or block downstream ranking.
+    # Keep the last verified CSV and its original membership/ratings timestamp.
+    last_error = None
+    for attempt in range(1, 4):
+        try:
+            stocks = fetch_nasdaq()
+            if stocks.empty or (prior_stock_symbols and len(stocks) < 0.7 * len(prior_stock_symbols)):
+                raise RuntimeError("Nasdaq returned an empty or unusually incomplete stock universe")
+            break
+        except (requests.RequestException, RuntimeError, ValueError) as exc:
+            last_error = exc
+            print(f"Nasdaq universe attempt {attempt}/3 failed: {exc}")
+            if attempt < 3:
+                time.sleep(5 * attempt)
+    else:
+        required = {"Symbol", "Name", "Type", "MarketCap", "Source"}
+        if (not required.issubset(existing.columns) or not prior_stock_symbols
+                or not isinstance(prior_universe_meta, dict)
+                or not prior_universe_meta.get("refreshed_at_et")
+                or prior_universe_meta.get("stock_count") != len(prior_stock_symbols)):
+            raise RuntimeError("No verified prior universe is available; refusing to publish incomplete membership") from last_error
+        status = dict(prior_universe_meta, last_attempt_at_et=refresh_started.isoformat(),
+                      last_attempt_status="fallback",
+                      last_attempt_reason="Nasdaq unavailable or incomplete; retained last verified stock universe and analyst ratings")
+        UNIVERSE_META_OUT.write_text(json.dumps(status, indent=2) + "\n", encoding="utf-8")
+        print("::warning::Nasdaq refresh failed after three attempts. Continuing with last verified universe; membership date unchanged.")
+        return
     print(f"Loaded {len(stocks):,} stocks above $100B directly from Nasdaq Stock Screener")
 
     stocks = add_analyst_ratings(stocks, existing)
@@ -360,6 +387,8 @@ def main() -> None:
             })
 
     universe_meta = {
+        "last_attempt_at_et": refresh_started.isoformat(),
+        "last_attempt_status": "success",
         "refreshed_at_et": refresh_started.isoformat(),
         "refreshed_at_display_et": format_et(refresh_started),
         "timezone": "America/New_York",
