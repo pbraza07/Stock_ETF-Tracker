@@ -37,6 +37,46 @@ function rankingDate(value){
 const save=s=>'<button class="save" data-save="'+esc(s)+'" aria-pressed="'+saved.has(s)+'" aria-label="'+(saved.has(s)?'Remove ':'Save ')+esc(s)+' '+(saved.has(s)?'from':'to')+(data?.funds?.[s]?' ETF watchlist':' watchlist')+'"><span class="book"></span></button>';
 document.querySelectorAll('header').forEach(el=>el.append($('brand').content.cloneNode(true),$('language').content.cloneNode(true)));
 document.querySelectorAll('footer').forEach(el=>el.append($('navigation').content.cloneNode(true)));
+// Keep every former destination, grouped by task. Each pane owns its menu.
+function closeNavMenus(restore=false){
+ for(const shell of document.querySelectorAll('.rf-nav-shell')){
+   const active=shell.querySelector('[aria-expanded="true"]');
+   shell.querySelector('.rf-nav-panel').hidden=true;
+   shell.querySelectorAll('[data-nav-group]').forEach(b=>b.setAttribute('aria-expanded','false'));
+   if(restore&&active)active.focus({preventScroll:true});
+ }
+}
+function syncNavGroups(){
+ const group=settingsOpen?(settingsView==='entryPerformance'||settingsView==='entryTracker'||settingsView==='gradeHistory'?'signals':'account'):watch?'watchlists':'markets';
+ for(const b of document.querySelectorAll('[data-nav-group]')){
+   b.classList.toggle('rf-current',b.dataset.navGroup===group);
+ }
+ for(const b of document.querySelectorAll('[data-nav-link]')){
+   const selected=b.dataset.navLink==='etfs'?etfsOpen&&!watch:settingsOpen&&settingsResultsHash()===b.dataset.navLink;
+   b.setAttribute('aria-current',selected?'page':'false');
+ }
+}
+document.addEventListener('click',e=>{
+ const group=e.target.closest('[data-nav-group]');
+ if(group){
+   const shell=group.closest('.rf-nav-shell'), panel=shell.querySelector('.rf-nav-panel');
+   const wasOpen=group.getAttribute('aria-expanded')==='true';
+   closeNavMenus();
+   if(!wasOpen){
+     panel.hidden=false;
+     group.setAttribute('aria-expanded','true');
+     panel.querySelectorAll('[data-nav-section]').forEach(section=>section.hidden=section.dataset.navSection!==group.dataset.navGroup);
+     syncNavGroups();
+     panel.querySelector('section:not([hidden]) button, section:not([hidden]) a')?.focus({preventScroll:true});
+   }
+ }else if(!e.target.closest('.rf-nav-panel')||e.target.closest('[data-nav], [data-nav-link], .rf-nav-panel a')){
+   closeNavMenus();
+ }
+});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&document.querySelector('.rf-nav-panel:not([hidden])')){e.preventDefault();closeNavMenus(true)}
+});
+
 const modelNames=['Market Leaders','Recession Resilience','Profit Potential'];
 const criteria = [
  'Market Leaders averages a stock’s percentile standing among sector peers over 1, 3 and 6 months. Each period counts equally. Outperforming more peers over several periods raises the score.',
@@ -138,7 +178,7 @@ const indexPoints=rankfolioFormatter(Intl.NumberFormat,{minimumFractionDigits:2,
 function futureDetails(root){
  const q=futureDisplayQuote(root);
  const format=n=>Number.isFinite(n)?indexPoints.format(n):'Unavailable';
- return '<p>'+esc(q.contract||futureNames[root])+'</p><dl><dt>Previous close</dt><dd>'+format(q.previous)+'</dd><dt>Session low</dt><dd>'+format(q.low)+'</dd><dt>Session high</dt><dd>'+format(q.high)+'</dd></dl>'+(q.schwab?'':'<a href="https://finance.yahoo.com/quote/'+root+'%3DF/" target="_blank" rel="noopener">View delayed contract quote ↗</a>');
+ return '<p>'+esc(q.contract||futureNames[root])+'</p><dl><dt>Previous close</dt><dd>'+format(q.previous)+'</dd><dt>Session low</dt><dd>'+format(q.low)+'</dd><dt>Session high</dt><dd>'+format(q.high)+'</dd></dl>'+(q.schwab?'<details class="rf-market-details"><summary>Schwab quote details</summary>'+schwabMetrics(q,'')+'</details>':'<a href="https://finance.yahoo.com/quote/'+root+'%3DF/" target="_blank" rel="noopener">View delayed contract quote ↗</a>');
 }
 let futureRoot='ES', watchFuture=false;
 const multipliers={ES:50,YM:5,NQ:20};
@@ -181,7 +221,7 @@ function refreshFutureDisplay(root){
    const detail=$('detail'), quote=futureDisplayQuote(root), hero=detail.querySelector('[data-future-headline]'), contract=detail.querySelector('[data-future-contract]'), details=detail.querySelector('[data-future-details]');
    if(hero)hero.innerHTML=futureHeadline(root);
    if(contract)contract.textContent=quote.contract;
-   if(details)details.innerHTML=futureDetails(root);
+   if(details){const expanded=details.querySelector('details')?.open;details.innerHTML=futureDetails(root);if(expanded&&details.querySelector('details'))details.querySelector('details').open=true;}
  }
 }
 function showFutures(){
@@ -367,17 +407,60 @@ function schwabConnectionLink(){
 }
 
 function schwabCardEligible(symbol){
- return Boolean(data.stocks[symbol]||(symbol.startsWith('/')&&Object.hasOwn(futureNames,symbol.slice(1))));
+ return Boolean(data.stocks[symbol]||(data.funds?.[symbol]&&/^[A-Z][A-Z0-9.-]{0,14}$/.test(symbol)&&(data.funds[symbol].settled?.currency||'USD')==='USD')||(symbol.startsWith('/')&&Object.hasOwn(futureNames,symbol.slice(1))));
 }
 function schwabCard(symbol){
- return schwabCardSession&&schwabCardEligible(symbol)?(schwabCardPrices.get(symbol)?.value||{}):null;
+ if(!schwabCardSession||!schwabCardEligible(symbol))return null;
+ const value=schwabCardPrices.get(symbol)?.value||{};
+ return value;
 }
 function schwabCardStamp(quote){
  if(!Number.isFinite(quote.price))return schwabCardProblem||'Waiting for Schwab quote';
  if(!Number.isFinite(quote.at))return 'Schwab · Quote timestamp unavailable';
- const basis=quote.realtime?'Schwab · Real-time entitlement':'Schwab · Entitlement unverified';
+ const basis=quote.realtime===true?'Schwab · Real-time entitlement':quote.realtime===false?'Schwab · Delayed quote':'Schwab · Entitlement unverified';
  return basis+' · '+changeTime.format(quote.at)+(Date.now()-quote.at>120000?' · Quote older than 2 min':'')+
    (schwabCardProblem?' · '+schwabCardProblem:'');
+}
+function schwabMetrics(quote,currency='USD'){
+ const m=quote?.market||{}, f=quote?.fundamentals||{};
+ const price=v=>money(v,currency), count=v=>Number.isFinite(v)?new Intl.NumberFormat(rankfolioLocale,{maximumFractionDigits:2}).format(v):'—';
+ const spread=Number.isFinite(m.bid)&&Number.isFinite(m.ask)&&m.bid>0&&m.ask>=m.bid?m.ask-m.bid:null;
+ const rows=(items)=>items.map(([label,value])=>'<div><dt>'+esc(label)+'</dt><dd>'+esc(value)+'</dd></div>').join('');
+ const market=[['Bid',price(m.bid)],['Ask',price(m.ask)],['Spread',price(spread)],['Bid size',count(m.bidSize)],['Ask size',count(m.askSize)],['Volume',count(m.volume)],['Open',price(m.open)],['Previous close',price(m.previous)],['Session high',price(m.high)],['Session low',price(m.low)],['Mark',price(m.mark)],['Last trade size',count(m.lastSize)],['52-week high',price(m.week52High)],['52-week low',price(m.week52Low)],['Open interest',count(m.openInterest)],['Security status',m.securityStatus||'—']];
+ const fundamental=[['Market cap (provider units)',count(f.marketCap)],['P/E',count(f.peRatio)],['PEG',count(f.pegRatio)],['P/B',count(f.pbRatio)],['EPS',price(f.eps)],['Beta',count(f.beta)],['Dividend yield',Number.isFinite(f.dividendYield)?count(f.dividendYield)+'%':'—'],['Dividend amount',price(f.dividendAmount)],['Average volume (10 day)',count(f.avg10DaysVolume)],['Average volume (3 month)',count(f.avg3MonthsVolume)]];
+ const haveMarket=Object.values(m).some(v=>v!==null&&v!==undefined), haveFund=Object.values(f).some(v=>v!==null&&v!==undefined);
+ return '<p class="small">'+esc(schwabCardStamp(quote||{}))+'</p>'+
+ (haveMarket?'<dl class="rf-market-metrics">'+rows(market)+'</dl>':'<p class="small">Additional Schwab market fields unavailable.</p>')+
+ (haveFund?'<h3>Fundamentals</h3><dl class="rf-market-metrics">'+rows(fundamental)+'</dl><p class="small">Reported fundamentals may be updated less frequently than quotes.</p>':'');
+}
+// Research-only V3 composite. Never publishes signals or routes orders.
+function v3Research(symbol,quote,now=Date.now()){
+ const readings=publishedScores[symbol]||{};
+ const context=readings['15M']?.entry, assessment=context?.entryChecks;
+ const validScore=v=>Number.isFinite(v)&&v>=0&&v<=100;
+ const clamp=v=>Math.max(0,Math.min(100,v));
+ const frames=Object.entries(entryWeights);
+ const fresh=!!context&&Number.isFinite(context.expires)&&now/1000<context.expires&&frames.every(([frame])=>
+   validScore(readings[frame]?.score)&&Number.isFinite(context.expected?.[frame])&&readings[frame].time>=context.expected[frame]);
+ const technical=fresh?frames.reduce((sum,[frame,weight])=>sum+readings[frame].score*weight/100,0):null;
+ const volume=fresh&&validScore(readings['15M']?.components?.['Relative volume'])?readings['15M'].components['Relative volume']:null;
+ const market=assessment?.market||{}, benchmark=['SPY','QQQ',assessment?.sectorETF];
+ const unique=[...new Set(benchmark)];
+ const direction=fresh&&assessment?.sectorETF&&unique.every(key=>typeof market[key]==='boolean')?100*unique.filter(key=>market[key]).length/unique.length:null;
+ const atr=assessment?.atrPct,room=assessment?.roomPct;
+ const range=fresh&&Number.isFinite(atr)&&atr>=0&&Number.isFinite(room)&&room>=0?50*clamp(100*atr)/100+50*clamp(100*room)/100:null;
+ const bid=quote?.market?.bid,ask=quote?.market?.ask;
+ const spread=Number.isFinite(bid)&&Number.isFinite(ask)&&bid>0&&ask>=bid?100*(ask-bid)/((ask+bid)/2):null;
+ const live=quote?.realtime===true&&Number.isFinite(quote.at)&&now-quote.at>=-5000&&now-quote.at<=120000&&!schwabCardProblem;
+ const liquidity=live&&spread!==null?clamp(100*(1-spread/.25)):null;
+ const rows=[['Multi-timeframe grade',40,technical],['Closed-bar volume',20,volume],['Market and sector direction',15,direction],['ATR and resistance distance',15,range],['Live bid-ask liquidity',10,liquidity]];
+ return {rows,score:rows.every(([, ,value])=>validScore(value))?Math.round(rows.reduce((sum,[,weight,value])=>sum+weight*value/100,0)):null};
+}
+function v3ResearchMarkup(symbol,quote){
+ const result=v3Research(symbol,quote);
+ return '<p class="small">Research preview only · not a published entry, backtest or brokerage order. Uses the existing closed-bar scan and fresh Schwab liquidity. Initial weights are unvalidated.</p>'+
+ '<h3>'+ (result.score===null?'Insufficient fresh evidence':result.score+'/100 · Research composite')+'</h3>'+
+ '<dl class="rf-market-metrics">'+result.rows.map(([name,weight,value])=>'<div><dt>'+esc(name)+' ('+weight+'%)</dt><dd>'+ (Number.isFinite(value)?Math.round(value)+'/100':'Unavailable')+'</dd></div>').join('')+'</dl>';
 }
 function renderSchwabCards(symbols){
  const link=$('detail').querySelector('[data-schwab-connection]');
@@ -389,6 +472,9 @@ function renderSchwabCards(symbols){
  }
  const hero=$('detail').querySelector('[data-schwab-card-quote]');
  const quote=schwabCard(selected);
+ const metrics=$('detail').querySelector('[data-schwab-metrics]');
+ if(metrics&&quote)metrics.innerHTML=schwabMetrics(quote,stockPriceReference(selected).currency);
+ const v3=$('detail').querySelector('[data-v3-research]');if(v3)v3.innerHTML=v3ResearchMarkup(selected,quote);
  if(hero&&quote){
    hero.innerHTML='<p class="muted">'+esc(schwabCardStamp(quote))+'</p><div class="headline"><div>Schwab price<div class="price">'+
      money(stockPriceReference(selected).price,stockPriceReference(selected).currency)+'</div></div><div>Day change<br>'+pill(pct(quote.change),quote.change)+'</div></div>';
@@ -562,6 +648,7 @@ function fundCard(symbol, fund, expanded){
 }
 function update(){
  if(!data)return;
+ syncNavGroups();
  if((etfsOpen||watch)&&!catalogReady&&!catalogRequest&&!catalogError)loadEtfCatalog();
  renderWatchTotals();
  scheduleQuotes();scheduleSignalScan();fxPanel.hidden=!fxOpen;settingsPanel.hidden=!settingsOpen;
@@ -1144,7 +1231,7 @@ function detail(){
  const tile=(label,value,date='',tone='')=>'<div class="tile '+tone+'"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong><small>'+esc(date)+'</small></div>';
  const targets=fund?'':'<section aria-label="Analyst price targets" data-target-reference="'+esc(s)+'">'+targetReferenceMarkup(s)+'</section>';
  const privateQuote=schwabCard(s), reference=stockPriceReference(s);
- const schwabQuote=fund?'':'<div data-schwab-connection>'+schwabConnectionLink()+'</div>';
+ const schwabQuote=schwabCardEligible(s)?'<div data-schwab-connection>'+schwabConnectionLink()+'</div>':'';
  const quoteHero=privateQuote?'<div data-schwab-card-quote><p class="muted">'+esc(schwabCardStamp(privateQuote))+
    '</p><div class="headline"><div>Schwab price<div class="price">'+money(reference.price,reference.currency)+
    '</div></div><div>Day change<br>'+pill(pct(privateQuote.change),privateQuote.change)+'</div></div></div>':
@@ -1152,7 +1239,9 @@ function detail(){
    '</p><div class="headline"><div>'+(q?'Current price':'Snapshot price')+'<div class="price">'+money(reference.price,reference.currency)+
    '</div></div><div>'+(q?'Day change':'1D total return')+'<br>'+
    pill(q?(delta!==null?((delta>0?'+':'')+money(delta,currency)+' ('+pct(move)+')'):'—'):pct(d.change),q?delta:d.change)+'</div></div>';
- const common=companyHeader+quoteHero+schwabQuote+'<div class="tiles">'+tile('Previous close',money(settled.prev,currency),settled.prevDate)+
+ const marketDetails=privateQuote?'<details class="rf-market-details"><summary>Schwab market data &amp; fundamentals</summary><div data-schwab-metrics>'+schwabMetrics(privateQuote,reference.currency)+'</div></details>':'';
+ const v3Details=fund?'':'<details class="rf-market-details"><summary>V3 strategy research</summary><div data-v3-research>'+v3ResearchMarkup(s,privateQuote)+'</div></details>';
+ const common=companyHeader+quoteHero+schwabQuote+marketDetails+v3Details+'<div class="tiles">'+tile('Previous close',money(settled.prev,currency),settled.prevDate)+
    tile(settled.trade===today?'Today’s close':'Latest close',money(settled.close,currency),settled.trade)+
    tile('Closing change',pct(cc),'',performanceTone(cc))+'</div>'+targets+cagrCard(d)+rollingRanges(d,q,weeklyExpanded);
  const stockResearch=fund?'':'<section data-scorecard="'+esc(s)+'" data-expanded>'+scoreBox(s,true)+'</section><section id="priceChart"></section><section id="signalDetail"></section>'+'<section class="reason">'+analystBadge(d)+'<small class="rating-source">'+esc([displayedSource(d.ratingSource),d.ratingDate].filter(v=>v&&v!=='—').join(' · '))+'</small><h3>'+(r.rank?modelNames[mode]+' rank #'+r.rank:'Outside '+modelNames[mode]+' rankings')+'</h3><small>'+esc((gradeHistoryStock||$('sector').value==='All sectors'?'All sectors':r.sector)+(' · '+selectedField.label+' '+detailSortValue))+'</small><p><b>Ranking driver</b> · '+esc(driver(r))+'</p>'+drawdownSummary(d.drawdown)+'</section>';
@@ -1179,6 +1268,16 @@ document.addEventListener('click',e=>{
  if(b.hasAttribute('data-etfs')){etfsOpen=true;watch=false;changesOpen=false;watchFuture=false;closeDetail();limit=18;$('search').value='';$('sector').selectedIndex=0;update();return}
  if('mode' in b.dataset){if(etfsOpen)watch=false;etfsOpen=false;mode=Number(b.dataset.mode);limit=18;update()}
  if(b.id==='retryHistory'){failedHistory.delete(mode);renderHistory();return}
+ if(b.dataset.navLink){
+   if(b.dataset.navLink==='etfs'){
+     sectorsOpen=changesOpen=fxOpen=futuresOpen=settingsOpen=watch=watchFuture=false;
+     gradeHistoryStock=dailySignalSide=null;etfsOpen=true;closeDetail();
+     limit=18;$('search').value='';$('sector').selectedIndex=0;
+   }else{
+     history.replaceState(null,'',b.dataset.navLink);openSettingsLink();
+   }
+   $('listPane').querySelector('.scroll').scrollTop=0;update();return;
+ }
  if(b.dataset.nav==='scorecard'){
    history.replaceState(null,'','#signal-scorecard');openSettingsLink();
    $('listPane').querySelector('.scroll').scrollTop=0;update();return;
