@@ -44,6 +44,8 @@ def snapshot(owner):
         row=scorecard_row(item)
         row.update(id=row['id'].replace('v3-paper/','v4-paper/'),cohort='v4-paper',strategyVersion='V4',entryRules='v4-precision-1')
         result['v4']['rows'].append(row)
+    result['independent']=rows(f"""SELECT payload,outcome FROM rankfolio.independent_paper
+        WHERE owner_id='{owner}' ORDER BY bar DESC,symbol""")
     return result
 
 

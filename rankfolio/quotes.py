@@ -395,6 +395,8 @@ def stage_scanner_signals():
 if __name__=='__main__':
     initialize_execution_store()
     if os.environ.get('DATABASE_URL'):
+        from independent_paper import run as run_independent
+        threading.Thread(target=run_independent,daemon=True).start()
         from order_worker import run
         from v4_schwab import run as run_v4
         threading.Thread(target=run_v4,args=(chart,),daemon=True).start()

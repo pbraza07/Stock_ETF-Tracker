@@ -241,5 +241,5 @@ def checkpoint(blob,events=None,scan=None):
                     if msg:deliver(ident,subscription,msg)
         with db() as con:
             return crypto('seal',dict(devices=con.execute('select * from devices').fetchall(),
-                                      digests=con.execute("select * from delivery where event like 'technical-digest/%' or event like 'entry-confirmed/%'").fetchall(),
+                                      digests=con.execute("select * from delivery where event like 'technical-digest/%' or event like 'entry-confirmed/%' or event like 'independent-v4/%'").fetchall(),
                                       technicalDelivery=con.execute('select * from technical_delivery').fetchall()))

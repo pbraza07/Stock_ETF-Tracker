@@ -120,6 +120,13 @@ CREATE TABLE IF NOT EXISTS rankfolio.v4_worker_status (
     scanned_at timestamptz NOT NULL, checked integer NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS rankfolio.independent_paper (
+    owner_id text NOT NULL REFERENCES rankfolio.broker_connection,
+    symbol text NOT NULL, bar bigint NOT NULL, payload jsonb NOT NULL,
+    outcome jsonb, closed boolean NOT NULL DEFAULT false,
+    PRIMARY KEY(owner_id,symbol,bar)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS independent_open ON rankfolio.independent_paper(owner_id,symbol) WHERE NOT closed;
 COMMIT;
 
 
