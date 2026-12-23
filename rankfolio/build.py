@@ -25,6 +25,9 @@ from price_history import publish as publish_prices
 DATA = ROOT / 'data'
 OUT = ROOT / 'rankfolio-dist'
 OUT.mkdir(exist_ok=True)
+shutil.copy(ROOT/'rankfolio/v4.html',OUT/'v4.html')
+if (DATA/'v4.json').exists():
+    shutil.copy(DATA/'v4.json',OUT/'v4.json')
 for asset in ('index.html','style.css','i18n.js','language.js','app.js','market_tools.js','sector_performance.js','signal-sw.js','manifest.webmanifest','rankfolio-touch.png','rankfolio-192.png','rankfolio-512.png'):
     shutil.copy(Path(__file__).with_name(asset), OUT / asset)
 

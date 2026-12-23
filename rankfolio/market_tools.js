@@ -1394,7 +1394,7 @@ function renderEntryPerformance(){
    '<button data-performance-view="'+id+'" aria-pressed="'+(id===entryPerformanceView)+'">'+label+'</button>').join('');
  const data=entryPerformanceData;
  const top=settingsTabs()+'<div class="companyTabs performanceTabs" role="group" aria-label="Scorecard views">'+group+
-   '</div><div class="monitorActions"><button id="refreshEntryPerformance">Refresh scorecard</button> <a href="https://rankfolio-quotes.onrender.com/api/schwab/live-data#scorecard">Open private Schwab replay</a></div>';
+   '</div><div class="monitorActions"><button id="refreshEntryPerformance">Refresh scorecard</button> <a href="https://rankfolio-quotes.onrender.com/api/schwab/live-data#scorecard">Open private Schwab replay</a> <a href="v4.html">V4 paper scorecard</a></div>';
  if(!data){
    settingsPanel.innerHTML=top+'<p role="status">'+(entryPerformanceError?'Scorecard data is not available yet.':'Loading signal scorecard…')+'</p>';
    return;

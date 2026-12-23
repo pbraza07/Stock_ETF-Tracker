@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RankFolio · V4 paper scorecard</title>
+<style>body{background:#18212d;color:#e2ebf3;font:16px/1.5 system-ui;margin:auto;max-width:740px;padding:22px}a,strong{color:#8edbd1}h1{font-size:26px;margin-bottom:5px}small,p{color:#bdcbd8}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:clamp(12px,3.3vw,16px)}th,td{padding:12px 3px;text-align:right;border-bottom:1px solid #465568}th:first-child,td:first-child{text-align:left}th{color:#b6c8d9}tr:last-child{color:#8edbd1}section{background:#212f3f;border-radius:14px;padding:14px;margin:16px 0}button{background:#89d2ca;color:#152736;border:0;padding:10px 16px;border-radius:8px;font-weight:bold}</style>
+<a href="./#signal-scorecard">← Signal scorecard</a>
+<h1>V4 paper scorecard</h1><strong>Research only · Schwab routing disabled for V4</strong>
+<section><div id="status" role="status">Loading replay…</div><table><thead><tr><th>Rule</th><th>Trades</th><th>Wins</th><th>Targets</th><th>Avg net</th><th>Worst</th></tr></thead><tbody></tbody></table><p id="detail"></p><button onclick="location.reload()">Refresh results</button></section>
+<p>Each row uses the same test dates. Wins include positive time exits. Returns are per trade, with 0.05% estimated cost per side. No portfolio sizing or capital constraints are simulated.</p>
+<details open><summary>How to read this test</summary><p>Rolling Yahoo price history for a fixed large-cap sample. All rules require six available technical grades. Entry uses the five-minute opening price five minutes after the signal. A target touch assumes a fill. Remaining positions exit at the fifth session close. Incomplete windows are excluded.</p><p>V3 uses an assumed 0.125% spread. V4 uses a 65% model cutoff on the combined candidate set. It averages logistic regression and gradient boosting trained only on earlier resolved outcomes. Scores are uncalibrated. This replay approximates production and does not measure brokerage performance.</p></details>
+<script>
+const statusBox=document.querySelector('#status');
+fetch('v4.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(d=>{
+statusBox.textContent=d.first+' – '+d.last+' · '+d.symbols+' symbols with signals out of '+d.universe+' sampled · '+d.failed.length+' failed downloads';
+for(const k of ['V1','V2','V3','V4']){
+const a=d.results[k],row=document.querySelector('tbody').insertRow();
+for(const val of [k,a.n,a.wins,a.targets,...[a.mean,a.worst].map(x=>x==null?'—':x.toFixed(2)+'%')])row.insertCell().textContent=val;
+}
+document.querySelector('#detail').textContent='Computed '+new Date(d.asOf*1000).toLocaleString()+' · '+d.observations+' scored candidates · Brier score '+d.brier+' (lower is better).'+(d.failed.length?' Missing: '+d.failed.join(', '):'');
+}).catch(()=>statusBox.textContent='No verified replay available. Check the research workflow.');
+</script></html>
