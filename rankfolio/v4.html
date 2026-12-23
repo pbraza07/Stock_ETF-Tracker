@@ -1,28 +1,42 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RankFolio · V4 paper scorecard</title>
 <style>body{background:#18212d;color:#e2ebf3;font:16px/1.5 system-ui;margin:auto;max-width:740px;padding:22px}a,strong{color:#8edbd1}h1{font-size:26px;margin-bottom:5px}small,p{color:#bdcbd8}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:clamp(12px,3.3vw,16px)}th,td{padding:12px 3px;text-align:right;border-bottom:1px solid #465568}th:first-child,td:first-child{text-align:left}th{color:#b6c8d9}tr:last-child{color:#8edbd1}section{background:#212f3f;border-radius:14px;padding:14px;margin:16px 0}button{background:#89d2ca;color:#152736;border:0;padding:10px 16px;border-radius:8px;font-weight:bold}</style>
 <a href="./#signal-scorecard">← Signal scorecard</a>
-<h1>V4 paper scorecard</h1><strong>Research only · Schwab routing disabled for V4</strong>
-<section><div id="status" role="status">Loading replay…</div><table><thead><tr><th>Rule</th><th>Trades</th><th>Wins</th><th>Targets</th><th>Avg net</th><th>Worst</th></tr></thead><tbody></tbody></table><p id="detail"></p><button onclick="location.reload()">Refresh results</button></section>
-<p>Each row uses the same test dates. Wins include positive time exits. Returns are per trade, with 0.05% estimated cost per side. No portfolio sizing or capital constraints are simulated.</p>
-<details open><summary>How to read this test</summary><p>Rolling Yahoo price history for a fixed large-cap sample. All rules require six available technical grades. Entry uses the five-minute opening price five minutes after the signal. A target touch assumes a fill. Remaining positions exit at the fifth session close. Incomplete windows are excluded.</p><p>V3 uses an assumed 0.125% spread. V4 uses a 65% model cutoff on the combined candidate set. It averages logistic regression and gradient boosting trained only on earlier resolved outcomes. Scores are uncalibrated. This replay approximates production and does not measure brokerage performance.</p></details>
-<details><summary>V4 modeled trades</summary><table id="orders"><thead><tr><th>Stock</th><th>Signal ET</th><th>Exit</th><th>Net</th></tr></thead><tbody></tbody></table></details>
-<details><summary>Replay history</summary><p>Overlapping windows. Do not add these returns together.</p><div id="runs"></div></details>
-<details><summary>Legacy loss archive · 23 records</summary><p>Recovered from the previous simulation rules. Mean return −1.09%. Kept separate from the replay and broker orders.</p><a href="legacy-losses.json">View archived records</a></details>
+<style>body{max-width:850px;padding:16px}h2{font-size:19px}summary{cursor:pointer;padding:12px 0;color:#99e2d8}section{overflow:auto}td,th{white-space:nowrap;padding:10px 6px}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:12px}.metrics div{background:#26394b;padding:14px;border-radius:12px}.metrics b{display:block;font-size:22px}tr:last-child{color:inherit}tr.active{color:#99e2d8;font-weight:bold}#gate{color:#ffcb83}details{overflow:auto;border-top:1px solid #405265}</style>
+<h1>V4 · Precision scorecard</h1>
+<strong id="gate">Paper research only · Live routing disabled</strong>
+<p id="status" role="status">Loading results…</p>
+<div class="metrics" id="metrics"></div>
+<section><h2>Five strategies</h2><div id="compare"></div></section>
+<p>Net P&amp;L assumes $10,000 per trade and 0.05% cost per side. Simultaneous positions can require additional capital. PF divides gross winning dollars by absolute losing dollars. A dash means insufficient data or no losses.</p>
+<details open><summary>V4 trades · Eastern time</summary><div id="orders"></div><p>EV and the 10th percentile are experimental return forecasts. Neither controls entry.</p></details>
+<details><summary>Filtered candidates</summary><div id="reject"></div></details>
+<details open><summary>Exit tests on the same V4 entries</summary><div id="exits"></div>
+<p>Conservative +0.75% / −1%. Balanced +1% / −1.5%. Adaptive uses half ATR upside and 0.75 ATR downside. Trailing uses 1.5% below the high from prior bars. Time decay exits at a losing close from day two. Stops allow opening gaps and take priority on ambiguous bars after the open.</p></details>
+<details><summary>Model comparisons</summary><div id="models"></div><p>Each model scores pooled candidates with the same 65% cutoff and V4 price filters. Ensemble averages all five models. Positive EV also requires a positive predicted return. Trend + volume uses original scores, at least two rising benchmarks and relative volume grade ≥70.</p></details>
+<details open><summary>Live readiness · blocked</summary><div id="checks"></div>
+<p>Still required: 500 independent historical trades across market regimes, 100 forward paper trades, portfolio drawdown ≤8% and verified Schwab execution costs. This report cannot enable trading.</p></details>
+<details><summary>Method and limitations</summary><p>Fixed sample of 40 stocks using rolling Yahoo bars. Six technical grades required. Entries use the open five minutes after the signal. V3 approximates spread at 0.125%. Original V4 averages logistic regression and histogram gradient boosting using earlier resolved labels. V4 retains the 65% cutoff, requires known resistance at least 1.5% overhead and daily ATR ≤4%. Scores are uncalibrated.</p><p>All five use daily targets with a 1% fallback and fifth-session close. A target touch assumes a fill. Incomplete windows are excluded. These filters were selected after seeing these data. This is exploratory, with no independent validation or actual broker fills.</p></details>
+<details><summary>Replay history</summary><p>Windows overlap. Earlier V4 runs are labeled Original.</p><div id="runs"></div><a href="legacy-losses.json">Legacy simulation archive</a></details>
+<p><button onclick="location.reload()">Refresh results</button> · <a href="v4.json">Research data</a></p>
 <script>
-const statusBox=document.querySelector('#status');
-fetch('v4.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(d=>{
-statusBox.textContent=d.first+' – '+d.last+' · '+d.symbols+' symbols with signals out of '+d.universe+' sampled · '+d.failed.length+' failed downloads';
-for(const k of ['V1','V2','V3','V4']){
-const a=d.results[k],row=document.querySelector('tbody').insertRow();
-for(const val of [k,a.n,a.wins,a.targets,...[a.mean,a.worst].map(x=>x==null?'—':x.toFixed(2)+'%')])row.insertCell().textContent=val;
-}
-for(const v of d.trades.slice().reverse()){
- const tr=document.querySelector('#orders tbody').insertRow();
- for(const x of [v.symbol,new Date(v.t*1000).toLocaleDateString('en-US',{timeZone:'America/New_York'}),v.target?'Target':'Day 5',v.r.toFixed(2)+'%'])tr.insertCell().textContent=x;
-}
-for(const h of (d.history||[]).slice().reverse()){
- const p=document.createElement('p');p.textContent=new Date(h.asOf*1000).toLocaleDateString()+' · '+h.results.V4.n+' trades · '+(h.results.V4.mean??'—')+'% mean net';document.querySelector('#runs').append(p);
-}
-document.querySelector('#detail').textContent='Computed '+new Date(d.asOf*1000).toLocaleString()+' · '+d.observations+' scored candidates · Brier score '+d.brier+' (lower is better).'+(d.failed.length?' Missing: '+d.failed.join(', '):'');
-}).catch(()=>statusBox.textContent='No verified replay available. Check the research workflow.');
+const el=id=>document.getElementById(id), pct=x=>x==null?'—':x.toFixed(2)+'%', date=t=>new Date(t*1000).toLocaleString('en-US',{timeZone:'America/New_York',dateStyle:'short',timeStyle:'short'});
+function table(id,headers,rows){
+ const t=document.createElement('table');el(id).append(t);
+ for(const [i,vals] of [headers,...rows].entries()){
+ const row=t.insertRow();if(vals[0]==='V4')row.className='active';
+ for(const v of vals){const c=document.createElement(i?'td':'th');c.textContent=v;row.append(c)}
+ }}
+function stats(id,data){table(id,['Rule','Wins','Rate','Avg net','Net P&L','PF','Worst'],Object.entries(data).map(([k,a])=>[k,a.wins+'/'+a.n,pct(a.rate),pct(a.mean),a.net10k.toLocaleString('en-US',{style:'currency',currency:'USD'}),a.factor??'—',pct(a.worst)]))}
+fetch('v4.json',{cache:'no-store'}).then(r=>r.json()).then(d=>{
+ if(d.version!==2){el('status').textContent='Awaiting the first five-strategy report.';return}
+ const a=d.results.V4;
+ el('status').textContent=d.first+' – '+d.last+' · computed '+date(d.asOf)+' ET · '+d.observations+' scored candidates · '+d.failed.length+' failed downloads '+d.failed.join(', ');
+ for(const [name,value] of [['Win rate',pct(a.rate)],['Mean net',pct(a.mean)],['Wins / trades',a.wins+' / '+a.n],['Stocks',a.stocks]]){
+ const div=document.createElement('div'),b=document.createElement('b');div.textContent=name;b.textContent=value;div.append(b);el('metrics').append(div)}
+ stats('compare',d.results);stats('models',d.models);stats('exits',{V4:a,...d.variants});
+ table('orders',['Stock','Signal','Exit','Net','Score','EV','10th pct.'],d.trades.slice().reverse().map(v=>[v.symbol,date(v.t),v.target?'Target':'Day 5',pct(v.r),pct(v.p*100),pct(v.expected),pct(v.q10)]));
+ table('reject',['Stock','Signal','First filter','Modeled net'],d.rejected.map(v=>[v.symbol,date(v.t),v.reason,pct(v.r)]));
+ table('checks',['Exploratory metric','Goal','Observed'],[['Win rate','≥80%',pct(a.rate)],['Mean net','≥0.35%',pct(a.mean)],['Profit factor','≥2',a.factor??'Unverified']]);
+ table('runs',['Computed ET','Rule','Trades','Mean net'],d.history.slice().reverse().map(h=>[date(h.asOf),h.version===2?'V4':'Original',h.results.V4.n,pct(h.results.V4.mean)]));
+}).catch(()=>el('status').textContent='Unable to load verified replay results.');
 </script></html>
