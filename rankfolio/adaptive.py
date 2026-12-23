@@ -21,7 +21,7 @@ def main():
     skipped=dates[~complete].strftime('%Y-%m-%d').tolist()
     print('Benchmark gaps',len(skipped),skipped[:5],skipped[-5:],flush=True)
     if complete.sum()<1900:raise ValueError('Insufficient SPY sessions')
-    if skipped:raise ValueError('Incomplete benchmark history')
+    if skipped and skipped!=[str(dates[-1].date())]:raise ValueError('Incomplete benchmark history')
     dates=dates[complete];end=dates[-1]
     spy=spy.loc[dates];so=so.loc[dates];adj=adj.loc[dates];opening=opening.loc[dates]
     names=sorted(s for s in adj if pd.notna(adj[s].iloc[-1]) and adj[s].count()>300 and adj[s].dropna().size==len(adj[s].loc[adj[s].first_valid_index():]) and opening[s].loc[adj[s].first_valid_index():].notna().all())
@@ -118,8 +118,8 @@ def main():
     for key,cost in [('base',.001),('stress',.003)]:
         results[key],_=portfolio(index,o.loc[index],c.loc[index],plans,cost)
     results['SPY']=stats(spy.loc[index]/spy.loc[index[0]])
-    report=dict(first=str(index[0].date()),last=str(end.date()),coverage=len(names),universe=names,
-                results=results,latest=latest,weekly=history[-1],forward=forward(latest,cal,o,c),
+    report=dict(missing=skipped,first=str(index[0].date()),last=str(end.date()),coverage=len(names),universe=names,
+                results=results,latest=latest,weekly=history[-1],forward=forward(dict(latest,rebalance=latest['rebalance'] and not skipped),cal,o,c),
                 setupCounts=dict(zip(labels,counts.tolist())),observations=len(wins),
                 winRate=round(100*np.mean(wins),2) if wins else None,brier=round(np.mean(errors),5),
                 modelWeights=weights.tolist(),asOf=int(time.time()))
