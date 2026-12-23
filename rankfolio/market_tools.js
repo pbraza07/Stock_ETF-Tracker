@@ -783,52 +783,77 @@ function settingsTabs(){
    [['settings','Settings'],['trading','Trading settings'],['gradeHistory','Technical Grade Changes'],['entryTracker','Entry Tracker'],['entryPerformance','Signal Scorecard']].map(([id,label])=>
      '<button data-settings-view="'+id+'" aria-pressed="'+(settingsView===id)+'">'+label+'</button>').join('')+'</div>';
 }
-const tradePreferenceKey='rankfolio-trade-preferences-v1';
-function renderTradingSettings(){
- let prefs={};
- try{prefs=JSON.parse(localStorage.getItem(tradePreferenceKey))||{}}catch{}
- const sectors=[...new Set(Object.values(data.stocks).map(stock=>stock.sector).filter(Boolean))].sort();
- settingsPanel.innerHTML=settingsTabs()+'<h2>Trading settings</h2>'+liveTradeStatus+'<p><a href="https://rankfolio-quotes.onrender.com/api/schwab/settings">Open Schwab account settings</a> to connect Schwab and save your order size, symbols, sectors and live-trading preference on the server.</p><p><a href="https://rankfolio-quotes.onrender.com/api/schwab/card-connect">Connect Schwab stock prices</a></p><h3>Device preview</h3>'+
- '<form id="tradePrefs"><div class="gradeHistoryControls"><label>Size each order by<select name="mode"><option value="dollars">Investment dollars (USD)</option><option value="shares">Whole shares</option></select></label>'+
- '<label><span id="sizeUnit"></span><input name="size" type="number" required></label>'+
- '<label>Stock symbols, separated by commas<input name="symbols" placeholder="AAPL, MSFT"></label></div>'+
- '<fieldset><legend>Eligible sectors</legend><label><input type="checkbox" data-all> Select all sectors</label>'+sectors.map(sector=>'<label style="display:block"><input type="checkbox" name="sector" value="'+esc(sector)+'"> '+esc(sector)+'</label>').join('')+'</fieldset>'+
- '<p>A confirmed entry must match a selected symbol or sector. An empty filter qualifies no stocks.</p>'+
- '<fieldset><legend>Entry strategy</legend><label><input type="checkbox" name="version" value="V1"> V1 · Previous</label> <label><input type="checkbox" name="version" value="V2"> V2 · Current</label></fieldset><label><input type="checkbox" name="live"> Request live trading</label><p>This preview is saved on this device. Open Schwab account settings above to manage your server preferences.</p>'+
- '<button type="submit">Save device preview</button><p role="status"></p></form><h3>Matching confirmed entries</h3><p id="tradeMatches"></p>';
- const form=$('tradePrefs'),fields=form.elements;
- fields.mode.value=prefs.mode==='shares'?'shares':'dollars';
- const sizes={dollars:prefs.dollars||10000,shares:prefs.shares||1};
- function showSize(){const shares=fields.mode.value==='shares';$('sizeUnit').textContent=shares?'Number of shares':'Amount per order (USD)';fields.size.min=fields.size.step=shares?'1':'0.01';fields.size.value=sizes[fields.mode.value]}
- showSize();
- fields.symbols.value=(prefs.symbols||[]).join(', ');
- fields.live.checked=prefs.live===true;
- form.querySelectorAll('[name=sector]').forEach(box=>box.checked=(prefs.sectors||[]).includes(box.value));
- const boxes=[...form.querySelectorAll('[name=sector]')], master=form.querySelector('[data-all]');
- function sync(){const n=boxes.filter(b=>b.checked).length;master.checked=n>0&&n===boxes.length;master.indeterminate=n>0&&n<boxes.length}
- form.addEventListener('input',e=>{if(e.target===master)boxes.forEach(b=>b.checked=master.checked);sync()});sync();
- form.querySelectorAll('[name=version]').forEach(b=>b.checked=(prefs.versions||['V2']).includes(b.value));
- const symbols=()=>fields.symbols.value.toUpperCase().split(',').map(s=>s.trim()).filter(Boolean);
- const selectedSectors=()=>new FormData(form).getAll('sector');
- function preview(){const tickers=symbols(),active=selectedSectors();$('tradeMatches').textContent=Object.entries(data.stocks).filter(([symbol,stock])=>(tickers.includes(symbol)||active.includes(stock.sector))&&entryResult(symbol).state==='confirmed').map(([symbol])=>symbol).join(', ')||'—'}
- preview();
- fields.mode.onchange=showSize;
- form.oninput=event=>{fields.symbols.setCustomValidity('');if(event.target===fields.size&&fields.size.validity.valid)sizes[fields.mode.value]=Number(fields.size.value);preview()};
- form.onsubmit=event=>{event.preventDefault();const tickers=symbols();if(tickers.some(symbol=>!Object.hasOwn(data.stocks,symbol))){fields.symbols.setCustomValidity('Choose symbols from the RankFolio stock list.');fields.symbols.reportValidity();return}
- try{localStorage.setItem(tradePreferenceKey,JSON.stringify({...sizes,versions:new FormData(form).getAll('version'),mode:fields.mode.value,symbols:tickers,sectors:selectedSectors(),live:fields.live.checked}));form.querySelector('[role=status]').textContent='Device preview saved.'}catch{form.querySelector('[role=status]').textContent='Unable to save settings on this device.'}};
+let savedSettingsSequence=0;
+const savedStatus='<div id="savedTradeState" aria-live="polite">Checking saved preferences…</div>';
+function savedTradeMarkup(payload,full){
+ const p=payload.saved;
+ if(p===null)return '<p>No trading preferences have been saved for this account.</p>';
+ if(!p||!['shares','dollars'].includes(p.mode)||!['live','v3_live','v4_live','v3_sim','v4_sim'].every(k=>typeof p[k]==='boolean')||
+    ![p.symbols,p.sectors,p.versions,payload.sectors].every(a=>Array.isArray(a)&&a.every(x=>typeof x==='string'))||
+    !Number.isFinite(p[p.mode])||p[p.mode]<=0)throw Error('Invalid saved preferences');
+ const versions=[p.versions.includes('V1'),p.versions.includes('V2'),p.v3_live,p.v4_live];
+ const active=versions.flatMap((x,i)=>x?['V'+(i+1)]:[]).join(', ')||'None';
+ const summary='<p><strong>Saved master live switch · '+(p.live?'On':'Off')+'</strong><br>Selected strategies · '+active+'</p><p class="small">Saved preferences only. Broker connectivity and order eligibility are checked separately.</p>';
+ if(!full)return summary;
+ const check=(on,name)=>'<label style="display:block"><input type="checkbox" disabled'+(on?' checked':'')+'> '+esc(name)+'</label>';
+ const sectors=[...new Set([...payload.sectors,...p.sectors])];
+ const sizing=p.mode==='shares'?p.shares+' whole share'+(p.shares===1?'':'s'):p.dollars.toLocaleString('en-US',{style:'currency',currency:'USD'});
+ const matches=Object.entries(data.stocks).filter(([symbol,stock])=>(p.symbols.includes(symbol)||p.sectors.includes(stock.sector))&&entryResult(symbol).state==='confirmed').map(([symbol])=>esc(symbol));
+ return summary+'<h3>Saved order size</h3><p>'+sizing+' per order</p><h3>Stock symbols</h3><p style="overflow-wrap:anywhere">'+(p.symbols.map(x=>esc(x)).join(', ')||'None')+'</p>'+
+ '<fieldset><legend>Eligible sectors</legend>'+check(sectors.length>0&&sectors.every(s=>p.sectors.includes(s)),'Select all sectors')+sectors.map(s=>check(p.sectors.includes(s),s)).join('')+'</fieldset>'+
+ '<fieldset><legend>Live entry strategies</legend>'+['V1 · Previous','V2 · Current','V3 · Advanced','V4 · AI Precision'].map((label,i)=>check(versions[i],label)).join('')+'</fieldset>'+
+ '<fieldset><legend>Paper trading</legend>'+check(p.v3_sim,'V3 · Simulated trading')+check(p.v4_sim,'V4 · Schwab paper scorecard')+'</fieldset>'+
+ '<h3>Confirmed entries matching saved filters</h3><p>'+(matches.join(', ')||'None')+'</p><p class="small">Symbol or sector matches only. This list does not indicate order submission.</p>';
 }
+async function refreshSavedSettings(){
+ const panel=settingsPanel.querySelector('#savedTradeState');
+ if(!panel||!settingsOpen||document.hidden)return;
+ const seq=++savedSettingsSequence,token=schwabCardSession;
+ const connect='<p>Connect your Schwab session to verify saved settings. <a href="'+schwabCardsOrigin+'/api/schwab/card-connect">Connect Schwab</a></p>';
+ if(!validSchwabSession(token)){panel.innerHTML=connect;return}
+ const device=token.split('.')[0];
+ if(panel.dataset.device!==device)panel.textContent='Checking saved preferences…';
+ panel.dataset.device=device;
+ try{
+   const r=await fetch(schwabCardsOrigin+'/api/schwab/saved-settings',{method:'POST',cache:'no-store',headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(16000)});
+   const payload=r.ok?await r.json():null;
+   if(seq!==savedSettingsSequence||!panel.isConnected)return;
+   if(!validSchwabSession(schwabCardSession)||schwabCardSession.split('.')[0]!==device||r.status===401){panel.innerHTML=connect;return}
+   if(!r.ok)throw Error('Unavailable');
+   const markup=savedTradeMarkup(payload,settingsView==='trading');
+   const renewal=r.headers.get('X-RankFolio-Quote-Session');if(renewal)rememberSchwabSession(renewal);
+   panel.innerHTML=markup+'<small>Verified '+new Date().toLocaleTimeString()+'</small>';
+ }catch{
+   if(seq===savedSettingsSequence&&panel.isConnected)panel.textContent='Saved preferences unavailable. Refresh or open Schwab account settings.';
+ }
+}
+function renderTradingSettings(){
+ settingsPanel.innerHTML=settingsTabs()+'<h2>Trading settings</h2><p>Read-only account view. <a href="'+schwabCardsOrigin+'/api/schwab/settings">Edit Schwab account settings</a></p><button type="button" id="refreshSavedTrading">Refresh saved settings</button>'+savedStatus;
+ settingsPanel.querySelector('#refreshSavedTrading').onclick=refreshSavedSettings;
+ refreshSavedSettings();
+}
+window.addEventListener('focus',refreshSavedSettings);
+window.addEventListener('pageshow',refreshSavedSettings);
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){
+   ++savedSettingsSequence;
+   const panel=settingsPanel.querySelector('#savedTradeState');
+   if(panel)panel.textContent='Checking saved preferences…';
+ }else refreshSavedSettings();
+});
+setInterval(refreshSavedSettings,30000);
 let entryTrackerSector='', entryTrackerVersion='V2';
-const liveTradeStatus='<p role="status" style="color:#aa2020;font-weight:700">Live trading disabled · Order router inactive</p>';
 function renderEntryTracker(){
  const sectors=[...new Set(Object.values(data.stocks).map(stock=>stock.sector).filter(Boolean))].sort();
  const options=sectors.map(sector=>'<option value="'+esc(sector)+'"'+
    (sector===entryTrackerSector?' selected':'')+'>'+esc(sector)+'</option>').join('');
- settingsPanel.innerHTML=settingsTabs()+'<h2>Entry Tracker</h2>'+liveTradeStatus+'<p class="small" id="entryScanSummary"></p>'+
+ settingsPanel.innerHTML=settingsTabs()+'<h2>Entry Tracker</h2>'+savedStatus+'<p class="small" id="entryScanSummary"></p>'+
    '<div class="gradeHistoryControls"><label>Sector<select id="entryTrackerSector"><option value="">All sectors</option>'+
    options+'</select></label><label>Entry strategy<select id="entryTrackerVersion">'+
    ['V1','V2'].map(v=>'<option'+(v===entryTrackerVersion?' selected':'')+'>'+v+'</option>').join('')+
    '</select></label></div>'+
    '<div class="monitorActions"><button id="refreshEntryTracker">Refresh entries</button></div><div id="entryTrackerResults"></div>';
+ refreshSavedSettings();
  renderEntryTrackerResults();
 }
 settingsPanel.addEventListener('change',event=>{
