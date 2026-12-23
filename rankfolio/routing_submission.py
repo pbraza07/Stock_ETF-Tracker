@@ -5,6 +5,7 @@ from decimal import Decimal
 from time import monotonic
 
 from broker_settings import sql
+from sale_guard import allow_entry
 from schwab_orders import ReconciliationRequired, limit_order
 
 
@@ -23,6 +24,7 @@ def submit_selected_entry(owner, signal_id, cohort, symbol, sector, quantity, pr
         raise ValueError('Profit target must exceed entry limit')
     payload = json.dumps(dict(signal_id=signal_id, symbol=symbol, sector=sector,
                               reservedProfitExitPrice=exit_price)).encode().hex()
+    if not allow_entry(owner,symbol,broker):return None
     reservation = sql(f"""WITH input AS (
             SELECT convert_from(decode('{payload}','hex'),'UTF8')::jsonb AS j
         )
@@ -34,6 +36,9 @@ def submit_selected_entry(owner, signal_id, cohort, symbol, sector, quantity, pr
         CROSS JOIN input
         JOIN rankfolio.routing_signal i ON i.signal_id=j->>'signal_id'
         WHERE s.owner_id='{owner}' AND s.enabled_at IS NOT NULL AND NOT b.reconnect_required
+          AND NOT EXISTS (SELECT 1 FROM rankfolio.sale_days sd WHERE sd.owner_id=s.owner_id AND sd.ticker=translate((j->>'symbol'),'-/','..') AND sd.sold_on=(now() AT TIME ZONE 'America/New_York')::date)
+          AND (i.published_at AT TIME ZONE 'America/New_York')::date=(now() AT TIME ZONE 'America/New_York')::date
+          AND (to_timestamp(coalesce((i.payload->>'barAt')::bigint,(i.payload->>'publishedAt')::bigint)) AT TIME ZONE 'America/New_York')::date=(now() AT TIME ZONE 'America/New_York')::date
           AND i.cohort='{cohort}' AND (
               ('{version}'='V4' AND s.v4_live_enabled_at IS NOT NULL AND i.payload->>'ownerId'=s.owner_id
                AND i.payload->>'entryRules'='v4-precision-1' AND (i.payload->>'score')::numeric BETWEEN 65 AND 100

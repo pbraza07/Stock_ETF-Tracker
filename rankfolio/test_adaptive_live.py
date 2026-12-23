@@ -12,7 +12,7 @@ class TestLive(unittest.TestCase):
         for n,x in enumerate(self.legs):x.update(status='WORKING',filledQuantity=0,cancelable=True,orderId=n+2)
         self.b.read.return_value=self.body
         self.i=dict(symbol='ABC',id=1,quantity=10,broker_order_id='1',exit_signal=dict(close=2000,expires=1100))
-        for key in ('sql','submit','cancel','account_state','record'):
+        for key in ('allow_entry','record_sale','sql','submit','cancel','account_state','record'):
             p=patch.object(a,key);setattr(self,key,p.start());self.addCleanup(p.stop)
         self.submit.return_value='99'
         self.sql.return_value='1'
@@ -88,6 +88,10 @@ class TestLive(unittest.TestCase):
             a.enter(cfg,self.b,chart,[])
             self.submit.assert_not_called()
             feed['missing']=[]
+            self.allow_entry.return_value=False
+            a.enter(cfg,self.b,chart,[])
+            self.submit.assert_not_called()
+            self.allow_entry.return_value=True
             a.enter(cfg,self.b,chart,[])
             self.submit.assert_called_once()
             self.sql.return_value=''

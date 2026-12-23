@@ -4,6 +4,7 @@ from datetime import datetime
 from decimal import Decimal
 from urllib.request import Request
 from broker_settings import sql
+from sale_guard import allow_entry, record_sale
 from routing_profit import EASTERN
 from schwab_orders import limit_order
 from adaptive_paper import eligible, prices, FEED
@@ -74,6 +75,7 @@ def manage(i,broker,now):
     if len(legs)!=2 or {x['orderType'] for x in legs}!={'LIMIT','TRAILING_STOP'}:
         return record(i,'Check Schwab - missing exit leg')
     sold=sum(check(x,symbol,'SELL',qty) for x in legs)
+    if sold:record_sale(i,legs)
     if sold>filled:raise ValueError('Excess fill')
     pending=[x for x in legs if x['status'] not in FINAL]
     if pending:
@@ -95,6 +97,7 @@ def manage(i,broker,now):
     if oid:
         closing=broker.read(oid)
         count=check(closing,symbol,'SELL',plan['closeQty'])
+        if count:record_sale(i,[closing])
         if closing['status'] in FINAL:
             return record(i,'Closed' if count==left else 'Check Schwab - residual shares',count==left)
         return record(i,'Closing order pending')
@@ -136,6 +139,7 @@ def enter(c,broker,chart,working):
         if s not in c['symbols'] and sector not in c['sectors']:continue
         account=account_state(broker)
         if position(account,s):continue
+        if not allow_entry(owner,s,broker):continue
         data=provider(broker.access_token)('/marketdata/v1/quotes',dict(symbols=s,fields='quote')).get(s,{})
         pair=prices(data,time.time())
         if not pair:continue
@@ -156,7 +160,8 @@ def enter(c,broker,chart,working):
             INSERT INTO rankfolio.routing_intent(owner_id,signal_id,symbol,side,quantity,limit_price,exit_signal)
             SELECT cfg.owner_id,'v41/{day}/{s}','{s}','BUY',{qty},{price},plan FROM cfg
             JOIN rankfolio.broker_connection b USING(owner_id) CROSS JOIN p
-            WHERE NOT b.reconnect_required AND cfg.enabled_at<to_timestamp({start})
+            WHERE NOT EXISTS (SELECT 1 FROM rankfolio.sale_days sd WHERE sd.owner_id=cfg.owner_id AND sd.ticker=translate('{s}','-/','..') AND sd.sold_on=(now() AT TIME ZONE 'America/New_York')::date)
+            AND (now() AT TIME ZONE 'America/New_York')::date='{day}' AND NOT b.reconnect_required AND cfg.enabled_at<to_timestamp({start})
             AND cfg.v41_live_enabled_at<to_timestamp({start})
             AND now() BETWEEN to_timestamp({start}) AND to_timestamp({start+120})
             AND ('{s}'=ANY(cfg.symbols) OR plan->>'sector'=ANY(cfg.sectors))

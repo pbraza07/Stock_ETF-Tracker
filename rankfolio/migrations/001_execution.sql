@@ -145,6 +145,19 @@ CREATE TABLE IF NOT EXISTS rankfolio.classic_paper (
     PRIMARY KEY(owner_id,version,signal_id)
 );
 CREATE UNIQUE INDEX IF NOT EXISTS classic_paper_open ON rankfolio.classic_paper(owner_id,version,symbol) WHERE closed_at IS NULL;
+CREATE TABLE IF NOT EXISTS rankfolio.sale_days (
+    owner_id text NOT NULL REFERENCES rankfolio.broker_connection ON DELETE CASCADE,
+    ticker text NOT NULL, sold_on date NOT NULL, PRIMARY KEY(owner_id,ticker,sold_on)
+);
+CREATE OR REPLACE VIEW rankfolio.paper_sales_today AS
+SELECT owner_id,translate(symbol,'-/','..') AS ticker FROM (
+ SELECT owner_id,symbol,(outcome->>'exitAt')::bigint AS sold FROM rankfolio.classic_paper WHERE closed_at IS NOT NULL
+ UNION ALL SELECT owner_id,symbol,(outcome->>'exitAt')::bigint FROM rankfolio.v3_paper_signal WHERE closed_at IS NOT NULL
+ UNION ALL SELECT owner_id,symbol,(outcome->>'exitAt')::bigint FROM rankfolio.v4_paper_signal WHERE closed_at IS NOT NULL
+ UNION ALL SELECT owner_id,symbol,(outcome->>'at')::bigint FROM rankfolio.independent_paper WHERE closed
+ UNION ALL SELECT owner_id,j->>'symbol',(j->>'at')::bigint FROM rankfolio.adaptive_book
+ CROSS JOIN LATERAL jsonb_array_elements(state->'recent') AS j
+) p WHERE (to_timestamp(sold) AT TIME ZONE 'America/New_York')::date=(now() AT TIME ZONE 'America/New_York')::date;
 COMMIT;
 
 

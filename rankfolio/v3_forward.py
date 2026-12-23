@@ -101,7 +101,7 @@ def stage(owner, candidates):
     ), paper AS (
         INSERT INTO rankfolio.v3_paper_signal(owner_id,signal_id,symbol,payload)
         SELECT owner_id,id,symbol,j||jsonb_build_object('id',id,'cohort','v3-paper','status','open')
-        FROM events WHERE mode='paper' ON CONFLICT DO NOTHING RETURNING 1
+        FROM events WHERE mode='paper' AND NOT EXISTS(SELECT 1 FROM rankfolio.paper_sales_today ps WHERE ps.owner_id=events.owner_id AND ps.ticker=translate(events.symbol,'-/','..')) ON CONFLICT DO NOTHING RETURNING 1
     ), live AS (
         INSERT INTO rankfolio.routing_signal(cohort,signal_id,published_at,payload)
         SELECT 'v3-live',id,to_timestamp((j->>'publishedAt')::bigint),

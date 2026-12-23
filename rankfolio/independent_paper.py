@@ -44,7 +44,7 @@ def open_paper(owner,get,d,c):
                          entryAt=(now//300+1)*300,expiry=d['expiry']))
     sql(f"""INSERT INTO rankfolio.independent_paper(owner_id,symbol,bar,payload)
         SELECT owner_id,'{s}',{int(d['bar'])},convert_from(decode('{payload}','hex'),'UTF8')::jsonb
-        FROM rankfolio.trading_settings WHERE owner_id='{owner}' AND v4_sim_enabled_at<to_timestamp({int(d['bar'])})
+        FROM rankfolio.trading_settings WHERE owner_id='{owner}' AND NOT EXISTS(SELECT 1 FROM rankfolio.paper_sales_today ps WHERE ps.owner_id='{owner}' AND ps.ticker=translate('{s}','-/','..')) AND v4_sim_enabled_at<to_timestamp({int(d['bar'])})
         ON CONFLICT DO NOTHING;""")
 
 def outcome(p,raw,now):

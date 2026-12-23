@@ -32,7 +32,7 @@ class TestV4(unittest.TestCase):
             self.assertFalse(v.qualifies(dict(row,**fields),9600))
     def test_no_reservation_no_order(self):
         broker=Mock()
-        with patch.object(route,'sql',return_value='') as db:
+        with patch.object(route,'allow_entry',return_value=True),patch.object(route,'sql',return_value='') as db:
             route.submit_selected_entry('a'*64,'test','v4-live','GE','Industrials',1,100,broker,102)
             broker.submit.assert_not_called()
             query=db.call_args.args[0]

@@ -261,6 +261,7 @@ def dashboard(handler):
         <label>Investment dollars <input name="dollars" type="number" step=".01" min=".01" required value="{p['dollars'] or 10000}"></label>
         <label>Stock symbols <input name="symbols" value="{html.escape(', '.join(p['symbols']),quote=True)}"></label>
         <fieldset><legend>Eligible sectors</legend><label><input type="checkbox" data-all> Select all sectors</label>{checks}</fieldset><p>A confirmed entry must match a selected symbol or sector.</p>
+        <p><strong>Same-day re-entry block</strong> · After a sell fill, all live strategies skip that stock until a new signal on a later Eastern trading day. Paper trades follow a separate shared block.</p>
         <fieldset><legend>Entry strategy · Live Schwab trading</legend><label><input type="checkbox" name="version" value="V1" {'checked' if 'V1' in p['versions'] else ''}> V1 (5-mo ROI: N/A) · Previous</label> <label><input type="checkbox" name="version" value="V2" {'checked' if 'V2' in p['versions'] else ''}> V2 (5-mo ROI: N/A) · Current</label>
         <label><input type="checkbox" name="v3_live" {'checked' if p.get('v3_live') else ''}> V3 (5-mo ROI: N/A) · Advanced</label>
         <label><input type="checkbox" name="v4_live" {'checked' if p.get('v4_live') else ''} aria-describedby="v4_note"> V4 (5-mo ROI: N/A) · AI Precision</label>

@@ -46,6 +46,7 @@ def advance(state,cfg,session,feed,catalog,quotes,now):
             state['wins']=state.get('wins',0)+int(pnl>0)
             state['recent']=([dict(symbol=s,entry=p['entry'],quantity=p['qty'],exit=bid,reason=cause,
                 net=round(pnl,2),at=now)]+state.get('recent',[]))[:30]
+            state['entered'].append(s)
             del positions[s]
     state['checked']=now
     if state['slot']==slot or not cfg['paper']:return
@@ -59,6 +60,8 @@ def advance(state,cfg,session,feed,catalog,quotes,now):
         if not re.fullmatch('[A-Z][A-Z0-9.-]{0,12}',s):continue
         def record(reason):
             state['watch'].append(dict(symbol=s,reason=reason))
+        if s.replace('-','.') in cfg.get('sold_today',[]):
+            record('Sold today');continue
         if s in positions or s in state['entered']:
             record('Already tracked today');continue
         if s not in cfg['symbols'] and catalog.get(s,{}).get('sector') not in cfg['sectors']:
@@ -113,6 +116,7 @@ def run(chart):
             local=datetime.fromtimestamp(now,EASTERN)
             if local.weekday()<5 and 9<=local.hour<16:
                 configs=rows("""SELECT s.owner_id,s.sizing_mode,s.shares,s.dollars,s.sectors,s.symbols,
+                    ARRAY(SELECT ticker FROM rankfolio.paper_sales_today ps WHERE ps.owner_id=s.owner_id) sold_today,
                     s.v41_sim paper,coalesce(a.state,'{}'::jsonb) state,coalesce(a.revision,0) revision
                     FROM rankfolio.trading_settings s JOIN rankfolio.broker_connection b USING(owner_id)
                     LEFT JOIN rankfolio.adaptive_book a USING(owner_id)

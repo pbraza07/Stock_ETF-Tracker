@@ -29,7 +29,7 @@ def stage(owner,p):
         INSERT INTO rankfolio.classic_paper(owner_id,version,signal_id,symbol,payload)
         SELECT owner_id,'{v.upper()}',j->>'id',j->>'symbol',j
         FROM rankfolio.trading_settings CROSS JOIN src
-        WHERE owner_id='{owner}' AND {v}_sim_at<to_timestamp({p['publishedAt']})
+        WHERE owner_id='{owner}' AND NOT EXISTS(SELECT 1 FROM rankfolio.paper_sales_today ps WHERE ps.owner_id='{owner}' AND ps.ticker=translate((j->>'symbol'),'-/','..')) AND {v}_sim_at<to_timestamp({p['publishedAt']})
         AND (j->>'symbol'=ANY(symbols) OR j->>'sector'=ANY(sectors))
         AND NOT EXISTS (SELECT 1 FROM rankfolio.classic_paper old WHERE old.owner_id='{owner}'
              AND old.version='{v.upper()}' AND old.symbol=j->>'symbol'

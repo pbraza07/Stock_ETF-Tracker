@@ -71,7 +71,7 @@ def stage(owner,j):
         AND to_timestamp((j->>'detected')::bigint)>now()-interval '3 minutes'),
       paper AS (INSERT INTO rankfolio.v4_paper_signal(owner_id,signal_id,symbol,payload)
         SELECT owner_id,j->>'id',j->>'symbol',j||jsonb_build_object('cohort','v4-paper','status','open')
-        FROM cfg WHERE v4_sim_enabled_at IS NOT NULL AND v4_sim_enabled_at<to_timestamp((j->>'barAt')::bigint)
+        FROM cfg WHERE NOT EXISTS(SELECT 1 FROM rankfolio.paper_sales_today ps WHERE ps.owner_id=cfg.owner_id AND ps.ticker=translate((j->>'symbol'),'-/','..')) AND v4_sim_enabled_at IS NOT NULL AND v4_sim_enabled_at<to_timestamp((j->>'barAt')::bigint)
         ON CONFLICT DO NOTHING RETURNING 1),
       live AS (INSERT INTO rankfolio.routing_signal(cohort,signal_id,published_at,payload)
         SELECT 'v4-live',j->>'id',to_timestamp((j->>'publishedAt')::bigint),j||jsonb_build_object('cohort','v4-live')

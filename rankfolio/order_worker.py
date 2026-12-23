@@ -160,6 +160,9 @@ def reconcile(i,broker,chart,enabled):
     if status not in FINAL:
         return
     if i['side']=='SELL':
+        if qty:
+            from sale_guard import record_sale
+            record_sale(i,[order])
         if qty==i['quantity']:
             sql(f"""UPDATE rankfolio.routing_intent SET terminal_at=now() WHERE terminal_at IS NULL AND
                    (owner_id,signal_id)=(SELECT owner_id,signal_id FROM rankfolio.routing_intent WHERE id={ident});""")
