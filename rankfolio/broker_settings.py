@@ -216,16 +216,18 @@ def dashboard(handler):
         <label>Investment dollars <input name="dollars" type="number" step=".01" min=".01" required value="{p['dollars'] or 10000}"></label>
         <label>Stock symbols <input name="symbols" value="{html.escape(', '.join(p['symbols']),quote=True)}"></label>
         <fieldset><legend>Eligible sectors</legend><label><input type="checkbox" data-all> Select all sectors</label>{checks}</fieldset><p>A confirmed entry must match a selected symbol or sector.</p>
-        <fieldset><legend>Entry strategy</legend><label><input type="checkbox" name="version" value="V1" {'checked' if 'V1' in p['versions'] else ''}> V1 · Previous</label> <label><input type="checkbox" name="version" value="V2" {'checked' if 'V2' in p['versions'] else ''}> V2 · Current</label></fieldset>
-        <p>With both versions selected, the first eligible confirmation can open the trade. V1 then V2 then V3 take priority for simultaneous confirmations.</p>
-        <fieldset><legend>V3 · Advanced strategy</legend>
-        <label><input type="checkbox" name="v3_sim" {'checked' if p.get('v3_sim') else ''}> Enable V3 research and simulated trading</label>
-        <p>Paper results only; compare with V1 and V2 using Schwab market data.</p>
-        <label><input type="checkbox" name="v3_live" {'checked' if p.get('v3_live') else ''}> Enable V3 live Schwab trading</label>
+        <fieldset><legend>Entry strategy · Live Schwab trading</legend><label><input type="checkbox" name="version" value="V1" {'checked' if 'V1' in p['versions'] else ''}> V1 · Previous</label> <label><input type="checkbox" name="version" value="V2" {'checked' if 'V2' in p['versions'] else ''}> V2 · Current</label>
+        <label><input type="checkbox" name="v3_live" {'checked' if p.get('v3_live') else ''}> V3 · Advanced</label>
+        <label><input type="checkbox" id="v4_live" disabled aria-describedby="v4_note"> V4 · Precision (locked)</label></fieldset>
+        <p id="v4_note">V4 is paper only during validation. The master switch cannot route V4 orders.</p>
+        <p>The first eligible signal can open a trade. Simultaneous signals use V1, then V2, then V3.</p>
         <p><strong>V3 live status: {v3_status}</strong></p>
         <label><input type="checkbox" name="v3_ack"> I understand V3 live trading can place real-money equity orders when the master live switch is on. Required when first enabling.</label>
         <p>V3 uses the existing order size and filters. Turning V3 live off stops new V3 entries; existing orders and positions are not canceled.</p>
-        <p><a href="/api/schwab/live-data">Compare simulated V1, V2 and V3 trades</a></p></fieldset>
+        <fieldset><legend>Paper trading</legend>
+        <label><input type="checkbox" name="v3_sim" {'checked' if p.get('v3_sim') else ''}> Enable V3 research and simulated trading</label>
+        <p><a href="/api/schwab/live-data">Compare V1, V2 and V3 simulations</a></p>
+        <p><a href="https://rankfolio.onrender.com/v4.html">V4 forward paper scorecard and backtests</a></p></fieldset>
         <label><input type="checkbox" name="live" {'checked' if p['live'] else ''}> Request live trading</label>
         <button>Save trading settings</button></form>
         <p>Your settings stay saved until you edit them. <a href="/api/schwab/connect">Renew Schwab authorization</a></p>
