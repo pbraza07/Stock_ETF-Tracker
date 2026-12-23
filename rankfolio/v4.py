@@ -89,8 +89,53 @@ def replay(pair):
         x=[avg,vol,atr,room if room is not None else -1,market,*[int(k in hits) for k in ('V1','V2','V3')]]
         for stamp,o,hi,lo,cl in path:
             if hi>=target:break
-        output.append(dict(symbol=s,t=t,end=stamp+300,x=x,hits=hits,r=net_return(p,max(o,target) if hi>=target else cl),target=hi>=target))
+        output.append(dict(alternatives=exits(path,p,atr),entry=p,symbol=s,t=t,end=stamp+300,x=x,hits=hits,r=net_return(p,max(o,target) if hi>=target else cl),target=hi>=target))
     return output
+
+
+def exits(path,p,atr):
+    from entry_performance import COST_PER_SIDE as cost
+    def price(r):return p*(1+r/100)*(1+cost)/(1-cost)
+    out={}
+    for name,gain,loss in [('Conservative',.75,1),('Balanced',1,1.5),('Adaptive',atr*.5,atr*.75),('Trailing',None,1.5),('Time decay',1,None)]:
+        stop=price(-loss) if loss else None
+        target=price(gain) if gain else None
+        reason='Day 5'
+        sessions=set()
+        for stamp,o,hi,lo,cl in path:
+            sessions.add(day(stamp))
+            fill=cl
+            if target and o>=target:
+                reason='Target';fill=o;break
+            if stop and lo<=stop:
+                fill=min(o,stop);reason='Stop';break
+            if target and hi>=target:
+                reason='Target';fill=target;break
+            if name=='Trailing':
+                stop=max(stop,hi*.985)
+            if name=='Time decay' and len(sessions)>=2 and datetime.fromtimestamp(stamp,EASTERN).strftime('%H:%M')=='15:55' and net_return(p,cl)<0:
+                reason='Weak close';break
+        out[name]=dict(end=stamp+300,r=net_return(p,fill),target=reason=='Target',reason=reason)
+    return out
+
+def stats(rows):
+    a=[v['r'] for v in rows]
+    wins=sum(r>0 for r in a)
+    losses=-sum(min(r,0) for r in a)
+    return dict(n=len(a),wins=wins,rate=round(100*wins/len(a),2) if a else None,
+        targets=sum(v['target'] for v in rows),mean=round(st.mean(a),4) if a else None,
+        worst=min(a,default=None),factor=round(sum(max(r,0) for r in a)/losses,3) if losses else None,
+        net10k=round(sum(a)*100,2),stocks=len(set(v['symbol'] for v in rows)))
+
+def select(rows):
+    busy={};result=[]
+    for v in rows:
+        if busy.get(v['symbol'],0)<=v['t']:
+            result.append(v);busy[v['symbol']]=v['end']
+    return result
+
+def precision(v):
+    return v['x'][3]>=1.5 and 0<v['x'][2]<=4
 
 def evaluate(events):
     from sklearn.ensemble import HistGradientBoostingClassifier
@@ -107,20 +152,41 @@ def evaluate(events):
         X=[v['x'] for v in train];y=[int(v['r']>0) for v in train]
         models=[make_pipeline(StandardScaler(),LogisticRegression(C=.1)),HistGradientBoostingClassifier(max_iter=30,max_leaf_nodes=4,l2_regularization=5,random_state=4)]
         predictions=[m.fit(X,y).predict_proba([v['x'] for v in batch])[:,1] for m in models]
+
+        from lightgbm import LGBMClassifier
+        from xgboost import XGBClassifier
+        from catboost import CatBoostClassifier
+        from sklearn.ensemble import GradientBoostingRegressor
+        import numpy as np
+        challengers=[LGBMClassifier(n_estimators=25,num_leaves=4,min_child_samples=8,n_jobs=1,verbosity=-1,random_state=4),
+            XGBClassifier(n_estimators=25,max_depth=2,learning_rate=.08,n_jobs=1,random_state=4),
+            CatBoostClassifier(iterations=25,depth=2,thread_count=1,verbose=False,allow_writing_files=False,random_seed=4)]
+        Z=np.asarray([v['x'] for v in batch])
+        forecasts=[m.fit(np.asarray(X),y).predict_proba(Z)[:,1] for m in challengers]
+        returns=[v['r'] for v in train]
+        ev,tail=[GradientBoostingRegressor(loss=loss,alpha=.1,n_estimators=25,max_depth=2,min_samples_leaf=8,random_state=4).fit(X,returns).predict(Z) for loss in ('squared_error','quantile')]
+        for i,v in enumerate(batch):
+            v['models']=dict(zip(['Logistic','HistGB','LightGBM','XGBoost','CatBoost'],[float(a[i]) for a in predictions+forecasts]))
+            v['ensemble']=st.mean(v['models'].values())
+            v['expected']=float(ev[i]);v['q10']=float(tail[i])
         for v,a,b in zip(batch,*predictions):
             v['p']=float((a+b)/2)
-            if v['p']>=.65:v['hits'].append('V4')
+            if v['p']>=.65:v['hits'].append('Original')
     eligible=[v for v in test if 'p' in v]
     if not eligible:raise ValueError('No eligible training folds')
-    report={}
-    for k in ('V1','V2','V3','V4'):
-        busy={};trades=[]
-        for v in eligible:
-            if k in v['hits'] and busy.get(v['symbol'],0)<=v['t']:
-                trades.append(v);busy[v['symbol']]=v['end']
-        a=[v['r'] for v in trades]
-        report[k]=dict(n=len(a),wins=sum(r>0 for r in a),targets=sum(v['target'] for v in trades),mean=round(st.mean(a),4) if a else None,worst=min(a,default=None))
-    return dict(results=report,first=str(day(eligible[0]['t'])),last=str(day(eligible[-1]['t'])),observations=len(eligible),brier=round(st.mean((v['p']-int(v['r']>0))**2 for v in eligible),4),trades=trades)
+    groups={k:select([v for v in eligible if k in v['hits']]) for k in ('V1','V2','V3','Original')}
+    groups['V4']=select([v for v in eligible if 'Original' in v['hits'] and precision(v)])
+    trades=groups['V4']
+    report={k:stats(a) for k,a in groups.items()}
+    variants={k:stats([{**v,**v['alternatives'][k]} for v in trades]) for k in eligible[0]['alternatives']}
+    def model_stats(fn):
+        return stats(select([v for v in eligible if precision(v) and fn(v)]))
+    models={k:model_stats(lambda v:v['models'][k]>=.65) for k in eligible[0]['models']}
+    models['Ensemble']=model_stats(lambda v:v['ensemble']>=.65)
+    models['Positive EV']=model_stats(lambda v:v['ensemble']>=.65 and v['expected']>0)
+    models['Trend + volume']=model_stats(lambda v:v['p']>=.65 and v['x'][4]>=2/3 and v['x'][1]>=70)
+    rejected=[dict(symbol=v['symbol'],t=v['t'],r=v['r'],reason='Resistance' if v['x'][3]<1.5 else 'ATR') for v in eligible if 'Original' in v['hits'] and not precision(v)]
+    return dict(version=2,variants=variants,models=models,rejected=rejected,results=report,first=str(day(eligible[0]['t'])),last=str(day(eligible[-1]['t'])),observations=len(eligible),brier=round(st.mean((v['p']-int(v['r']>0))**2 for v in eligible),4),trades=trades)
 
 if __name__=='__main__':
     groups={'XLK':'AAPL MSFT NVDA AMD AVGO ORCL CRM CSCO INTC QCOM','XLY':'AMZN TSLA HD MCD NKE SBUX','XLC':'GOOGL META NFLX DIS','XLF':'JPM BAC GS MS V MA','XLV':'JNJ LLY PFE MRK UNH ABBV','XOM':'','XLE':'XOM CVX','XLP':'WMT KO PEP COST','XLI':'CAT GE'}
@@ -139,5 +205,5 @@ if __name__=='__main__':
     print(report['results'],flush=True)
     previous=root/'data/v4.json'
     history=json.loads(previous.read_text()).get('history',[]) if previous.exists() else []
-    report['history']=[*history, {k:report[k] for k in ('asOf','first','last','results','observations','brier')}]
+    report['history']=[*history, {k:report[k] for k in ('version','asOf','first','last','results','observations','brier')}]
     Path('v4.json').write_text(json.dumps(report,allow_nan=False))

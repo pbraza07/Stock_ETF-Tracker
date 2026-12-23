@@ -20,7 +20,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install scikit-learn pandas requests exchange-calendars
+      - run: pip install scikit-learn lightgbm xgboost-cpu catboost pandas requests exchange-calendars
       - run: python rankfolio/v4.py
       - run: |
           mv v4.json data/v4.json
