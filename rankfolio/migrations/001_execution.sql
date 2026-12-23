@@ -132,6 +132,10 @@ CREATE TABLE IF NOT EXISTS rankfolio.adaptive_book (
     owner_id text PRIMARY KEY REFERENCES rankfolio.broker_connection ON DELETE CASCADE,
     revision bigint NOT NULL, state jsonb NOT NULL
 );
+ALTER TABLE rankfolio.trading_settings ADD COLUMN IF NOT EXISTS v41_live_enabled_at timestamptz;
+CREATE UNIQUE INDEX IF NOT EXISTS v41_slot ON rankfolio.routing_intent(owner_id,(exit_signal->>'expires'))
+    WHERE exit_signal->>'rule'='adaptive-bracket-1';
 COMMIT;
+
 
 

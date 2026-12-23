@@ -93,14 +93,19 @@ def identity(handler, *, renew=True):
         pass
 
 def settings(owner, *, saved_only=False):
-    value = sql(f"""SELECT json_build_object('v41_live',false,'v41_sim',v41_sim,'mode',sizing_mode,'shares',shares,'dollars',dollars,
+    value = sql(f"""SELECT json_build_object('v41_live',v41_live_enabled_at IS NOT NULL,'v41_sim',v41_sim,'mode',sizing_mode,'shares',shares,'dollars',dollars,
         'symbols',symbols,'sectors',sectors,'live',enabled_at IS NOT NULL,'versions',versions, 'v3_sim',v3_sim_enabled_at IS NOT NULL, 'v3_live',v3_live_enabled_at IS NOT NULL,'v4_live',v4_live_enabled_at IS NOT NULL,'v4_sim',v4_sim_enabled_at IS NOT NULL)
         FROM rankfolio.trading_settings WHERE owner_id='{owner}';""")
     if saved_only and not value:return None
     return json.loads(value) if value else dict(mode='shares',shares=1,dollars=10000,symbols=[],sectors=[],versions=['V2'],live=False,v3_sim=False,v3_live=False)
 
 def save(owner, fields):
-    if 'v41_live' in fields:raise ValueError('V4.1 is paper only')
+    selected=fields.get('v41_live')==['on']
+    if selected and (fields.get('v41_controls')!=['1'] or
+        (fields.get('v41_ack')!=['on'] and not settings(owner).get('v41_live'))):
+        raise ValueError('V4.1 acknowledgement required')
+    live41='now()' if selected else 'NULL'
+    update41='TRUE' if fields.get('v41_controls')==['1'] else 'FALSE'
     mode = fields['mode'][0]
     shares = int(fields['shares'][0])
     dollars = Decimal(fields['dollars'][0])
@@ -127,9 +132,11 @@ def save(owner, fields):
     if v3 != 'NULL' and not settings(owner).get('v3_live') and fields.get('v3_ack')!=['on']:
         raise ValueError('V3 live acknowledgement required')
     sql(f"""INSERT INTO rankfolio.trading_settings AS s
-        (owner_id,sizing_mode,shares,dollars,symbols,sectors,versions,enabled_at,v3_sim_enabled_at,v3_live_enabled_at,v4_sim_enabled_at,v4_live_enabled_at,v41_sim)
-        VALUES ('{owner}','{mode}',{shares},{dollars:f},{array(symbols)},{array(sectors)},{array(versions)},{enabled},{sim},{v3},{paper4},{live4},{adaptive})
-        ON CONFLICT(owner_id) DO UPDATE SET v41_sim=CASE WHEN {'TRUE' if fields.get('v41_form')==['1'] else 'FALSE'} THEN excluded.v41_sim ELSE s.v41_sim END,sizing_mode=excluded.sizing_mode,shares=excluded.shares,
+        (owner_id,sizing_mode,shares,dollars,symbols,sectors,versions,enabled_at,v3_sim_enabled_at,v3_live_enabled_at,v4_sim_enabled_at,v4_live_enabled_at,v41_sim,v41_live_enabled_at)
+        VALUES ('{owner}','{mode}',{shares},{dollars:f},{array(symbols)},{array(sectors)},{array(versions)},{enabled},{sim},{v3},{paper4},{live4},{adaptive},{live41})
+        ON CONFLICT(owner_id) DO UPDATE SET v41_live_enabled_at=CASE WHEN NOT {update41} THEN s.v41_live_enabled_at
+            WHEN excluded.v41_live_enabled_at IS NULL THEN NULL ELSE coalesce(s.v41_live_enabled_at,excluded.v41_live_enabled_at) END,
+        v41_sim=CASE WHEN {'TRUE' if fields.get('v41_form')==['1'] else 'FALSE'} THEN excluded.v41_sim ELSE s.v41_sim END,sizing_mode=excluded.sizing_mode,shares=excluded.shares,
         dollars=excluded.dollars,symbols=excluded.symbols,sectors=excluded.sectors,versions=excluded.versions,
         enabled_at=CASE WHEN excluded.enabled_at IS NULL THEN NULL ELSE coalesce(s.enabled_at,excluded.enabled_at) END,
         v4_sim_enabled_at=CASE WHEN excluded.v4_sim_enabled_at IS NULL THEN NULL ELSE coalesce(s.v4_sim_enabled_at,excluded.v4_sim_enabled_at) END,
@@ -140,6 +147,12 @@ def save(owner, fields):
 SECTOR_SCRIPT = """const boxes=[...form.querySelectorAll('[name=sector]')], master=form.querySelector('[data-all]');
  function sync(){const n=boxes.filter(b=>b.checked).length;master.checked=n>0&&n===boxes.length;master.indeterminate=n>0&&n<boxes.length}
  form.addEventListener('input',e=>{if(e.target===master)boxes.forEach(b=>b.checked=master.checked);sync()});sync();"""
+
+def live_summary(owner):
+    data=sql(f"""SELECT json_agg(t) FROM (SELECT symbol,quantity,broker_snapshot->>'status' AS status
+        FROM rankfolio.routing_intent WHERE owner_id='{owner}' AND signal_id LIKE 'v41/%'
+        AND terminal_at IS NULL ORDER BY id DESC) t;""")
+    return ''.join('<p>'+html.escape(f"V4.1 · {x['symbol']} × {x['quantity']} · {x['status'] or 'Pending verification'}")+'</p>' for x in json.loads(data or '[]'))
 
 def adaptive_summary(owner):
     state=json.loads(sql(f"SELECT state FROM rankfolio.adaptive_book WHERE owner_id='{owner}';") or '{}')
@@ -211,7 +224,7 @@ def dashboard(handler):
             'verified',coalesce(last_account_read >= now()-interval '6 minutes',false))
             FROM rankfolio.broker_connection WHERE owner_id='{owner}';""") or '{}')
     except (ValueError,KeyError,InvalidOperation):
-        return page(handler,400,'Check order size, symbols, sectors and any required V3 or V4 live acknowledgements, then try again.')
+        return page(handler,400,'Check order size, symbols, sectors and any required V3, V4 or V4.1 live acknowledgements, then try again.')
     except (OSError,subprocess.SubprocessError):
         return page(handler,503,'RankFolio could not access the saved settings. Please retry.')
     options=''.join(f'<option value="{v}" {"selected" if p["mode"]==v else ""}>{label}</option>' for v,label in [('shares','Whole shares'),('dollars','Investment dollars')])
@@ -246,7 +259,12 @@ def dashboard(handler):
         <fieldset><legend>Entry strategy · Live Schwab trading</legend><label><input type="checkbox" name="version" value="V1" {'checked' if 'V1' in p['versions'] else ''}> V1 (5-mo ROI: N/A) · Previous</label> <label><input type="checkbox" name="version" value="V2" {'checked' if 'V2' in p['versions'] else ''}> V2 (5-mo ROI: N/A) · Current</label>
         <label><input type="checkbox" name="v3_live" {'checked' if p.get('v3_live') else ''}> V3 (5-mo ROI: N/A) · Advanced</label>
         <label><input type="checkbox" name="v4_live" {'checked' if p.get('v4_live') else ''} aria-describedby="v4_note"> V4 (5-mo ROI: N/A) · AI Precision</label>
-        <label><input type="checkbox" disabled> V4.1 · Adaptive — live orders locked</label></fieldset>
+        <input type="hidden" name="v41_controls" value="1">
+        <label><input type="checkbox" name="v41_live" {'checked' if p.get('v41_live') else ''}> V4.1 · Adaptive</label></fieldset>
+        <p>V4.1 live selection · {'On' if p.get('v41_live') else 'Off'}. Requires the master switch and a current shortlist. At most one new limit buy per 15-minute window, once per symbol per day. Uses your saved size and filters.</p>
+        <p>Linked profit limit and trailing stop requested with entry. RankFolio attempts a market exit five minutes before close after confirming cancellations. Partial fills or failed protection may trigger an earlier market exit. Switching off stops new entries only. Existing exits continue. Check Schwab for rejected orders and overnight positions.</p>
+        <label><input type="checkbox" name="v41_ack"> I authorize V4.1 real-money orders and ongoing exits. I understand stops and same-day exits are not guaranteed. Required when enabling.</label>
+        {live_summary(owner)}
         <details><summary>How entries qualify and reach Schwab</summary>
         <p>Five-month ROI is unavailable. The public signal archive begins in December 2026, and there is no verified five-month series of attributed fills for these rules. N/A does not mean a zero return.</p>
         <p><b>V1</b> A 15-minute close breaks above the prior 20 bars’ highs. A close below the breakout level invalidates it. Weekly, daily and hourly grades must each reach 75, with a fresh 15-minute reading.</p>
@@ -279,4 +297,5 @@ def dashboard(handler):
         <p>Check quote coverage, minute bars, positions and recent orders. This check does not place orders.</p>
         <form method="post">{csrf_input}<button name="action" value="market-data-check">Check Schwab market data</button></form>
         <form method="post">{csrf_input}<button name="action" value="forget">Forget this device</button></form><!--controls-->""",header)
+
 

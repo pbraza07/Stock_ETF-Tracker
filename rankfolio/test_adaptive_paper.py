@@ -60,7 +60,8 @@ class Adaptive(unittest.TestCase):
         with patch.object(b,'sql') as sql:
             b.save('a'*64,dict(mode=['shares'],shares=['2'],dollars=['100'],v41_form=['1'],v41_sim=['on']))
             query=sql.call_args.args[0]
-            self.assertIn('v4_live_enabled_at,v41_sim)',query)
-            self.assertIn('NULL,NULL,True)',query)
+            self.assertIn('v4_live_enabled_at,v41_sim,v41_live_enabled_at)',query)
+            self.assertIn('NULL,NULL,True,NULL)',query)
             self.assertIn('WHEN TRUE THEN excluded.v41_sim',query)
 if __name__=='__main__':unittest.main()
+

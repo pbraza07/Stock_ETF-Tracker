@@ -205,7 +205,17 @@ def cycle(c,broker,chart):
     owner = c['owner_id']
     working = rows(f"SELECT * FROM rankfolio.routing_intent WHERE owner_id='{owner}' AND terminal_at IS NULL ORDER BY id DESC")
     for i in working:
+        if i['signal_id'].startswith('v41/'):
+            from adaptive_live import manage,record
+            try:manage(i,broker,int(time.time()))
+            except Exception:
+                record(i,'Check Schwab - reconciliation failed')
+            continue
         reconcile(i,broker,chart,c['enabled_at'])
+    if c.get('enabled_at') and c.get('v41_live_enabled_at'):
+        from adaptive_live import enter
+        try:enter(c,broker,chart,working)
+        except Exception as error:print('V4.1 entry failed:',type(error).__name__,flush=True)
     if not c['enabled_at'] or (not c['versions'] and not c.get('v3_live_enabled_at') and not c.get('v4_live_enabled_at')):
         return
     signals = rows(f"""SELECT i.cohort, i.payload FROM rankfolio.routing_signal i JOIN rankfolio.trading_settings s
@@ -317,4 +327,5 @@ def run(chart):
         except Exception as error:
             print(f'Worker polling failed: {type(error).__name__}',flush=True)
         READY.wait(30)
+
 
