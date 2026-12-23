@@ -24,6 +24,8 @@ class Results(unittest.TestCase):
         self.assertEqual(len(rows),1)
         self.assertEqual(rows[0]['gross'],4)
         self.assertIsNone(rows[0]['net'])
+        self.assertIsNone(rows[0]['netPct'])
+        self.assertAlmostEqual(rows[0]['grossPct'],400/199)
         self.assertEqual(rows[0]['strategy'],'V2')
         self.assertIn('15:39:32',rows[0]['entryFill'])
         self.assertIn('16:45',rows[0]['targetFill'])
@@ -33,6 +35,11 @@ class Results(unittest.TestCase):
             for i,p,amount in [(1,100,-100),(2,101,100.98)]]
         orders=[raw(1,'BUY',[100]),raw(2,'SELL',[101])]
         self.assertEqual(run(orders,tx)['completed'][0]['net'],.98)
+        self.assertAlmostEqual(run(orders,tx)['completed'][0]['netPct'],.98)
+        tx[0]['netAmount']=-100.10
+        row=run(orders,tx)['completed'][0]
+        self.assertEqual(row['net'],.88)
+        self.assertAlmostEqual(row['netPct'],100*.88/100.10)
         self.assertIsNone(run(orders,tx[:1])['completed'][0]['net'])
     def test_missing_partial(self):
         self.assertFalse(run([raw(1,'BUY',[100,100]),raw(2,'SELL',[101])])['completed'])
@@ -46,3 +53,6 @@ class Results(unittest.TestCase):
         d=run([sell,raw(1,'BUY',[100])])['completed'][0]
         self.assertIsNone(d['targetFill'])
         self.assertEqual(d['gross'],-5)
+        self.assertEqual(d['grossPct'],-5)
+        self.assertEqual(run([raw(1,'BUY',[100]),raw(2,'SELL',[100])])['completed'][0]['grossPct'],0)
+

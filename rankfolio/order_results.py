@@ -96,10 +96,15 @@ def summarize(group,tx):
     cost=sum(map(value,buys))
     proceeds=sum(map(value,sells))
     gross=proceeds-cost
-    try:net=cash(active,tx)
-    except (ValueError,InvalidOperation,KeyError,TypeError,AttributeError):net=None
+    try:
+        net=cash(active,tx)
+        net_cost=-cash(buys,tx) if net is not None else None
+    except (ValueError,InvalidOperation,KeyError,TypeError,AttributeError):
+        net=net_cost=None
     details=dict(entryFill=entry,targetFill=min(targets,key=stamp) if targets else None,
-                 exitFill=closed,gross=dollars(gross),net=dollars(net) if net is not None else None)
+                 exitFill=closed,gross=dollars(gross),net=dollars(net) if net is not None else None,
+                 grossPct=float(100*gross/cost) if cost>0 else None,
+                 netPct=float(100*net/net_cost) if net_cost is not None and net_cost>0 else None)
     for o in active:o.update(details)
     return dict(**details,symbol=buys[0]['legs'][0]['symbol'],strategy=buys[0]['strategy'],
                 shares=float(qty),entryPrice=float(cost/qty),exitPrice=float(proceeds/qty),
@@ -120,3 +125,4 @@ def completed(history,tx):
         except (ValueError,InvalidOperation,KeyError,TypeError,AttributeError):continue
         if row:results.append(row)
     return sorted(results,key=lambda r:stamp(r['exitFill']),reverse=True)
+

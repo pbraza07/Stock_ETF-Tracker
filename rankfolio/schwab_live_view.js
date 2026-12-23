@@ -19,7 +19,7 @@ if (/^[A-Z][A-Z0-9.\-]{0,14}$/.test(selected)) {
 const tradeClock=new Intl.DateTimeFormat('en-US',{dateStyle:'medium',timeStyle:'medium',timeZone:'America/New_York'});
 const tradeTime=t=>Number.isFinite(Date.parse(t))?tradeClock.format(Date.parse(t))+' ET':'—';
 const profit=r=>Number.isFinite(r.net)?dollars(r.net)+' net':Number.isFinite(r.gross)?dollars(r.gross)+' gross':'—';
-function fill(id, rows, message, columns) {
+function fill(id, rows, message, columns, cellClass) {
   const table = element(id);
   const output = document.createDocumentFragment();
   if (!rows.length) {
@@ -28,9 +28,13 @@ function fill(id, rows, message, columns) {
     cell.colSpan = columns;
     cell.textContent = message;
   }
-  for (const row of rows) {
+  for (const [i,row] of rows.entries()) {
     const tr = output.appendChild(document.createElement('tr'));
-    for (const value of row) tr.insertCell().textContent = value;
+    for (const [j,value] of row.entries()) {
+      const cell=tr.insertCell();
+      cell.textContent=value;
+      if(cellClass)cell.className=cellClass(i,j);
+    }
   }
   table.replaceChildren(output);
 }
@@ -136,10 +140,13 @@ const fmtUSD=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
 const dayFmt=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'});
 const exitDay=r=>dayFmt.format(new Date(r.exitFill));
 const cache=new Map(),limited=new Set();
-let firstMonth='',lastMonth='',recent=[],orderIndex=4,direction=-1,loading=false,lastCheck=0;
+let firstMonth='',lastMonth='',recent=[],orderIndex=5,direction=-1,loading=false,lastCheck=0;
 const headers=[...element('completed').closest('table').querySelectorAll('th')];
 const collator=new Intl.Collator('en',{numeric:true});
-const byTrade=r=>[r.symbol+' '+r.strategy,r.net??r.gross,Date.parse(r.entryFill),Date.parse(r.targetFill),Date.parse(r.exitFill),r.shares,r.entryPrice,r.exitPrice,r.gross,r.buyIds.join(),r.sellIds.join()][orderIndex];
+const returnPct=r=>Number.isFinite(r.net)?r.netPct:r.grossPct;
+const returnLabel=r=>Number.isFinite(returnPct(r))?percent.format(returnPct(r)/100)+(Number.isFinite(r.net)?' net':' gross'):'—';
+const pnlClass=v=>Number.isFinite(v)?v>0?'pnl-gain':v<0?'pnl-loss':'':'';
+const byTrade=r=>[r.symbol+' '+r.strategy,r.net??r.gross,returnPct(r)??NaN,Date.parse(r.entryFill),Date.parse(r.targetFill),Date.parse(r.exitFill),r.shares,r.entryPrice,r.exitPrice,r.gross,r.buyIds.join(),r.sellIds.join()][orderIndex];
 function sortTrades(a,b){
  const x=byTrade(a),y=byTrade(b);
  if(Number.isNaN(x)||Number.isNaN(y))return Number(Number.isNaN(x))-Number(Number.isNaN(y));
@@ -217,9 +224,10 @@ function statement(){
    h.firstChild.textContent=h.dataset.label+(i===orderIndex?(direction===1?' ↑':' ↓'):' ↕');
  });
  drawBars(done,basis);
- fill('completed',done.map(r=>[r.symbol+' · '+(r.strategy||'Unknown'),profit(r),tradeTime(r.entryFill),
+ fill('completed',done.map(r=>[r.symbol+' · '+(r.strategy||'Unknown'),profit(r),returnLabel(r),tradeTime(r.entryFill),
     tradeTime(r.targetFill),tradeTime(r.exitFill),r.shares,dollars(r.entryPrice),dollars(r.exitPrice),
-    dollars(r.gross),r.buyIds.join(', '),r.sellIds.join(', ')]),'No matched trades for this selection.',11);
+    dollars(r.gross),r.buyIds.join(', '),r.sellIds.join(', ')]),'No matched trades for this selection.',12,
+    (i,j)=>j===1?pnlClass(done[i].net??done[i].gross):j===2?pnlClass(returnPct(done[i])):j===9?pnlClass(done[i].gross):'');
 }
 async function requestMonth(key){
  const res=await fetch('/api/schwab/live-data/statement?month='+key,{cache:'no-store',signal:AbortSignal.timeout(30000)});
@@ -294,3 +302,4 @@ setInterval(load,30000);
 load();
 
 if(location.hash==='#recent-orders')element('recent-orders').open=true;
+
