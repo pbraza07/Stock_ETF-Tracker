@@ -2,6 +2,27 @@
 from trend import (Path, MAP, csv, re, ThreadPoolExecutor, fetch, xc, pd, np,
                    models, LogisticRegression, portfolio, stats, forward, time, json)
 
+from urllib.request import Request,urlopen
+from urllib.parse import quote
+
+def dated_fetch(symbol,through):
+    for i in range(3):
+        try:
+            url='https://query1.finance.yahoo.com/v8/finance/chart/'+quote(symbol)+f'?interval=1d&period1={through-315576000}&period2={through}'
+            with urlopen(Request(url,headers={'User-Agent':'Mozilla/5.0'}),timeout=15) as f:
+                d=json.load(f)['chart']['result'][0]
+            idx=pd.to_datetime(d['timestamp'],unit='s',utc=True).tz_convert('America/New_York').tz_localize(None).normalize()
+            a=pd.DataFrame(d['indicators']['quote'][0],index=idx)
+            a['adj']=d['indicators']['adjclose'][0]['adjclose']
+            a['opening']=a.open*a.adj/a.close
+            a['dollars']=a.volume*a.close
+            return a[~a.index.duplicated(keep='last')].where(a.adj>0)
+        except Exception as e:
+            if i==2:print(symbol,type(e).__name__,flush=True)
+            time.sleep(.5)
+    return None
+
+
 def main():
     folder=Path(__file__).resolve().parents[1]
     catalog={r['Symbol']:MAP[r['Sector'].lower()] for r in csv.DictReader((folder/'data/market_snapshot.csv').open(encoding='utf-8-sig')) if r['Type']=='Stock' and r['Sector'].lower() in MAP and re.fullmatch('[A-Z][A-Z0-9.-]{0,12}',r['Symbol'])}
@@ -14,6 +35,16 @@ def main():
     if cal.session_close(end)+pd.Timedelta(minutes=15)>now:end=cal.previous_session(end)
     dates=cal.sessions_in_range(end-pd.DateOffset(years=9),end).tz_localize(None)
     end=dates[-1]
+    # Re-request stale full histories with a session-specific end. Never splice adjusted series.
+    def current(s):
+        return data[s] is not None and end in data[s].index and pd.notna(data[s].loc[end,'adj'])
+    stale=[s for s in allnames if not current(s)]
+    if stale:
+        through=int((end+pd.Timedelta(days=1)).tz_localize('America/New_York').timestamp())
+        with ThreadPoolExecutor(4) as pool:
+            for s,z in zip(stale,pool.map(lambda s:dated_fetch(s,through),stale)):
+                if z is not None and end in z.index and len(z)>300 and pd.notna(z.loc[end,'adj']):
+                    data[s]=z
     def frame(k):return pd.DataFrame({s:z[k] for s,z in data.items() if z is not None}).reindex(dates)
     adj=frame('adj');opening=frame('opening')
     spy=adj.pop('SPY');so=opening.pop('SPY')

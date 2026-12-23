@@ -571,7 +571,7 @@ function adaptiveMarkup(d){
  table(['Stock','Setup','Est. win','Est. net','Weight','Decision'],a.watch.map(x=>[x.symbol,x.setups.join(', '),pct(x.probability),pct(x.expected),pct(x.weight),x.reason]))+
  '<p>Screened universe · '+esc(d.universe.join(', '))+'</p></details>'+
  '<h4>Historical simulation · '+esc(d.first)+' to '+esc(d.last)+'</h4>'+
- table(['Test','Annualized','5 months','Max drawdown'],[['V4.1',r.base],['Higher costs',r.stress],['SPY',r.SPY]].map(([k,x])=>[k,pct(x.cagr),pct(x.fiveMonths),pct(x.drawdown)]))+
+ table(['Test','Annualized','5 months','Max drawdown'],[['V4.1',r.base],['Higher costs',r.stress],...(r.fortnight?[['Every two weeks',r.fortnight],['Two weeks · higher costs',r.fortnightStress]]:[]),['SPY',r.SPY]].map(([k,x])=>[k,pct(x.cagr),pct(x.fiveMonths),pct(x.drawdown)]))+
  '<p>'+pct(d.winRate)+' profitable stock-weeks out of '+esc(String(d.observations))+' selected. Includes repeat holdings.</p>'+
  '<details><summary>How this test works</summary><p>Five models refit quarterly. Six overlapping setups. Estimated net return uses calibrated odds and historical average gains and losses. Weekly decisions at the final session close, simulated at the next open. Yahoo adjusted prices, current universe with survivorship bias. Costs of 0.10% or 0.30% per side on turnover. SPY is fully invested. Simulated results do not guarantee returns.</p></details>';
 }
@@ -587,7 +587,7 @@ async function refreshAdaptive(){
 }
 setInterval(refreshAdaptive,300000);
 function trendPanel(){
- return '<section class="independentV4"><h3>V4.1 · Adaptive</h3><p class="small">Paper only · Weekly decisions · No Schwab orders</p><div id="adaptiveReport" role="status">Loading V4.1…</div></section><section class="independentV4"><h3>V4 · Trend portfolio</h3><p class="small">End-of-day research · Paper only · 40% annual comparison target</p><div id="trendReport" role="status">Loading portfolio…</div></section>';
+ return '<section class="independentV4"><h3>V4.1 · Adaptive</h3><p class="small">Weekly research · No Schwab orders</p><p><a href="https://rankfolio-quotes.onrender.com/api/schwab/settings">V4.1 private paper scorecard and 15-minute scanner settings</a></p><p class="small">Intraday simulation uses fresh Schwab quotes on the prior close’s shortlist. Weekly results below exclude intraday trades.</p><div id="adaptiveReport" role="status">Loading V4.1…</div></section><section class="independentV4"><h3>V4 · Trend portfolio</h3><p class="small">End-of-day research · Paper only · 40% annual comparison target</p><div id="trendReport" role="status">Loading portfolio…</div></section>';
 }
 function trendMarkup(d){
  const pct=x=>Number.isFinite(x)?x.toFixed(2)+'%':'—';
@@ -931,8 +931,8 @@ function savedTradeMarkup(payload,full){
  const matches=Object.entries(data.stocks).filter(([symbol,stock])=>(p.symbols.includes(symbol)||p.sectors.includes(stock.sector))&&entryResult(symbol).state==='confirmed').map(([symbol])=>esc(symbol));
  return summary+'<h3>Saved order size</h3><p>'+sizing+' per order</p><h3>Stock symbols</h3><p style="overflow-wrap:anywhere">'+(p.symbols.map(x=>esc(x)).join(', ')||'None')+'</p>'+
  '<fieldset><legend>Eligible sectors</legend>'+check(sectors.length>0&&sectors.every(s=>p.sectors.includes(s)),'Select all sectors')+sectors.map(s=>check(p.sectors.includes(s),s)).join('')+'</fieldset>'+
- '<fieldset><legend>Live entry strategies</legend>'+['V1 · Previous','V2 · Current','V3 · Advanced','V4 · AI Precision'].map((label,i)=>check(versions[i],label)).join('')+'</fieldset>'+
- '<fieldset><legend>Paper trading</legend>'+check(p.v3_sim,'V3 · Simulated trading')+check(p.v4_sim,'V4 · Schwab paper scorecard')+'</fieldset>'+
+ '<fieldset><legend>Live entry strategies</legend>'+['V1 · Previous','V2 · Current','V3 · Advanced','V4 · AI Precision'].map((label,i)=>check(versions[i],label)).join('')+check(false,'V4.1 · Adaptive — live orders locked')+'</fieldset>'+
+ '<fieldset><legend>Paper trading</legend>'+check(p.v3_sim,'V3 · Simulated trading')+check(p.v4_sim,'V4 · Schwab paper scorecard')+(typeof p.v41_sim==='boolean'?check(p.v41_sim,'V4.1 · Schwab paper scanner'):'')+'</fieldset>'+
  '<h3>Confirmed entries matching saved filters</h3><p>'+(matches.join(', ')||'None')+'</p><p class="small">Symbol or sector matches only. This list does not indicate order submission.</p>';
 }
 async function refreshSavedSettings(){
