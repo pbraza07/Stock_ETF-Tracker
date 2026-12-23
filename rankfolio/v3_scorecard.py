@@ -46,6 +46,16 @@ def snapshot(owner):
         result['v4']['rows'].append(row)
     result['independent']=rows(f"""SELECT payload,outcome FROM rankfolio.independent_paper
         WHERE owner_id='{owner}' ORDER BY bar DESC,symbol""")
+    for item in rows(f"""SELECT v1_sim_at IS NOT NULL AS v1,v2_sim_at IS NOT NULL AS v2
+        FROM rankfolio.trading_settings WHERE owner_id='{owner}'"""):
+        for key in ('v1','v2'):result[key]=dict(enabled=item[key],rows=[])
+    for item in rows(f"""SELECT version,payload,outcome FROM rankfolio.classic_paper
+        WHERE owner_id='{owner}' ORDER BY (payload->>'publishedAt')::bigint DESC"""):
+        p=item['payload']
+        key=item['version'].lower()
+        row=scorecard_row(item)
+        row.update(id=p['id'],cohort=key+'-paper',strategyVersion=item['version'],entryRules=p['entryRules'])
+        result.setdefault(key,dict(enabled=False,rows=[]))['rows'].append(row)
     return result
 
 

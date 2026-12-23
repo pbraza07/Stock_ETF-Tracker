@@ -93,7 +93,7 @@ def identity(handler, *, renew=True):
         pass
 
 def settings(owner, *, saved_only=False):
-    value = sql(f"""SELECT json_build_object('v41_live',v41_live_enabled_at IS NOT NULL,'v41_sim',v41_sim,'mode',sizing_mode,'shares',shares,'dollars',dollars,
+    value = sql(f"""SELECT json_build_object('v1_sim',v1_sim_at IS NOT NULL,'v2_sim',v2_sim_at IS NOT NULL,'v41_live',v41_live_enabled_at IS NOT NULL,'v41_sim',v41_sim,'mode',sizing_mode,'shares',shares,'dollars',dollars,
         'symbols',symbols,'sectors',sectors,'live',enabled_at IS NOT NULL,'versions',versions, 'v3_sim',v3_sim_enabled_at IS NOT NULL, 'v3_live',v3_live_enabled_at IS NOT NULL,'v4_live',v4_live_enabled_at IS NOT NULL,'v4_sim',v4_sim_enabled_at IS NOT NULL)
         FROM rankfolio.trading_settings WHERE owner_id='{owner}';""")
     if saved_only and not value:return None
@@ -121,6 +121,9 @@ def save(owner, fields):
     versions = list(dict.fromkeys(fields.get('version',[])))
     if any(v not in ('V1','V2') for v in versions): raise ValueError('Invalid strategy')
     enabled = 'now()' if fields.get('live')==['on'] else 'NULL'
+    paper1='now()' if fields.get('v1_sim')==['on'] else 'NULL'
+    paper2='now()' if fields.get('v2_sim')==['on'] else 'NULL'
+    update12='TRUE' if fields.get('paper12_form')==['1'] else 'FALSE'
     sim = 'now()' if fields.get('v3_sim')==['on'] else 'NULL'
     v3 = 'now()' if fields.get('v3_live')==['on'] else 'NULL'
     adaptive = fields.get('v41_sim')==['on']
@@ -132,8 +135,8 @@ def save(owner, fields):
     if v3 != 'NULL' and not settings(owner).get('v3_live') and fields.get('v3_ack')!=['on']:
         raise ValueError('V3 live acknowledgement required')
     sql(f"""INSERT INTO rankfolio.trading_settings AS s
-        (owner_id,sizing_mode,shares,dollars,symbols,sectors,versions,enabled_at,v3_sim_enabled_at,v3_live_enabled_at,v4_sim_enabled_at,v4_live_enabled_at,v41_sim,v41_live_enabled_at)
-        VALUES ('{owner}','{mode}',{shares},{dollars:f},{array(symbols)},{array(sectors)},{array(versions)},{enabled},{sim},{v3},{paper4},{live4},{adaptive},{live41})
+        (owner_id,sizing_mode,shares,dollars,symbols,sectors,versions,enabled_at,v1_sim_at,v2_sim_at,v3_sim_enabled_at,v3_live_enabled_at,v4_sim_enabled_at,v4_live_enabled_at,v41_sim,v41_live_enabled_at)
+        VALUES ('{owner}','{mode}',{shares},{dollars:f},{array(symbols)},{array(sectors)},{array(versions)},{enabled},{paper1},{paper2},{sim},{v3},{paper4},{live4},{adaptive},{live41})
         ON CONFLICT(owner_id) DO UPDATE SET v41_live_enabled_at=CASE WHEN NOT {update41} THEN s.v41_live_enabled_at
             WHEN excluded.v41_live_enabled_at IS NULL THEN NULL ELSE coalesce(s.v41_live_enabled_at,excluded.v41_live_enabled_at) END,
         v41_sim=CASE WHEN {'TRUE' if fields.get('v41_form')==['1'] else 'FALSE'} THEN excluded.v41_sim ELSE s.v41_sim END,sizing_mode=excluded.sizing_mode,shares=excluded.shares,
@@ -141,6 +144,8 @@ def save(owner, fields):
         enabled_at=CASE WHEN excluded.enabled_at IS NULL THEN NULL ELSE coalesce(s.enabled_at,excluded.enabled_at) END,
         v4_sim_enabled_at=CASE WHEN excluded.v4_sim_enabled_at IS NULL THEN NULL ELSE coalesce(s.v4_sim_enabled_at,excluded.v4_sim_enabled_at) END,
         v4_live_enabled_at=CASE WHEN excluded.v4_live_enabled_at IS NULL THEN NULL ELSE coalesce(s.v4_live_enabled_at,excluded.v4_live_enabled_at) END,
+        v1_sim_at=CASE WHEN NOT {update12} THEN s.v1_sim_at WHEN excluded.v1_sim_at IS NULL THEN NULL ELSE coalesce(s.v1_sim_at,excluded.v1_sim_at) END,
+        v2_sim_at=CASE WHEN NOT {update12} THEN s.v2_sim_at WHEN excluded.v2_sim_at IS NULL THEN NULL ELSE coalesce(s.v2_sim_at,excluded.v2_sim_at) END,
         v3_sim_enabled_at=CASE WHEN excluded.v3_sim_enabled_at IS NULL THEN NULL ELSE coalesce(s.v3_sim_enabled_at,excluded.v3_sim_enabled_at) END,
         v3_live_enabled_at=CASE WHEN excluded.v3_live_enabled_at IS NULL THEN NULL ELSE coalesce(s.v3_live_enabled_at,excluded.v3_live_enabled_at) END;""")
 
@@ -278,7 +283,11 @@ def dashboard(handler):
         <p><strong>V3 live status: {v3_status}</strong></p>
         <label><input type="checkbox" name="v3_ack"> I understand V3 live trading can place real-money equity orders when the master live switch is on. Required when first enabling.</label>
         <p>V3 uses the existing order size and filters. Turning V3 live off stops new V3 entries; existing orders and positions are not canceled.</p>
-        <fieldset><legend>Paper trading</legend>
+        <fieldset id="paper"><legend>Paper trading</legend>
+        <input type="hidden" name="paper12_form" value="1">
+        <label><input type="checkbox" name="v1_sim" {'checked' if p.get('v1_sim') else ''}> V1 · Previous — simulated trading</label>
+        <label><input type="checkbox" name="v2_sim" {'checked' if p.get('v2_sim') else ''}> V2 · Current — simulated trading</label>
+        <p>V1 and V2 simulate new matching signals separately using Schwab five-minute bars and $10,000 per modeled trade. Unchecking stops new paper entries only. Live orders are controlled separately above.</p>
         <label><input type="checkbox" name="v3_sim" {'checked' if p.get('v3_sim') else ''}> Enable V3 research and simulated trading</label>
         <label><input type="checkbox" name="v4_sim" {'checked' if p.get('v4_sim') else ''}> Enable V4 Schwab paper scorecard</label>
         <input type="hidden" name="v41_form" value="1">

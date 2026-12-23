@@ -135,6 +135,16 @@ CREATE TABLE IF NOT EXISTS rankfolio.adaptive_book (
 ALTER TABLE rankfolio.trading_settings ADD COLUMN IF NOT EXISTS v41_live_enabled_at timestamptz;
 CREATE UNIQUE INDEX IF NOT EXISTS v41_slot ON rankfolio.routing_intent(owner_id,(exit_signal->>'expires'))
     WHERE exit_signal->>'rule'='adaptive-bracket-1';
+ALTER TABLE rankfolio.trading_settings ADD COLUMN IF NOT EXISTS v1_sim_at timestamptz;
+ALTER TABLE rankfolio.trading_settings ADD COLUMN IF NOT EXISTS v2_sim_at timestamptz;
+CREATE TABLE IF NOT EXISTS rankfolio.classic_paper (
+    owner_id text NOT NULL REFERENCES rankfolio.broker_connection ON DELETE CASCADE,
+    version text NOT NULL CHECK(version IN ('V1','V2')),
+    signal_id text NOT NULL, symbol text NOT NULL, payload jsonb NOT NULL,
+    outcome jsonb, closed_at timestamptz,
+    PRIMARY KEY(owner_id,version,signal_id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS classic_paper_open ON rankfolio.classic_paper(owner_id,version,symbol) WHERE closed_at IS NULL;
 COMMIT;
 
 

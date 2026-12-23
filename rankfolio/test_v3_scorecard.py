@@ -23,7 +23,7 @@ class PrivateScorecard(unittest.TestCase):
         self.assertEqual(row['status'],'open')
         self.assertIsNone(row['netReturn'])
     def test_owner_filter(self):
-        with patch.object(v,'rows',return_value=[self.record()]) as db,patch.object(v,'sql',return_value='on'):
+        with patch.object(v,'rows',side_effect=[[self.record()],[],[],[dict(v1=False,v2=True)],[]]) as db,patch.object(v,'sql',return_value='on'):
             result=v.snapshot('a'*64)
             self.assertTrue(result['enabled'])
             self.assertIn("WHERE owner_id='"+'a'*64+"'",db.call_args.args[0])

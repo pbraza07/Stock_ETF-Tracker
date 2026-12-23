@@ -40,7 +40,7 @@ class TestV4(unittest.TestCase):
                 self.assertIn(gate,query)
     def test_private_paper(self):
         record=dict(payload=dict(symbol='GE',barAt=9000,publishedAt=9030,score=76),outcome=dict(entry=100,entryAt=9300,netReturn=.5))
-        with patch.object(card,'rows',side_effect=[[],[record],[]]),patch.object(card,'sql',return_value='on'):
+        with patch.object(card,'rows',side_effect=[[],[record],[],[],[]]),patch.object(card,'sql',return_value='on'):
             d=card.snapshot('a'*64)
             self.assertFalse(d['rows'])
             self.assertEqual(d['v4']['rows'][0]['cohort'],'v4-paper')

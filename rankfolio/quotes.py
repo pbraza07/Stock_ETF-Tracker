@@ -395,6 +395,8 @@ def stage_scanner_signals():
 if __name__=='__main__':
     initialize_execution_store()
     if os.environ.get('DATABASE_URL'):
+        from classic_paper import run as classic_run
+        threading.Thread(target=classic_run,args=(chart,),daemon=True).start()
         from adaptive_paper import run as adaptive_run
         threading.Thread(target=adaptive_run,args=(chart,),daemon=True).start()
         from independent_paper import run as run_independent
