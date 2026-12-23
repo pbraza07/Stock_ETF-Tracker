@@ -27,6 +27,6 @@ self.addEventListener('notificationclick',e=>{
  const digest=e.notification.tag.match(/^technical-digest\/(\d+)$/);
  const symbol=encodeURIComponent(e.notification.data?.symbol||'');
  const entry=e.notification.tag.startsWith('entry-confirmed/');
- const target=digest?'/#technical-grade-changes/'+digest[1]:entry&&symbol?'/#entry-tracker/stock/'+symbol:'/#'+symbol;
+ const target=e.notification.tag.startsWith('independent-v4/')?'/#signal-scorecard':digest?'/#technical-grade-changes/'+digest[1]:entry&&symbol?'/#entry-tracker/stock/'+symbol:'/#'+symbol;
  e.waitUntil(clients.openWindow(target));
 });

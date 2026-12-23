@@ -37,7 +37,7 @@ def bars(s,now):
     z=z[~z.index.duplicated()].sort_index()
     z=z[(z.index.minute%5==0)&(z.index.second==0)&(z.index+pd.Timedelta(minutes=5)<=now)]
     z=z.between_time('09:30','15:59')
-    z=z[z.close>0]
+    z=z[(z.close>0)&(z.open>0)&(z.low>0)&(z.high>=z.low)]
     z=z.resample('15min',closed='left',label='right').agg({'open':'first','high':'max','low':'min','close':'last','volume':'sum'}).where(z.close.resample('15min',closed='left',label='right').count()==3).dropna()
     if len(z)<300:raise ValueError('short history')
     return z
@@ -163,7 +163,7 @@ def main():
     with ThreadPoolExecutor(5) as pool:
         bench=dict(zip(symbols,pool.map(fetch,symbols)))
         if any(bench[k] is None for k in ['SPY','QQQ','^VIX']):raise ValueError('Missing benchmarks')
-        bench['breadth']=pd.concat([bench[k].close.pct_change(4) for k in set(universe.values()) if bench[k] is not None],axis=1).gt(0).mean(axis=1)
+        bench['breadth']=pd.concat([bench[k].close.pct_change(4) for k in sorted(set(universe.values())) if bench[k] is not None],axis=1).gt(0).mean(axis=1)
         scanned=[];failed=[];history=[];current=[]
         for s,z in zip(universe,pool.map(fetch,universe)):
             if z is None or bench[universe[s]] is None:failed.append(s);continue
@@ -185,6 +185,7 @@ def main():
     tr,cal=split(hist,cut)
     test=fit(tr,cal,hist[hist.index>=cut])
     review=dict(first=str(cut.date()),last=str(test.index.max().date()),train=len(tr),cal=len(cal),tested=len(test),
+        maxScore=float(test.prob.max()),scorePass=int((test.prob>=.8).sum()),
         brier=float(((test.prob-(test.ret>0).astype(float))**2).mean()),baseline=summary(test),selected=summary(test[test.passed]))
     print('Validation',review,flush=True)
     tr,cal=split(hist,now.normalize())
@@ -198,6 +199,7 @@ def main():
             clear=bool(e.get('date') and e['date']>str((t+pd.Timedelta(days=2)).date()) and e.get('checked','')>=str((t-pd.Timedelta(days=7)).date()))
             candidates.append(dict(symbol=r.symbol,setup=r.setup,p=float(r.prob),ev=float(r.ev),down=float(r.down),atr=float(r.atr),room=float(r.room),level=float(r.level),eligible=bool(r.passed and clear),earningsClear=clear))
     output=dict(asOf=int(time.time()),bar=int(expected.timestamp()),session=str(session.date()),universe=len(universe),
+        close=int(calendar.session_close(session).timestamp()),expiry=int(calendar.session_close(calendar.session_offset(session,4)).timestamp()),
         scanned=sorted(scanned),failed=sorted(failed),training=len(tr),calibration=len(cal),review=review,candidates=candidates)
     Path('independent.json').write_text(json.dumps(output,allow_nan=False))
 if __name__=='__main__':main()

@@ -551,16 +551,63 @@ try{
 }catch{}
 try{allowMultipleDaily=localStorage.getItem('rf-alert-multiple-daily')==='yes'}catch{}
 try{notifyNoChanges=localStorage.getItem('rf-alert-no-changes')==='yes'}catch{}
+let independentV4=false;
+try{independentV4=localStorage.getItem('rf-independent-alerts')==='yes'}catch{}
+function independentToggle(){
+ return '<label><input type="checkbox" id="independentAlerts" '+(independentV4?'checked':'')+'> Notify me when V4 analyzes a candidate</label><p class="small" id="independentAlertStatus">'+(alertsEnabled?'One alert per symbol per day unless multiple signals are enabled.':'Enable device notifications in Settings to receive alerts.')+'</p>';
+}
+function independentPanel(){
+ const privateView=currentV3Performance(),rows=privateView?.independent;
+ const closed=rows?.filter(x=>x.outcome?.status==='Closed')||[];
+ const open=rows?.filter(x=>x.outcome?.status==='Open')||[];
+ const net=list=>money(list.reduce((a,x)=>a+x.outcome.net*100,0));
+ const report=Array.isArray(rows)?'<p>'+ (privateView.v4.enabled?'Schwab paper tracking enabled':'Paper tracking off · enable V4 Schwab paper in trading settings')+'</p>'+
+ '<div class="monitorTiles"><div class="tile">Closed / open<strong>'+closed.length+' / '+open.length+'</strong></div><div class="tile">Win rate<strong>'+(closed.length?(100*closed.filter(x=>x.outcome.net>0).length/closed.length).toFixed(1)+'%':'—')+'</strong></div><div class="tile">Realized<strong>'+net(closed)+'</strong></div><div class="tile">Open P/L<strong>'+net(open)+'</strong></div></div>'+
+ '<details><summary>Paper records ('+rows.length+')</summary>'+rows.map(r=>'<p>'+esc(r.payload.symbol)+' · '+esc(r.payload.setup)+' · '+esc(r.outcome?.reason||r.outcome?.status||'Pending')+' · '+(Number.isFinite(r.outcome?.net)?r.outcome.net.toFixed(2)+'%':'—')+'</p>').join('')+'</details>':'<p>Connect Schwab to see private paper results.</p>';
+ return '<section class="independentV4"><h3>V4 · Independent AI</h3><p class="small">Research only · No live orders</p>'+independentToggle()+'<div id="independentScan" role="status">Loading latest scan…</div><h4>Schwab paper trades</h4>'+report+'<p class="small">Modeled at $10,000 per entry. A 1% net target, 1.5% price stop and five-session limit apply to this paper test. <a href="'+schwabCardsOrigin+'/api/schwab/settings">Trading settings</a></p></section>';
+}
+function independentMarkup(d){
+ const pct=x=>Number.isFinite(x)?x.toFixed(2)+'%':'—';
+ const now=Date.now()/1000;
+ const fresh=now>=d.bar&&now-d.bar<900&&now<d.close;
+ const stamp=new Date(d.bar*1000).toLocaleString('en-US',{timeZone:'America/New_York',dateStyle:'medium',timeStyle:'short'});
+ const review=d.review;
+ const rows=d.candidates.map(c=>{
+   const reasons=[];
+   if(c.p<.8)reasons.push('score below 80%');
+   if(c.ev<.35)reasons.push('expected return below 0.35%');
+   if(c.down< -2)reasons.push('downside estimate below −2%');
+   if(c.room<1.5)reasons.push('insufficient resistance data or room');
+   if(c.atr<=0||c.atr>4)reasons.push('volatility');
+   if(!c.earningsClear)reasons.push('earnings near or unverified');
+   return '<details><summary><strong>'+esc(c.symbol)+'</strong> · '+esc(c.setup)+' · '+pct(c.p*100)+'</summary><p class="small">Expected net '+pct(c.ev)+' · 10th percentile '+pct(c.down)+' · ATR '+pct(c.atr)+' · Room '+(c.room<0?'Unknown':pct(c.room))+'</p><p>'+ (c.eligible?'Passed model filters · Schwab verification required':'Filtered · '+reasons.join(', '))+'</p></details>'
+ }).join('');
+ return '<p><strong>'+(fresh?'Latest active scan':'Last completed scan')+'</strong> · '+stamp+' ET</p><p>'+d.scanned.length+' of '+d.universe+' stocks analyzed · '+d.candidates.length+' candidates · '+d.candidates.filter(c=>c.eligible).length+' passed model filters</p>'+
+ '<details><summary>All analyzed symbols ('+d.scanned.length+')</summary><p>'+d.scanned.map(x=>esc(x)).join(', ')+'</p></details>'+
+ (d.failed.length?'<p class="small">Missing or incomplete · '+d.failed.map(x=>esc(x)).join(', ')+'</p>':'')+
+ '<h4>'+(fresh?'Candidates under review':'Candidates at last scan')+'</h4><div style="max-height:19rem;overflow:auto">'+(rows||'No setup detected.')+'</div>'+
+ '<details><summary>Five-model validation</summary><p>'+review.first+' to '+review.last+' · '+review.tested+' test observations · '+review.selected.count+' non-overlapping qualifying trades · Mean net '+pct(review.selected.mean)+'</p><p class="small">Logistic regression, histogram boosting, LightGBM and CatBoost estimate win probability. XGBoost estimates return and downside. Scores use historical calibration. Historical screening excludes live spread and earnings checks. Current model training uses '+d.training+' observations and '+d.calibration+' calibration examples.</p></details>';
+}
+async function refreshIndependent(){
+ const box=settingsPanel.querySelector('#independentScan');if(!box||document.hidden||!settingsOpen)return;
+ try{
+  const r=await fetch('https://raw.githubusercontent.com/pbraza07/Stock_ETF-Tracker/rankfolio-independent/independent.json?minute='+Math.floor(Date.now()/60000),{cache:'no-store',signal:AbortSignal.timeout(15000)});
+  if(!r.ok)throw Error();
+  const d=await r.json(),key=d.asOf+'-'+(Date.now()/1000<Math.min(d.close,d.bar+900));
+  if(box.isConnected&&box.dataset.scan!==key){box.innerHTML=independentMarkup(d);box.dataset.scan=key}
+ }catch{box.textContent='Latest independent scan unavailable. Retrying automatically.';delete box.dataset.scan}
+}
+setInterval(refreshIndependent,60000);
 function alertFrequencySettings(){
  const options=Object.entries(gradeAlertModes).map(([mode,label])=>'<option value="'+mode+'" '+(mode===gradeAlertMode?'selected':'')+'>'+label+'</option>').join('');
- return '<fieldset class="scoreSettings"><legend>Signal notifications</legend><label>Alert me for <select id="gradeAlertMode">'+options+'</select></label><label><input type="checkbox" id="multipleDailyAlerts" '+(allowMultipleDaily?'checked':'')+'> Allow multiple signals per stock per day</label><label><input type="checkbox" id="notifyNoChanges" '+(notifyNoChanges?'checked':'')+'> Notify me when there are no matching changes</label><p class="small">Technical grade changes are summarized per 30-minute market window. Each confirmed entry sends a separate alert when the scan publishes. Turn off multiple signals to include each stock at most once per Eastern Time day.</p></fieldset>';
+ return '<fieldset class="scoreSettings"><legend>Signal notifications</legend>'+independentToggle()+'<label>Alert me for <select id="gradeAlertMode">'+options+'</select></label><label><input type="checkbox" id="multipleDailyAlerts" '+(allowMultipleDaily?'checked':'')+'> Allow multiple signals per stock per day</label><label><input type="checkbox" id="notifyNoChanges" '+(notifyNoChanges?'checked':'')+'> Notify me when there are no matching changes</label><p class="small">Technical grade changes are summarized per 30-minute market window. Each confirmed entry sends a separate alert when the scan publishes. Turn off multiple signals to include each stock at most once per Eastern Time day.</p></fieldset>';
 }
 function scoreSettings(){
  return '<fieldset class="scoreSettings"><legend>Technical grade timeframes</legend><button id="allScoreFrames">Select all</button> '+gradeFrames.map(f=>'<label><input type="checkbox" data-score-frame="'+f+'" '+(scoreFrames.includes(f)?'checked':'')+'> '+f+'</label>').join('')+'<p class="small">Select one or more. Grades use the average of the selected timeframes with enough history. Weekly and monthly grades use completed periods.</p></fieldset>';
 }
 function postDevice(action,subscription){
  return fetch(data.api+'/push/'+action,{method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({...subscription.toJSON(),scoreFrames,allowMultipleDaily,gradeAlertMode,notifyNoChanges}),signal:AbortSignal.timeout(15000)}).then(r=>{
+   body:JSON.stringify({...subscription.toJSON(),scoreFrames,allowMultipleDaily,gradeAlertMode,notifyNoChanges,independentV4}),signal:AbortSignal.timeout(15000)}).then(r=>{
    if(!r.ok){
      const error=Error(r.status===410?'Device subscription expired.':'The notification service could not complete this request.');
      error.status=r.status;
@@ -598,6 +645,21 @@ settingsPanel.addEventListener('change',event=>{
    gradeAlertMode=input.value;
    try{localStorage.setItem('rf-grade-alert-mode',gradeAlertMode)}catch{}
    syncAlertFrames(true);
+   return;
+ }
+ if(input.id==='independentAlerts'){
+   independentV4=input.checked;
+   try{localStorage.setItem('rf-independent-alerts',independentV4?'yes':'no')}catch{}
+   const status=settingsPanel.querySelector('#independentAlertStatus');
+   if(alertsEnabled){
+    status.textContent='Updating notification settings…';
+    preferenceSync=preferenceSync.then(async()=>{
+     const reg=await navigator.serviceWorker.getRegistration(),sub=await reg?.pushManager.getSubscription();
+     if(!sub)throw Error();
+     await postDevice('register',sub);
+     status.textContent=independentV4?'V4 candidate alerts enabled on this device.':'V4 candidate alerts disabled.';
+    }).catch(()=>{status.textContent='Could not sync alerts. Check device notifications and try again.'});
+   }
    return;
  }
  if(input.id==='notifyNoChanges'){
@@ -1423,10 +1485,12 @@ function renderEntryPerformance(){
  const group=Object.entries(performanceViews).map(([id,label])=>
    '<button data-performance-view="'+id+'" aria-pressed="'+(id===entryPerformanceView)+'">'+label+'</button>').join('');
  const data=entryPerformanceData;
+ const independent=entryPerformanceView==='live'&&typeof independentPanel==='function'?independentPanel():'';
+ if(independent)queueMicrotask(refreshIndependent);
  const top=settingsTabs()+'<div class="companyTabs performanceTabs" role="group" aria-label="Scorecard views">'+group+
    '</div><div class="monitorActions"><button id="refreshEntryPerformance">Refresh scorecard</button> <a href="https://rankfolio-quotes.onrender.com/api/schwab/live-data#scorecard">Open private Schwab replay</a> <a href="v4.html">V4 public research</a></div>';
  if(!data){
-   settingsPanel.innerHTML=top+'<p role="status">'+(entryPerformanceError?'Scorecard data is not available yet.':'Loading signal scorecard…')+'</p>';
+   settingsPanel.innerHTML=top+independent+'<p role="status">'+(entryPerformanceError?'Scorecard data is not available yet.':'Loading signal scorecard…')+'</p>';
    return;
  }
  const allRows=scorecardRows();
@@ -1484,7 +1548,7 @@ function renderEntryPerformance(){
      (!available&&(!validSchwabSession(schwabCardSession)||v3PerformanceError.startsWith('Connect Schwab'))?'<a href="'+schwabCardsOrigin+'/api/schwab/card-connect">Connect Schwab</a>':'<a href="'+schwabCardsOrigin+'/api/schwab/settings">V3 trading settings</a>')+
      '</p>':'')+
    strategyMetricTiles(key,rows,available)+'</section>').join('');
- settingsPanel.innerHTML=top+versionsPanel+strategyDetails+comparisonBody+comparison+results+
+ settingsPanel.innerHTML=top+versionsPanel+independent+strategyDetails+comparisonBody+comparison+results+
    (forecasts.length>entryPerformanceLimit?'<button id="moreEntryPerformance">Show more signals</button>':'')+
    '<details class="performanceComparison"><summary>How outcomes are measured</summary><p class="small">Each stock can have one open order per strategy and view. New orders use 14-day ATR from completed daily candles, capped below nearby daily resistance, with at least 1.5× estimated reward to risk. If the daily target does not qualify, the order uses a 1% net profit target.</p>'+
    '<p class="small">This is a profit-only model. The closed-order win rate excludes all open positions, including positions with unrealized losses. Peak return uses available highs after the modeled entry and is shown after estimated costs. V3 records the peak from available replay bars through its final simulation update; it does not continue updating after closure.</p>'+
