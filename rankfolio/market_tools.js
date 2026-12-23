@@ -587,7 +587,7 @@ async function refreshAdaptive(){
 }
 setInterval(refreshAdaptive,300000);
 function trendPanel(){
- return '<section class="independentV4"><h3>V4.1 · Adaptive</h3><p class="small">Weekly research · No Schwab orders</p><p><a href="https://rankfolio-quotes.onrender.com/api/schwab/settings">V4.1 private paper scorecard and 15-minute scanner settings</a></p><p class="small">Intraday simulation uses fresh Schwab quotes on the prior close’s shortlist. Weekly results below exclude intraday trades.</p><div id="adaptiveReport" role="status">Loading V4.1…</div></section><section class="independentV4"><h3>V4 · Trend portfolio</h3><p class="small">End-of-day research · Paper only · 40% annual comparison target</p><div id="trendReport" role="status">Loading portfolio…</div></section>';
+ return '<section class="independentV4"><h3>V4.1 · Adaptive</h3><p class="small">Weekly research · No Schwab orders</p><p><a href="https://rankfolio-quotes.onrender.com/api/schwab/settings">V4.1 live settings and private paper scorecard</a></p><p class="small">Intraday simulation uses fresh Schwab quotes on the prior close’s shortlist. Weekly results below exclude intraday trades.</p><div id="adaptiveReport" role="status">Loading V4.1…</div></section><section class="independentV4"><h3>V4 · Trend portfolio</h3><p class="small">End-of-day research · Paper only · 40% annual comparison target</p><div id="trendReport" role="status">Loading portfolio…</div></section>';
 }
 function trendMarkup(d){
  const pct=x=>Number.isFinite(x)?x.toFixed(2)+'%':'—';
@@ -922,7 +922,7 @@ function savedTradeMarkup(payload,full){
     ![p.symbols,p.sectors,p.versions,payload.sectors].every(a=>Array.isArray(a)&&a.every(x=>typeof x==='string'))||
     !Number.isFinite(p[p.mode])||p[p.mode]<=0)throw Error('Invalid saved preferences');
  const versions=[p.versions.includes('V1'),p.versions.includes('V2'),p.v3_live,p.v4_live];
- const active=versions.flatMap((x,i)=>x?['V'+(i+1)]:[]).join(', ')||'None';
+ const active=versions.flatMap((x,i)=>x?['V'+(i+1)]:[]).concat(p.v41_live===true?['V4.1']:[]).join(', ')||'None';
  const summary='<p><strong>Saved master live switch · '+(p.live?'On':'Off')+'</strong><br>Selected strategies · '+active+'</p><p class="small">Saved preferences only. Broker connectivity and order eligibility are checked separately.</p>';
  if(!full)return summary;
  const check=(on,name)=>'<label style="display:block"><input type="checkbox" disabled'+(on?' checked':'')+'> '+esc(name)+'</label>';
@@ -931,7 +931,7 @@ function savedTradeMarkup(payload,full){
  const matches=Object.entries(data.stocks).filter(([symbol,stock])=>(p.symbols.includes(symbol)||p.sectors.includes(stock.sector))&&entryResult(symbol).state==='confirmed').map(([symbol])=>esc(symbol));
  return summary+'<h3>Saved order size</h3><p>'+sizing+' per order</p><h3>Stock symbols</h3><p style="overflow-wrap:anywhere">'+(p.symbols.map(x=>esc(x)).join(', ')||'None')+'</p>'+
  '<fieldset><legend>Eligible sectors</legend>'+check(sectors.length>0&&sectors.every(s=>p.sectors.includes(s)),'Select all sectors')+sectors.map(s=>check(p.sectors.includes(s),s)).join('')+'</fieldset>'+
- '<fieldset><legend>Live entry strategies</legend>'+['V1 · Previous','V2 · Current','V3 · Advanced','V4 · AI Precision'].map((label,i)=>check(versions[i],label)).join('')+check(false,'V4.1 · Adaptive — live orders locked')+'</fieldset>'+
+ '<fieldset><legend>Live entry strategies</legend>'+['V1 · Previous','V2 · Current','V3 · Advanced','V4 · AI Precision'].map((label,i)=>check(versions[i],label)).join('')+(typeof p.v41_live==='boolean'?check(p.v41_live,'V4.1 · Adaptive'):'')+'</fieldset>'+
  '<fieldset><legend>Paper trading</legend>'+check(p.v3_sim,'V3 · Simulated trading')+check(p.v4_sim,'V4 · Schwab paper scorecard')+(typeof p.v41_sim==='boolean'?check(p.v41_sim,'V4.1 · Schwab paper scanner'):'')+'</fieldset>'+
  '<h3>Confirmed entries matching saved filters</h3><p>'+(matches.join(', ')||'None')+'</p><p class="small">Symbol or sector matches only. This list does not indicate order submission.</p>';
 }
