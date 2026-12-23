@@ -28,7 +28,7 @@ def direction(b,t):
 def daily(s):return get(s,'1d','10y')
 @lru_cache(None)
 def db(s):return closed_bars(daily(s),1440,1440,now,True)
-def replay(pair):
+def replay(pair,snapshot=None):
     s,sector=pair
     raw=get(s,'5m','60d')
     bars={'15M':closed_bars(raw,5,15,now,True),'30M':closed_bars(raw,5,30,now,True),
@@ -41,6 +41,7 @@ def replay(pair):
     bench=[db(x) for x in ('SPY','QQQ',sector)]
     q=raw['indicators']['quote'][0]
     ticks=[(t,o,h,l,c) for t,o,h,l,c in zip(raw['timestamp'],q['open'],q['high'],q['low'],q['close']) if t+300<=now and all((o,h,l,c))]
+    if snapshot is not None:snapshot.update(days=days,ticks=ticks,candidates=[])
     times=[v[0] for v in ticks]
     output=[]; active=None; above=False; fired=set(); B=bars['15M']
     for i in range(200,len(B)):
@@ -72,6 +73,9 @@ def replay(pair):
             if composite>=74.5 and not above:hits.append('V3')
             above=composite>=74.5
         if not hits:continue
+        x=[avg,vol,atr,room if room is not None else -1,market,*[int(k in hits) for k in ('V1','V2','V3')]]
+        if snapshot is not None and day(t)==day(now) and t<=now:
+            snapshot['candidates'].append(dict(symbol=s,t=t,x=x,level=active or level))
         j=bisect_right(times,t)
         if j>=len(times) or times[j]!=t+300 or day(times[j])!=day(t):continue
         start,p,*_=ticks[j]
@@ -86,7 +90,6 @@ def replay(pair):
             path.append((stamp,o,hi,lo,cl))
         if not path or day(path[-1][0])!=last or any(day(a[0])==day(b[0]) and b[0]-a[0]!=300 for a,b in zip(path,path[1:])):continue
         if datetime.fromtimestamp(path[-1][0],EASTERN).hour!=15 or datetime.fromtimestamp(path[-1][0],EASTERN).minute!=55:continue
-        x=[avg,vol,atr,room if room is not None else -1,market,*[int(k in hits) for k in ('V1','V2','V3')]]
         for stamp,o,hi,lo,cl in path:
             if hi>=target:break
         output.append(dict(alternatives=exits(path,p,atr),entry=p,symbol=s,t=t,end=stamp+300,x=x,hits=hits,r=net_return(p,max(o,target) if hi>=target else cl),target=hi>=target))
@@ -188,8 +191,9 @@ def evaluate(events):
     rejected=[dict(symbol=v['symbol'],t=v['t'],r=v['r'],reason='Resistance' if v['x'][3]<1.5 else 'ATR') for v in eligible if 'Original' in v['hits'] and not precision(v)]
     return dict(version=2,variants=variants,models=models,rejected=rejected,results=report,first=str(day(eligible[0]['t'])),last=str(day(eligible[-1]['t'])),observations=len(eligible),brier=round(st.mean((v['p']-int(v['r']>0))**2 for v in eligible),4),trades=trades)
 
+GROUPS={'XLK':'AAPL MSFT NVDA AMD AVGO ORCL CRM CSCO INTC QCOM','XLY':'AMZN TSLA HD MCD NKE SBUX','XLC':'GOOGL META NFLX DIS','XLF':'JPM BAC GS MS V MA','XLV':'JNJ LLY PFE MRK UNH ABBV','XOM':'','XLE':'XOM CVX','XLP':'WMT KO PEP COST','XLI':'CAT GE'}
 if __name__=='__main__':
-    groups={'XLK':'AAPL MSFT NVDA AMD AVGO ORCL CRM CSCO INTC QCOM','XLY':'AMZN TSLA HD MCD NKE SBUX','XLC':'GOOGL META NFLX DIS','XLF':'JPM BAC GS MS V MA','XLV':'JNJ LLY PFE MRK UNH ABBV','XOM':'','XLE':'XOM CVX','XLP':'WMT KO PEP COST','XLI':'CAT GE'}
+    groups=GROUPS
     pairs=[(s,k) for k,v in groups.items() for s in v.split()]
     events=[];failed=[]
     def run(pair):
