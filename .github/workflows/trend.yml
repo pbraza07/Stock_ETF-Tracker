@@ -24,6 +24,12 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install --quiet scikit-learn pandas lightgbm xgboost-cpu catboost 'exchange-calendars>=4.5,<5'
+      - name: Restore published forward targets
+        run: |
+          if git ls-remote --exit-code --heads origin rankfolio-trend; then
+            git fetch --depth=1 origin rankfolio-trend
+            git show FETCH_HEAD:trend.json > prior.json
+          fi
       - run: python rankfolio/trend.py
       - name: Publish standalone research feed
         run: |

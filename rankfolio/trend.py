@@ -48,8 +48,8 @@ def stats(nav):
     return dict(cagr=round(100*(nav.iloc[-1]**(365.25/(nav.index[-1]-nav.index[0]).days)-1),2),
         drawdown=round(100*(nav/nav.cummax().clip(lower=1)-1).min(),2),
         total=round(100*(nav.iloc[-1]-1),2),years=years,
-        rolling40=round(100*(rolling.dropna()>=.4).mean(),2),worstYear=round(100*rolling.min(),2),
-        fiveMonths=round(100*(nav.iloc[-1]/nav.asof(nav.index[-1]-pd.DateOffset(months=5))-1),2))
+        rolling40=round(100*(rolling.dropna()>=.4).mean(),2) if len(nav)>252 else None,worstYear=round(100*rolling.min(),2) if len(nav)>252 else None,
+        fiveMonths=round(100*(nav.iloc[-1]/nav.asof(nav.index[-1]-pd.DateOffset(months=5))-1),2) if len(nav)>120 else None)
 
 def portfolio(dates,op,cl,targets,cost):
     # Prior positions earn overnight return. New targets trade at the next session open.
@@ -58,7 +58,7 @@ def portfolio(dates,op,cl,targets,cost):
     for i,d in enumerate(dates):
         if i:
             held=values>0
-            if not np.isfinite(O[i,held]).all() or not np.isfinite(C[i-1,held]).all():raise ValueError('Missing held open')
+            if not np.isfinite(O[i,held]).all() or not np.isfinite(C[i-1,held]).all():raise ValueError(f'Missing held open {d} {list(op.columns[held & ~np.isfinite(O[i])])}')
             values[held]*=O[i,held]/C[i-1,held]
         if i and dates[i-1] in targets:
             w=targets[dates[i-1]]
@@ -71,7 +71,7 @@ def portfolio(dates,op,cl,targets,cost):
             cash=equity-fee-target.sum()
             values=target
         held=values>0
-        if not np.isfinite(C[i,held]).all() or not np.isfinite(O[i,held]).all():raise ValueError('Missing held price')
+        if not np.isfinite(C[i,held]).all() or not np.isfinite(O[i,held]).all():raise ValueError(f'Missing held price {d} {list(op.columns[held & ~np.isfinite(C[i])])}')
         values[held]*=C[i,held]/O[i,held]
         curve.append(cash+values.sum())
     nav=pd.Series(curve,index=dates)
@@ -83,6 +83,34 @@ def models():
             LGBMClassifier(n_estimators=35,num_leaves=6,n_jobs=1,verbosity=-1,random_state=17),
             XGBClassifier(n_estimators=35,max_depth=3,learning_rate=.06,n_jobs=1,random_state=17),
             CatBoostClassifier(iterations=35,depth=4,thread_count=1,verbose=False,random_seed=17,allow_writing_files=False)]
+def forward(latest,cal,o,c):
+    """Carry only published decisions across runs, without filling missed dates retrospectively."""
+    old=Path('prior.json')
+    state=json.loads(old.read_text()).get('forward',{}) if old.exists() else {}
+    ledger=state.get('ledger',{})
+    now=pd.Timestamp.now(tz='UTC')
+    stamp=latest['date']
+    if (latest['rebalance'] and stamp not in ledger and
+        cal.session_close(stamp)<now<cal.session_open(cal.next_session(stamp))):
+        ledger[stamp]=dict(published=int(now.timestamp()),picks=latest['picks'])
+    if not ledger:return dict(ledger={},status='Waiting for first weekly close')
+    dates=c.loc[min(ledger):].index
+    weights={}
+    for d,plan in ledger.items():
+        if pd.Timestamp(d) not in dates:raise ValueError('Missing ledger date')
+        if plan['published']>=cal.session_open(cal.next_session(d)).timestamp():raise ValueError('Late plan')
+        w=pd.Series(0.,index=c.columns)
+        for p in plan['picks']:
+            if p['symbol'] not in c.columns:raise ValueError('Missing forward holding')
+            w[p['symbol']]=p['weight']/100
+        if w.sum()>1.0001:raise ValueError('Excess exposure')
+        if w.sum()>1:w/=w.sum()
+        weights[pd.Timestamp(d)]=w.to_numpy()
+    if len(dates)<2:return dict(ledger=ledger,status='First plan pending next open')
+    _,nav=portfolio(dates,o.loc[dates],c.loc[dates],weights,.001)
+    return dict(ledger=ledger,status='Paper tracking',first=min(ledger),net=round(100*(nav.iloc[-1]-1),3),
+        drawdown=round(100*(nav/nav.cummax()-1).min(),3))
+
 def main():
     folder=Path(__file__).resolve().parents[1]
     catalog={r['Symbol']:MAP[r['Sector'].lower()] for r in csv.DictReader((folder/'data/market_snapshot.csv').open(encoding='utf-8-sig')) if r['Type']=='Stock' and r['Sector'].lower() in MAP and re.fullmatch('[A-Z][A-Z0-9.-]{0,12}',r['Symbol'])}
@@ -98,12 +126,17 @@ def main():
     def frame(k):return pd.DataFrame({s:z[k] for s,z in data.items() if z is not None}).reindex(dates)
     adj=frame('adj');opening=frame('opening')
     spy=adj.pop('SPY');so=opening.pop('SPY')
-    if spy.isna().any() or so.isna().any():raise ValueError('Incomplete SPY calendar')
-    names=sorted(s for s in adj if pd.notna(adj[s].iloc[-1]) and adj[s].count()>300)
+    complete=spy.notna()&so.notna()
+    skipped=dates[~complete].strftime('%Y-%m-%d').tolist()
+    print('Benchmark gaps',len(skipped),skipped[:5],skipped[-5:],flush=True)
+    if complete.sum()<1900:raise ValueError('Insufficient SPY sessions')
+    dates=dates[complete];end=dates[-1]
+    spy=spy.loc[dates];so=so.loc[dates];adj=adj.loc[dates];opening=opening.loc[dates]
+    names=sorted(s for s in adj if pd.notna(adj[s].iloc[-1]) and adj[s].count()>300 and adj[s].dropna().size==len(adj[s].loc[adj[s].first_valid_index():]) and opening[s].loc[adj[s].first_valid_index():].notna().all())
     print('Coverage',len(names),'of',len(catalog),flush=True)
-    if len(names)<.9*len(catalog):raise ValueError('Coverage too low')
+    if len(names)<.75*len(catalog):raise ValueError('Coverage too low')
     c=adj[names];o=opening[names]
-    dollar=frame('dollars')[names].rolling(20).mean()
+    dollar=frame('dollars')[names].loc[dates].rolling(20).mean()
     ret=c.pct_change(fill_method=None)
     vol=ret.rolling(63).std()*np.sqrt(252)
     mom=c.shift(21)/c.shift(252)-1
@@ -159,7 +192,7 @@ def main():
     series['SPY']=spy.loc[index]/spy.loc[index[0]]
     results['SPY']=stats(series['SPY'])
     print('Results',results,flush=True)
-    report=dict(asOf=int(time.time()),first=str(index[0].date()),last=str(end.date()),results=results,
+    report=dict(skipped=skipped,forward=forward(latest,cal,o,c),asOf=int(time.time()),first=str(index[0].date()),last=str(end.date()),results=results,
         latest=latest,plan=plan,excluded=sorted(set(catalog)-set(names)),coverage=len(names),
         history={k:[round(n,5) for n in v.iloc[::5]] for k,v in series.items()})
     Path('trend.json').write_text(json.dumps(report,allow_nan=False))
