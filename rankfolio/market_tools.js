@@ -556,6 +556,44 @@ try{independentV4=localStorage.getItem('rf-independent-alerts')==='yes'}catch{}
 function independentToggle(){
  return '<label><input type="checkbox" id="independentAlerts" '+(independentV4?'checked':'')+'> Notify me when V4 analyzes a candidate</label><p class="small" id="independentAlertStatus">'+(alertsEnabled?'One alert per symbol per day unless multiple signals are enabled.':'Enable device notifications in Settings to receive alerts.')+'</p>';
 }
+function trendPanel(){
+ return '<section class="independentV4"><h3>V4 · Trend portfolio</h3><p class="small">End-of-day research · Paper only · 40% annual comparison target</p><div id="trendReport" role="status">Loading portfolio…</div></section>';
+}
+function trendMarkup(d){
+ const pct=x=>Number.isFinite(x)?x.toFixed(2)+'%':'—';
+ const a=d.results.AI,f=d.forward;
+ const keys=['AI','Momentum','SPY','Stress'];
+ const labels=['Five models','Momentum','SPY','Higher costs'];
+ const table=(headers,values)=>'<div class="performanceScroll"><table><thead><tr>'+headers.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+values.map(row=>'<tr>'+row.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+ const picks=d.latest.picks.map(p=>[p.symbol,p.sector,pct(p.weight),String(p.rank)]);
+ const metric=(name,x)=>'<div class="tile">'+esc(name)+'<strong>'+pct(x)+'</strong></div>';
+ const val=Object.keys(a.years);
+ return '<p><strong>'+esc(f.status)+'</strong> · As of '+esc(d.last)+' · '+d.coverage+' stocks</p>'+
+ '<div class="monitorTiles">'+metric('Forward return',f.net)+metric('Forward drawdown',f.drawdown)+'</div>'+
+ '<p>Recorded weekly plans: '+Object.keys(f.ledger).length+'. Paper fills use the next session open. Daily rankings are indicative between weekly decisions.</p>'+
+ '<details><summary>Daily research list · '+picks.length+' stocks · '+pct(d.latest.exposure)+' exposure</summary>'+
+ table(['Stock','Sector ETF','Model weight','Rank / 100'],picks)+'<p>Rank is relative strength, not a probability. Unallocated capital stays in cash.</p></details>'+
+ '<details><summary>Published forward decisions</summary>'+Object.entries(f.ledger).reverse().map(([dt,v])=>'<p>'+esc(dt)+' · '+v.picks.map(p=>esc(p.symbol)+' '+pct(p.weight)).join(', ')+'</p>').join('')+'</details>'+
+ '<h4>Historical simulation · '+esc(d.first)+' – '+esc(d.last)+'</h4>'+
+ '<div class="monitorTiles">'+metric('Annualized',a.cagr)+metric('Max drawdown',a.drawdown)+metric('Worst 252 sessions',a.worstYear)+metric('Windows ≥40%',a.rolling40)+'</div>'+
+ '<p class="small">Windows overlap. A historical hit rate is not a probability of future returns.</p>'+
+ table(['Portfolio','Annualized','5 months','Drawdown'],keys.map((k,i)=>[labels[i],pct(d.results[k].cagr),pct(d.results[k].fiveMonths),pct(d.results[k].drawdown)]))+
+ '<details><summary>Year-by-year returns and data coverage</summary>'+
+ table(['Year',...labels],val.map((y,i)=>[y+(i===0||i===val.length-1?'*':''),...keys.map(k=>pct(d.results[k].years[y]))]))+
+ '<p>* Boundary years may be partial. Current stock list introduces survivorship bias. Excluded: '+(d.excluded.map(x=>esc(x)).join(', ')||'none')+'. Missing SPY dates: '+(d.skipped.map(x=>esc(x)).join(', ')||'none')+'.</p></details>'+
+ '<details><summary>Portfolio rules</summary><p>Logistic regression, histogram boosting, LightGBM, XGBoost and CatBoost rank next-month relative performance. Half the weight goes to their average rank and half to 12-month momentum excluding the most recent month. Annual retraining uses resolved outcomes. Stocks must be above their 100-day average with positive momentum and at least $50M average daily turnover.</p><p>Up to ten positions, two per sector, capped at 10% each at weekly rebalance. Exposure falls as volatility rises and drops to one quarter of the normal budget below the SPY 200-day average. The test uses adjusted Yahoo prices, 0.10% per side or 0.30% under stress, zero cash yield and no leverage. Benchmark SPY is buy-and-hold.</p></details>';
+}
+async function refreshTrend(){
+ const node=settingsPanel.querySelector('#trendReport');
+ if(!node||document.hidden||!settingsOpen)return;
+ try{
+  const r=await fetch('https://raw.githubusercontent.com/pbraza07/Stock_ETF-Tracker/rankfolio-trend/trend.json?slot='+Math.floor(Date.now()/300000),{cache:'no-store',signal:AbortSignal.timeout(15000)});
+  if(!r.ok)throw Error();
+  const d=await r.json();
+  if(node.isConnected&&node.dataset.stamp!==String(d.asOf)){node.innerHTML=trendMarkup(d);node.dataset.stamp=String(d.asOf)}
+ }catch{node.textContent='Portfolio report unavailable. Refresh to retry.';delete node.dataset.stamp}
+}
+setInterval(refreshTrend,300000);
 function independentPanel(){
  const privateView=currentV3Performance(),rows=privateView?.independent;
  const closed=rows?.filter(x=>x.outcome?.status==='Closed')||[];
@@ -1485,8 +1523,8 @@ function renderEntryPerformance(){
  const group=Object.entries(performanceViews).map(([id,label])=>
    '<button data-performance-view="'+id+'" aria-pressed="'+(id===entryPerformanceView)+'">'+label+'</button>').join('');
  const data=entryPerformanceData;
- const independent=entryPerformanceView==='live'&&typeof independentPanel==='function'?independentPanel():'';
- if(independent)queueMicrotask(refreshIndependent);
+ const independent=entryPerformanceView==='live'&&typeof independentPanel==='function'?independentPanel()+trendPanel():'';
+ if(independent){queueMicrotask(refreshIndependent);queueMicrotask(refreshTrend)}
  const top=settingsTabs()+'<div class="companyTabs performanceTabs" role="group" aria-label="Scorecard views">'+group+
    '</div><div class="monitorActions"><button id="refreshEntryPerformance">Refresh scorecard</button> <a href="https://rankfolio-quotes.onrender.com/api/schwab/live-data#scorecard">Open private Schwab replay</a> <a href="v4.html">V4 public research</a></div>';
  if(!data){
