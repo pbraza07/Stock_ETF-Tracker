@@ -13,9 +13,9 @@ def submit_selected_entry(owner, signal_id, cohort, symbol, sector, quantity, pr
     if not re.fullmatch('[0-9a-f]{64}', owner):
         raise ValueError('Invalid owner')
     order = limit_order(symbol, 'BUY', quantity, price)
-    if cohort not in ('live', 'v1-live', 'v3-live'):
+    if cohort not in ('live', 'v1-live', 'v3-live', 'v4-live'):
         raise ValueError('Invalid signal cohort')
-    version = {'live':'V2','v1-live':'V1','v3-live':'V3'}[cohort]
+    version = {'live':'V2','v1-live':'V1','v3-live':'V3','v4-live':'V4'}[cohort]
     # Values are encoded as JSON to keep untrusted identifiers out of SQL syntax.
     limit_price = Decimal(order['price'])
     exit_price = limit_order(symbol, 'SELL', quantity, exit_price)['price']
@@ -35,6 +35,12 @@ def submit_selected_entry(owner, signal_id, cohort, symbol, sector, quantity, pr
         JOIN rankfolio.routing_signal i ON i.signal_id=j->>'signal_id'
         WHERE s.owner_id='{owner}' AND s.enabled_at IS NOT NULL AND NOT b.reconnect_required
           AND i.cohort='{cohort}' AND (
+              ('{version}'='V4' AND s.v4_live_enabled_at IS NOT NULL AND i.payload->>'ownerId'=s.owner_id
+               AND i.payload->>'entryRules'='v4-precision-1' AND (i.payload->>'score')::numeric BETWEEN 65 AND 100
+               AND to_timestamp((i.payload->>'barAt')::bigint)>greatest(s.enabled_at,s.v4_live_enabled_at,now()-interval '15 minutes')
+               AND to_timestamp((i.payload->>'detected')::bigint)>now()-interval '3 minutes'
+               AND to_timestamp((i.payload->>'cutoff')::bigint)>now()
+               AND {limit_price}::numeric<=(i.payload->>'reference')::numeric) OR
               ('{version}' IN ('V1','V2') AND '{version}'=ANY(s.versions)) OR
               ('{version}'='V3' AND s.v3_live_enabled_at IS NOT NULL
                AND i.payload->>'ownerId'=s.owner_id AND i.payload->>'entryRules'='v3-composite-1'

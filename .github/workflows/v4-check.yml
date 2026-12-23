@@ -1,0 +1,31 @@
+name: Verify V4 isolated routing
+on:
+  push:
+    branches: [rankfolio-launch]
+    paths: ['rankfolio/*.py','rankfolio/migrations/*.sql','.github/workflows/v4-check.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: v4_ci
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U postgres" --health-interval 3s --health-timeout 3s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:test@localhost:5432/v4_ci
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          cd rankfolio
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/001_execution.sql
+          python -m unittest test_v4 test_v3_forward test_v3_scorecard
+          python test_v4_db.py

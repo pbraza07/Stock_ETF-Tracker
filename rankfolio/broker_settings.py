@@ -94,7 +94,7 @@ def identity(handler, *, renew=True):
 
 def settings(owner):
     value = sql(f"""SELECT json_build_object('mode',sizing_mode,'shares',shares,'dollars',dollars,
-        'symbols',symbols,'sectors',sectors,'live',enabled_at IS NOT NULL,'versions',versions, 'v3_sim',v3_sim_enabled_at IS NOT NULL, 'v3_live',v3_live_enabled_at IS NOT NULL)
+        'symbols',symbols,'sectors',sectors,'live',enabled_at IS NOT NULL,'versions',versions, 'v3_sim',v3_sim_enabled_at IS NOT NULL, 'v3_live',v3_live_enabled_at IS NOT NULL,'v4_live',v4_live_enabled_at IS NOT NULL,'v4_sim',v4_sim_enabled_at IS NOT NULL)
         FROM rankfolio.trading_settings WHERE owner_id='{owner}';""")
     return json.loads(value) if value else dict(mode='shares',shares=1,dollars=10000,symbols=[],sectors=[],versions=['V2'],live=False,v3_sim=False,v3_live=False)
 
@@ -116,15 +116,21 @@ def save(owner, fields):
     enabled = 'now()' if fields.get('live')==['on'] else 'NULL'
     sim = 'now()' if fields.get('v3_sim')==['on'] else 'NULL'
     v3 = 'now()' if fields.get('v3_live')==['on'] else 'NULL'
+    paper4 = 'now()' if fields.get('v4_sim')==['on'] else 'NULL'
+    live4 = 'now()' if fields.get('v4_live')==['on'] else 'NULL'
+    if live4 != 'NULL' and not settings(owner).get('v4_live') and fields.get('v4_ack')!=['on']:
+        raise ValueError('V4 live acknowledgement required')
     # A new real-money opt-in requires explicit acknowledgement; an existing opt-in persists.
     if v3 != 'NULL' and not settings(owner).get('v3_live') and fields.get('v3_ack')!=['on']:
         raise ValueError('V3 live acknowledgement required')
     sql(f"""INSERT INTO rankfolio.trading_settings AS s
-        (owner_id,sizing_mode,shares,dollars,symbols,sectors,versions,enabled_at,v3_sim_enabled_at,v3_live_enabled_at)
-        VALUES ('{owner}','{mode}',{shares},{dollars:f},{array(symbols)},{array(sectors)},{array(versions)},{enabled},{sim},{v3})
+        (owner_id,sizing_mode,shares,dollars,symbols,sectors,versions,enabled_at,v3_sim_enabled_at,v3_live_enabled_at,v4_sim_enabled_at,v4_live_enabled_at)
+        VALUES ('{owner}','{mode}',{shares},{dollars:f},{array(symbols)},{array(sectors)},{array(versions)},{enabled},{sim},{v3},{paper4},{live4})
         ON CONFLICT(owner_id) DO UPDATE SET sizing_mode=excluded.sizing_mode,shares=excluded.shares,
         dollars=excluded.dollars,symbols=excluded.symbols,sectors=excluded.sectors,versions=excluded.versions,
         enabled_at=CASE WHEN excluded.enabled_at IS NULL THEN NULL ELSE coalesce(s.enabled_at,excluded.enabled_at) END,
+        v4_sim_enabled_at=CASE WHEN excluded.v4_sim_enabled_at IS NULL THEN NULL ELSE coalesce(s.v4_sim_enabled_at,excluded.v4_sim_enabled_at) END,
+        v4_live_enabled_at=CASE WHEN excluded.v4_live_enabled_at IS NULL THEN NULL ELSE coalesce(s.v4_live_enabled_at,excluded.v4_live_enabled_at) END,
         v3_sim_enabled_at=CASE WHEN excluded.v3_sim_enabled_at IS NULL THEN NULL ELSE coalesce(s.v3_sim_enabled_at,excluded.v3_sim_enabled_at) END,
         v3_live_enabled_at=CASE WHEN excluded.v3_live_enabled_at IS NULL THEN NULL ELSE coalesce(s.v3_live_enabled_at,excluded.v3_live_enabled_at) END;""")
 
@@ -184,7 +190,7 @@ def dashboard(handler):
             'verified',coalesce(last_account_read >= now()-interval '6 minutes',false))
             FROM rankfolio.broker_connection WHERE owner_id='{owner}';""") or '{}')
     except (ValueError,KeyError,InvalidOperation):
-        return page(handler,400,'Check order size, symbols, sectors and the V3 live-trading acknowledgement, then try again.')
+        return page(handler,400,'Check order size, symbols, sectors and any required V3 or V4 live acknowledgements, then try again.')
     except (OSError,subprocess.SubprocessError):
         return page(handler,503,'RankFolio could not access the saved settings. Please retry.')
     options=''.join(f'<option value="{v}" {"selected" if p["mode"]==v else ""}>{label}</option>' for v,label in [('shares','Whole shares'),('dollars','Investment dollars')])
@@ -218,23 +224,26 @@ def dashboard(handler):
         <fieldset><legend>Eligible sectors</legend><label><input type="checkbox" data-all> Select all sectors</label>{checks}</fieldset><p>A confirmed entry must match a selected symbol or sector.</p>
         <fieldset><legend>Entry strategy · Live Schwab trading</legend><label><input type="checkbox" name="version" value="V1" {'checked' if 'V1' in p['versions'] else ''}> V1 (5-mo ROI: N/A) · Previous</label> <label><input type="checkbox" name="version" value="V2" {'checked' if 'V2' in p['versions'] else ''}> V2 (5-mo ROI: N/A) · Current</label>
         <label><input type="checkbox" name="v3_live" {'checked' if p.get('v3_live') else ''}> V3 (5-mo ROI: N/A) · Advanced</label>
-        <label><input type="checkbox" id="v4_live" disabled aria-describedby="v4_note"> V4 (5-mo ROI: N/A) · Precision (locked)</label></fieldset>
+        <label><input type="checkbox" name="v4_live" {'checked' if p.get('v4_live') else ''} aria-describedby="v4_note"> V4 (5-mo ROI: N/A) · AI Precision</label></fieldset>
         <details><summary>How entries qualify and reach Schwab</summary>
         <p>Five-month ROI is unavailable. The public signal archive begins in December 2026, and there is no verified five-month series of attributed fills for these rules. N/A does not mean a zero return.</p>
         <p><b>V1</b> A 15-minute close breaks above the prior 20 bars’ highs. A close below the breakout level invalidates it. Weekly, daily and hourly grades must each reach 75, with a fresh 15-minute reading.</p>
         <p><b>V2</b> Uses the same breakout. Hourly and daily grades must each reach 75. At least four rounded grades across 15m, 30m, 1h, daily, weekly and monthly must reach 70. A current 15m reading is required.</p>
         <p><b>V3</b> A new crossing to 75 uses technical grades (40%), relative volume (20%), benchmark direction (15%), volatility and resistance room (15%) and Schwab spread (10%). All six frames and a fresh real-time quote are required. Live opt-in is separate from simulation.</p>
-        <p><b>V4</b> Paper only. Scores pooled replay candidates using logistic regression and gradient boosting. Requires a score of 65% or more, known overhead room of at least 1.5% and daily ATR above zero and at most 4%. Model scores are uncalibrated.</p>
-        <p>V1–V3 require an enabled account and strategy, matching symbol or sector, regular hours, fresh data, available funds and no existing position or active order for the symbol. A reserved signal may submit a market buy. After fill verification the worker attempts a good-till-canceled profit limit sell. A reservation or submission does not guarantee a fill or exit. There is no automatic protective stop in this path.</p></details>
-        <p id="v4_note">V4 is paper only during validation. The master switch cannot route V4 orders.</p>
-        <p>The first eligible signal can open a trade. Simultaneous signals use V1, then V2, then V3.</p>
+        <p><b>V4</b> Uses Schwab quotes and daily history to verify pooled replay candidates using logistic regression and gradient boosting. Requires a score of 65% or more, known overhead room of at least 1.5% and daily ATR above zero and at most 4%. Model scores are uncalibrated.</p>
+        <p>V1–V4 require an enabled account and strategy, matching symbol or sector, regular hours, fresh data, available funds and no existing position or active order for the symbol. A reserved signal may submit a market buy. After fill verification the worker attempts a good-till-canceled profit limit sell. A reservation or submission does not guarantee a fill or exit. There is no automatic protective stop in this path.</p></details>
+        <p id="v4_note"><strong>V4 live selection: {'On' if p.get('v4_live') else 'Off'}</strong> · Master live trading must also be on. V4 uses the same size and filters. Disabling entries does not cancel orders.</p>
+        <label><input type="checkbox" name="v4_ack"> I understand V4 can submit real-money market buys. Its historical results are preliminary. No automatic stop-loss or time exit. Required on first activation.</label>
+        <p>The first eligible signal can open a trade. Simultaneous signals use V1, then V2, V3 and V4.</p>
         <p><strong>V3 live status: {v3_status}</strong></p>
         <label><input type="checkbox" name="v3_ack"> I understand V3 live trading can place real-money equity orders when the master live switch is on. Required when first enabling.</label>
         <p>V3 uses the existing order size and filters. Turning V3 live off stops new V3 entries; existing orders and positions are not canceled.</p>
         <fieldset><legend>Paper trading</legend>
         <label><input type="checkbox" name="v3_sim" {'checked' if p.get('v3_sim') else ''}> Enable V3 research and simulated trading</label>
+        <label><input type="checkbox" name="v4_sim" {'checked' if p.get('v4_sim') else ''}> Enable V4 Schwab paper scorecard</label>
+        <p>Yahoo-based AI candidates require Schwab price confirmation. Private paper trades use Schwab bars with target-only exits. The public research replay is separate.</p>
         <p><a href="/api/schwab/live-data">Compare V1, V2 and V3 simulations</a></p>
-        <p><a href="https://rankfolio.onrender.com/v4.html">V4 forward paper scorecard and backtests</a></p></fieldset>
+        <p><a href="https://rankfolio.onrender.com/v4.html">V4 public research and backtests</a></p></fieldset>
         <label><input type="checkbox" name="live" {'checked' if p['live'] else ''}> Request live trading</label>
         <button>Save trading settings</button></form>
         <p>Your settings stay saved until you edit them. <a href="/api/schwab/connect">Renew Schwab authorization</a></p>

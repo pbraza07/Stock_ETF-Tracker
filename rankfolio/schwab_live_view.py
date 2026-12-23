@@ -115,7 +115,7 @@ def model(row, bars, daily, *, partial=False):
         return dict(output, reason='entry-bar')
     entry = prices[entered][0]
     output.update(entry=entry, entryAt=entered)
-    if row['cohort']=='v3-paper':
+    if row['cohort'] in ('v3-paper','v4-paper'):
         observed=[(stamp,prices[1]) for stamp,prices in bars if stamp>=entered]
         if observed:
             peak_at,peak=max(observed,key=lambda item:item[1])
@@ -164,7 +164,7 @@ def trades(get, records, now, aliases):
     candidates = [r for r in records if (r.get('status')=='open' or
                   (r.get('status')=='target' and (r.get('exitAt') or 0)>=recent)) and
                   isinstance(r.get('symbol'), str) and SYMBOL.fullmatch(r['symbol']) and
-                  r.get('cohort') in ('live','v1-live','comparison','v3-paper') and
+                  r.get('cohort') in ('live','v1-live','comparison','v3-paper','v4-paper') and
                   all(number(r.get(k)) and r[k]>0 for k in ('publishedAt','entryAt','profitExitPrice'))]
     groups = {}
     for row in candidates:

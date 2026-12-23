@@ -35,7 +35,16 @@ def snapshot(owner):
         WHERE owner_id='{owner}' ORDER BY (payload->>'publishedAt')::bigint DESC""")
     enabled=sql(f"""SELECT CASE WHEN v3_sim_enabled_at IS NULL THEN 'off' ELSE 'on' END
          FROM rankfolio.trading_settings WHERE owner_id='{owner}';""")=='on'
-    return dict(rows=[scorecard_row(r) for r in data],enabled=enabled,updatedAt=int(time.time()))
+    result=dict(rows=[scorecard_row(r) for r in data],enabled=enabled,updatedAt=int(time.time()))
+    paper=rows(f"""SELECT payload,outcome FROM rankfolio.v4_paper_signal WHERE owner_id='{owner}'
+        ORDER BY (payload->>'publishedAt')::bigint DESC""")
+    result['v4']=dict(rows=[],enabled=sql(f"""SELECT CASE WHEN v4_sim_enabled_at IS NOT NULL THEN 'on'
+        ELSE 'off' END FROM rankfolio.trading_settings WHERE owner_id='{owner}'""")=='on')
+    for item in paper:
+        row=scorecard_row(item)
+        row.update(id=row['id'].replace('v3-paper/','v4-paper/'),cohort='v4-paper',strategyVersion='V4',entryRules='v4-precision-1')
+        result['v4']['rows'].append(row)
+    return result
 
 
 def request(handler):

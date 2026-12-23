@@ -206,15 +206,19 @@ def cycle(c,broker,chart):
     working = rows(f"SELECT * FROM rankfolio.routing_intent WHERE owner_id='{owner}' AND terminal_at IS NULL ORDER BY id DESC")
     for i in working:
         reconcile(i,broker,chart,c['enabled_at'])
-    if not c['enabled_at'] or (not c['versions'] and not c.get('v3_live_enabled_at')):
+    if not c['enabled_at'] or (not c['versions'] and not c.get('v3_live_enabled_at') and not c.get('v4_live_enabled_at')):
         return
     signals = rows(f"""SELECT i.cohort, i.payload FROM rankfolio.routing_signal i JOIN rankfolio.trading_settings s
             ON s.owner_id='{owner}' WHERE ((CASE i.cohort WHEN 'v1-live' THEN 'V1' WHEN 'live' THEN 'V2' END) = ANY(s.versions)
+            OR (i.cohort='v4-live' AND s.v4_live_enabled_at IS NOT NULL
+                AND i.payload->>'ownerId'=s.owner_id AND i.payload->>'entryRules'='v4-precision-1'
+                AND i.published_at>s.v4_live_enabled_at AND i.published_at>now()-interval '3 minutes'
+                AND to_timestamp((i.payload->>'detected')::bigint)>now()-interval '3 minutes')
             OR (i.cohort='v3-live' AND s.v3_live_enabled_at IS NOT NULL
                 AND i.payload->>'ownerId'=s.owner_id AND i.payload->>'entryRules'='v3-composite-1'
                 AND i.published_at>s.v3_live_enabled_at AND i.published_at>now()-interval '3 minutes'))
             AND i.published_at>s.enabled_at
-            AND published_at BETWEEN now()-interval '15 minutes' AND now() ORDER BY i.published_at, CASE i.cohort WHEN 'v1-live' THEN 1 WHEN 'live' THEN 2 ELSE 3 END, i.signal_id""")
+            AND published_at BETWEEN now()-interval '15 minutes' AND now() ORDER BY i.published_at, CASE i.cohort WHEN 'v1-live' THEN 1 WHEN 'live' THEN 2 WHEN 'v3-live' THEN 3 ELSE 4 END, i.signal_id""")
     active_symbols = {order['symbol'] for order in working}
     remaining = None
     for row in signals:
@@ -232,7 +236,14 @@ def cycle(c,broker,chart):
         regular = meta['currentTradingPeriod']['regular']
         if not (regular['start']<=now<regular['end'] and 0<=now-meta['regularMarketTime']<=90):
             continue
-        if row['cohort']=='v3-live':
+        if row['cohort']=='v4-live':
+            from v4_schwab import current_ask
+            from schwab_live_view import provider
+            get=provider(broker.access_token)
+            ask=current_ask(get,symbol,signal)
+            if not ask or ask>signal['reference']:continue
+            price=Decimal(str(ask))
+        elif row['cohort']=='v3-live':
             from v3_forward import quote_score
             from schwab_live_view import provider
             key=symbol.replace('-','/')
@@ -251,7 +262,7 @@ def cycle(c,broker,chart):
         remaining = cash if remaining is None else min(remaining,cash)
         if qty<1 or price*qty>remaining or position(account,symbol):
             continue
-        exit_price = target(chart,signal,price,now)
+        exit_price = signal['profitExitPrice'] if row['cohort']=='v4-live' else target(chart,signal,price,now)
         if exit_price is None:
             continue
         if row['cohort']=='v3-live':
@@ -260,6 +271,9 @@ def cycle(c,broker,chart):
             verified=quote_score(quote,time.time(),signal['baseScore'])
             if not verified or verified[0]<75 or Decimal(str(verified[1]))>price:
                 continue
+        if row['cohort']=='v4-live':
+            ask=current_ask(get,symbol,signal)
+            if not ask or Decimal(str(ask))>price:continue
         if submit_selected_entry(owner,signal['id'],row['cohort'],symbol,sector,qty,price,broker,exit_price):
             remaining -= price*qty
             active_symbols.add(symbol)
