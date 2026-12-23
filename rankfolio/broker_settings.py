@@ -93,13 +93,14 @@ def identity(handler, *, renew=True):
         pass
 
 def settings(owner, *, saved_only=False):
-    value = sql(f"""SELECT json_build_object('mode',sizing_mode,'shares',shares,'dollars',dollars,
+    value = sql(f"""SELECT json_build_object('v41_live',false,'v41_sim',v41_sim,'mode',sizing_mode,'shares',shares,'dollars',dollars,
         'symbols',symbols,'sectors',sectors,'live',enabled_at IS NOT NULL,'versions',versions, 'v3_sim',v3_sim_enabled_at IS NOT NULL, 'v3_live',v3_live_enabled_at IS NOT NULL,'v4_live',v4_live_enabled_at IS NOT NULL,'v4_sim',v4_sim_enabled_at IS NOT NULL)
         FROM rankfolio.trading_settings WHERE owner_id='{owner}';""")
     if saved_only and not value:return None
     return json.loads(value) if value else dict(mode='shares',shares=1,dollars=10000,symbols=[],sectors=[],versions=['V2'],live=False,v3_sim=False,v3_live=False)
 
 def save(owner, fields):
+    if 'v41_live' in fields:raise ValueError('V4.1 is paper only')
     mode = fields['mode'][0]
     shares = int(fields['shares'][0])
     dollars = Decimal(fields['dollars'][0])
@@ -117,6 +118,7 @@ def save(owner, fields):
     enabled = 'now()' if fields.get('live')==['on'] else 'NULL'
     sim = 'now()' if fields.get('v3_sim')==['on'] else 'NULL'
     v3 = 'now()' if fields.get('v3_live')==['on'] else 'NULL'
+    adaptive = fields.get('v41_sim')==['on']
     paper4 = 'now()' if fields.get('v4_sim')==['on'] else 'NULL'
     live4 = 'now()' if fields.get('v4_live')==['on'] else 'NULL'
     if live4 != 'NULL' and not settings(owner).get('v4_live') and fields.get('v4_ack')!=['on']:
@@ -125,9 +127,9 @@ def save(owner, fields):
     if v3 != 'NULL' and not settings(owner).get('v3_live') and fields.get('v3_ack')!=['on']:
         raise ValueError('V3 live acknowledgement required')
     sql(f"""INSERT INTO rankfolio.trading_settings AS s
-        (owner_id,sizing_mode,shares,dollars,symbols,sectors,versions,enabled_at,v3_sim_enabled_at,v3_live_enabled_at,v4_sim_enabled_at,v4_live_enabled_at)
-        VALUES ('{owner}','{mode}',{shares},{dollars:f},{array(symbols)},{array(sectors)},{array(versions)},{enabled},{sim},{v3},{paper4},{live4})
-        ON CONFLICT(owner_id) DO UPDATE SET sizing_mode=excluded.sizing_mode,shares=excluded.shares,
+        (owner_id,sizing_mode,shares,dollars,symbols,sectors,versions,enabled_at,v3_sim_enabled_at,v3_live_enabled_at,v4_sim_enabled_at,v4_live_enabled_at,v41_sim)
+        VALUES ('{owner}','{mode}',{shares},{dollars:f},{array(symbols)},{array(sectors)},{array(versions)},{enabled},{sim},{v3},{paper4},{live4},{adaptive})
+        ON CONFLICT(owner_id) DO UPDATE SET v41_sim=CASE WHEN {'TRUE' if fields.get('v41_form')==['1'] else 'FALSE'} THEN excluded.v41_sim ELSE s.v41_sim END,sizing_mode=excluded.sizing_mode,shares=excluded.shares,
         dollars=excluded.dollars,symbols=excluded.symbols,sectors=excluded.sectors,versions=excluded.versions,
         enabled_at=CASE WHEN excluded.enabled_at IS NULL THEN NULL ELSE coalesce(s.enabled_at,excluded.enabled_at) END,
         v4_sim_enabled_at=CASE WHEN excluded.v4_sim_enabled_at IS NULL THEN NULL ELSE coalesce(s.v4_sim_enabled_at,excluded.v4_sim_enabled_at) END,
@@ -138,6 +140,24 @@ def save(owner, fields):
 SECTOR_SCRIPT = """const boxes=[...form.querySelectorAll('[name=sector]')], master=form.querySelector('[data-all]');
  function sync(){const n=boxes.filter(b=>b.checked).length;master.checked=n>0&&n===boxes.length;master.indeterminate=n>0&&n<boxes.length}
  form.addEventListener('input',e=>{if(e.target===master)boxes.forEach(b=>b.checked=master.checked);sync()});sync();"""
+
+def adaptive_summary(owner):
+    state=json.loads(sql(f"SELECT state FROM rankfolio.adaptive_book WHERE owner_id='{owner}';") or '{}')
+    if not state:return '<p>V4.1 · No paper scan recorded yet.</p>'
+    def stamp(k):
+        return time.strftime('%b %d %H:%M UTC',time.gmtime(state[k])) if state.get(k) else 'Pending'
+    opened=state.get('positions',{})
+    closed=state.get('closed',0)
+    rate=f"{100*state.get('wins',0)/closed:.1f}%" if closed else '—'
+    out=[f"<p>V4.1 paper · Last scan {stamp('scan')} · Last check {stamp('checked')}<br>",
+         html.escape(state.get('status','Pending')),
+         f"<br>{len(opened)} open · {closed} closed · Win rate {rate} · Realized net ${state.get('realized',0):,.2f}</p>"]
+    for s,p in opened.items():
+        out.append(html.escape(f"{s} × {p['qty']} · Entry {p['entry']:.2f} · Bid {p['mark']:.2f} · Stop {p['stop']:.2f} · Target {p['target']:.2f}")+'<br>')
+    out.append('<details><summary>V4.1 checks and recent simulated exits</summary>')
+    for x in state.get('watch',[]):out.append(html.escape(x['symbol']+' · '+x['reason'])+'<br>')
+    for x in state.get('recent',[]):out.append(html.escape(f"{x['symbol']} · {x['reason']} · ${x['net']:.2f}")+'<br>')
+    return ''.join(out)+'</details>'
 
 def page(handler, status, body, session_cookie=None):
     nonce=secrets.token_urlsafe(18)
@@ -225,7 +245,8 @@ def dashboard(handler):
         <fieldset><legend>Eligible sectors</legend><label><input type="checkbox" data-all> Select all sectors</label>{checks}</fieldset><p>A confirmed entry must match a selected symbol or sector.</p>
         <fieldset><legend>Entry strategy · Live Schwab trading</legend><label><input type="checkbox" name="version" value="V1" {'checked' if 'V1' in p['versions'] else ''}> V1 (5-mo ROI: N/A) · Previous</label> <label><input type="checkbox" name="version" value="V2" {'checked' if 'V2' in p['versions'] else ''}> V2 (5-mo ROI: N/A) · Current</label>
         <label><input type="checkbox" name="v3_live" {'checked' if p.get('v3_live') else ''}> V3 (5-mo ROI: N/A) · Advanced</label>
-        <label><input type="checkbox" name="v4_live" {'checked' if p.get('v4_live') else ''} aria-describedby="v4_note"> V4 (5-mo ROI: N/A) · AI Precision</label></fieldset>
+        <label><input type="checkbox" name="v4_live" {'checked' if p.get('v4_live') else ''} aria-describedby="v4_note"> V4 (5-mo ROI: N/A) · AI Precision</label>
+        <label><input type="checkbox" disabled> V4.1 · Adaptive — live orders locked</label></fieldset>
         <details><summary>How entries qualify and reach Schwab</summary>
         <p>Five-month ROI is unavailable. The public signal archive begins in December 2026, and there is no verified five-month series of attributed fills for these rules. N/A does not mean a zero return.</p>
         <p><b>V1</b> A 15-minute close breaks above the prior 20 bars’ highs. A close below the breakout level invalidates it. Weekly, daily and hourly grades must each reach 75, with a fresh 15-minute reading.</p>
@@ -242,6 +263,10 @@ def dashboard(handler):
         <fieldset><legend>Paper trading</legend>
         <label><input type="checkbox" name="v3_sim" {'checked' if p.get('v3_sim') else ''}> Enable V3 research and simulated trading</label>
         <label><input type="checkbox" name="v4_sim" {'checked' if p.get('v4_sim') else ''}> Enable V4 Schwab paper scorecard</label>
+        <input type="hidden" name="v41_form" value="1">
+        <label><input type="checkbox" name="v41_sim" {'checked' if p.get('v41_sim') else ''}> Enable V4.1 · Schwab paper scanner</label>
+        <p>Every 15 minutes during the regular session. Uses saved order size and filters. No real orders. Turning this off stops new simulated entries. Open positions continue to be monitored.</p>
+        {adaptive_summary(owner)}
         <p>Yahoo-based AI candidates require Schwab price confirmation. Private paper trades use Schwab bars with target-only exits. The public research replay is separate.</p>
         <p><a href="/api/schwab/live-data">Compare V1, V2 and V3 simulations</a></p>
         <p><a href="https://rankfolio.onrender.com/v4.html">V4 public research and backtests</a></p></fieldset>

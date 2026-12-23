@@ -127,6 +127,11 @@ CREATE TABLE IF NOT EXISTS rankfolio.independent_paper (
     PRIMARY KEY(owner_id,symbol,bar)
 );
 CREATE UNIQUE INDEX IF NOT EXISTS independent_open ON rankfolio.independent_paper(owner_id,symbol) WHERE NOT closed;
+ALTER TABLE rankfolio.trading_settings ADD COLUMN IF NOT EXISTS v41_sim boolean NOT NULL DEFAULT false;
+CREATE TABLE IF NOT EXISTS rankfolio.adaptive_book (
+    owner_id text PRIMARY KEY REFERENCES rankfolio.broker_connection ON DELETE CASCADE,
+    revision bigint NOT NULL, state jsonb NOT NULL
+);
 COMMIT;
 
 
