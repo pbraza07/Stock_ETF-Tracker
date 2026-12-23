@@ -92,10 +92,11 @@ def identity(handler, *, renew=True):
     except (ValueError, KeyError):
         pass
 
-def settings(owner):
+def settings(owner, *, saved_only=False):
     value = sql(f"""SELECT json_build_object('mode',sizing_mode,'shares',shares,'dollars',dollars,
         'symbols',symbols,'sectors',sectors,'live',enabled_at IS NOT NULL,'versions',versions, 'v3_sim',v3_sim_enabled_at IS NOT NULL, 'v3_live',v3_live_enabled_at IS NOT NULL,'v4_live',v4_live_enabled_at IS NOT NULL,'v4_sim',v4_sim_enabled_at IS NOT NULL)
         FROM rankfolio.trading_settings WHERE owner_id='{owner}';""")
+    if saved_only and not value:return None
     return json.loads(value) if value else dict(mode='shares',shares=1,dollars=10000,symbols=[],sectors=[],versions=['V2'],live=False,v3_sim=False,v3_live=False)
 
 def save(owner, fields):

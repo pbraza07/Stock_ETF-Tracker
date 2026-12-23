@@ -166,7 +166,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_OPTIONS(self):
-        if self.path in ('/api/schwab/card-quotes','/api/schwab/option-research','/api/schwab/stream-live','/api/schwab/history-research','/api/schwab/v3-scorecard'):
+        if self.path in ('/api/schwab/card-quotes','/api/schwab/option-research','/api/schwab/stream-live','/api/schwab/history-research','/api/schwab/v3-scorecard','/api/schwab/saved-settings'):
             from schwab_card_quotes import ORIGIN, reply
             return reply(self,204 if self.headers.get('Origin')==ORIGIN else 403)
         self.send_response(204)
@@ -176,6 +176,9 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_POST(self):
+        if self.path == '/api/schwab/saved-settings':
+            from saved_settings import request
+            return request(self)
         if self.path == '/api/schwab/v3-scorecard':
             from v3_scorecard import request
             return request(self)
