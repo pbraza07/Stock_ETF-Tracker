@@ -98,7 +98,7 @@ def main():
             if reason=='Paper candidate':
                 w[j]=budget*.10*min(1,.35/vol.iat[i,j])
                 sectors[sectorName]=sectors.get(sectorName,0)+1
-            row=dict(symbol=symbol,weight=round(100*w[j],4),probability=round(100*probs[pos],2),
+            row=dict(symbol=symbol,dailyVol=round(float(vol.iat[i,j])/np.sqrt(252),6),weight=round(100*w[j],4),probability=round(100*probs[pos],2),
                      expected=round(100*edge[pos],3),reason=reason,
                      setups=[labels[k] for k in np.flatnonzero(setups[i,j])])
             watch.append(row)
@@ -117,8 +117,15 @@ def main():
     results={}
     for key,cost in [('base',.001),('stress',.003)]:
         results[key],_=portfolio(index,o.loc[index],c.loc[index],plans,cost)
+    # Predeclared challenger: trade every second decision, holding until the next one.
+    alternate={d:plans[d] for d in list(plans)[::2]}
+    for key,cost in [('fortnight',.001),('fortnightStress',.003)]:
+        results[key],_=portfolio(index,o.loc[index],c.loc[index],alternate,cost)
+    session=cal.next_session(end)
+    window=dict(day=str(session.date()),start=int(cal.session_open(session).timestamp()),
+                end=int(cal.session_close(session).timestamp()))
     results['SPY']=stats(spy.loc[index]/spy.loc[index[0]])
-    report=dict(missing=skipped,first=str(index[0].date()),last=str(end.date()),coverage=len(names),universe=names,
+    report=dict(window=window,missing=skipped,first=str(index[0].date()),last=str(end.date()),coverage=len(names),universe=names,
                 results=results,latest=latest,weekly=history[-1],forward=forward(dict(latest,rebalance=latest['rebalance'] and not skipped),cal,o,c),
                 setupCounts=dict(zip(labels,counts.tolist())),observations=len(wins),
                 winRate=round(100*np.mean(wins),2) if wins else None,brier=round(np.mean(errors),5),
