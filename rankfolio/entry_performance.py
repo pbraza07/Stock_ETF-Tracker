@@ -64,7 +64,16 @@ def one_percent_profit_plan(entry):
     return dict(profitStrategy='onePercent', profitExitPrice=target)
 
 
-def profit_exit_plan(entry, entered, breakout, daily_bars, *, daily_only=False):
+def high_target(entry):
+    from decimal import Decimal, ROUND_CEILING
+    price = Decimal(str(entry))
+    cost = Decimal(str(COST_PER_SIDE))
+    raw = price * (1 + Decimal(str(PROFIT_RATE))) * (1 + cost) / (1 - cost)
+    target = raw.quantize(Decimal('.01') if raw >= 1 else Decimal('.0001'), rounding=ROUND_CEILING)
+    return float(target)
+
+
+def profit_exit_plan(entry, entered, breakout, daily_bars, *, daily_only=False, near_high=False):
     """Choose a profit exit using only daily candles preceding the entry session."""
     entry_day = datetime.fromtimestamp(entered, EASTERN).date()
     cutoff = entry_day - timedelta(days=365)
@@ -73,6 +82,14 @@ def profit_exit_plan(entry, entered, breakout, daily_bars, *, daily_only=False):
     if not year:
         return None
     year_high = max(bar[1] for bar in year)
+    if near_high and round(entry, 8) >= round(year_high * .99, 8):
+        # No current-session highs. A short or stale series cannot verify a yearly high.
+        if (len({bar[0] for bar in year}) < 240 or
+                min(bar[0] for bar in year) > cutoff + timedelta(days=7) or
+                max(bar[0] for bar in year) < entry_day - timedelta(days=7)):
+            return one_percent_profit_plan(entry)
+        target = high_target(entry)
+        return dict(profitStrategy='yearHigh',priorYearHigh=year_high,profitExitPrice=float(target))
     if entry > year_high and not daily_only:
         if len(year) < 240 or prior[0][0] > cutoff:
             return None
@@ -101,7 +118,7 @@ def daily_confirmation_plan(event, daily_bars):
     """Set the published target from daily history available at confirmation."""
     trigger = event['trigger']
     plan = profit_exit_plan(trigger['close'], event['time'], trigger['level'], daily_bars,
-                            daily_only=True) or {}
+                            daily_only=True,near_high=True) or {}
     if plan.get('profitExitPrice') is None:
         plan = one_percent_profit_plan(trigger['close'])
     event['exitPlan'] = dict(period='daily', strategy=plan['profitStrategy'], target=plan['profitExitPrice'],
@@ -130,7 +147,7 @@ def update_row(row, bars, now, daily_bars=()):
             target = result.get('profitExitPrice')
             if not isfinite(target or 0) or (target or 0) <= entry:
                 plan = (None if row.get('modeledReplay') else
-                        profit_exit_plan(entry, entered, row['invalidation'], daily_bars, daily_only=True))
+                        profit_exit_plan(entry, entered, row['invalidation'], daily_bars, daily_only=True, near_high=row.get('cohort') in ('live','v1-live')))
                 if not plan or plan.get('profitExitPrice') is None:
                     plan = one_percent_profit_plan(entry)
                 target = plan['profitExitPrice']

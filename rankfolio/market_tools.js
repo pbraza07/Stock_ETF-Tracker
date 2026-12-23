@@ -345,7 +345,7 @@ function renderEntryDetail(){
  const event=context?.trigger||context?.invalidated;
  const confirmation=publishedScores[stock]?.['15M']?.confirmation;
  const plan=confirmation?.exitPlan;
- const exitDetails=plan?'<h3>'+(plan.period==='daily'?'Saved daily exit plan':'Previous weekly exit plan')+
+ const exitDetails=plan?'<h3>'+(plan.strategy==='yearHigh'?'52-week high · 1% net target':plan.period==='daily'?'Saved daily exit plan':'Previous weekly exit plan')+
    '</h3><p class="small">Confirmed '+esc(changeTime.format(confirmation.time*1000))+'</p>'+
    '<p><strong>'+esc(exitTargetLabel(plan))+'</strong></p>'+
    (plan.reason?'<p class="small">'+esc(plan.reason)+'</p>':'')+
@@ -1367,7 +1367,7 @@ function performanceScores(row){
 }
 function performanceExitStrategy(row){
  if(row.profitStrategy==='onePercent')return '1% net profit target';
- if(row.profitStrategy==='yearHigh')return 'New 52-week high · 1% net';
+ if(row.profitStrategy==='yearHigh')return 'Near or above 52-week high · 1% net';
  if(row.profitStrategy==='daily')return Number.isFinite(row.profitExitPrice)?'Daily ATR and resistance':'Daily target did not qualify';
  return completedPerformance.has(row.status)?'Previous exit rule':'Awaiting daily price history';
 }
@@ -1680,7 +1680,7 @@ function renderEntryPerformance(){
    strategyMetricTiles(key,rows,available)+'</section>').join('');
  settingsPanel.innerHTML=top+versionsPanel+independent+strategyDetails+comparisonBody+comparison+results+
    (forecasts.length>entryPerformanceLimit?'<button id="moreEntryPerformance">Show more signals</button>':'')+
-   '<details class="performanceComparison"><summary>How outcomes are measured</summary><p class="small">Each stock can have one open order per strategy and view. New orders use 14-day ATR from completed daily candles, capped below nearby daily resistance, with at least 1.5× estimated reward to risk. If the daily target does not qualify, the order uses a 1% net profit target.</p>'+
+   '<details class="performanceComparison"><summary>How outcomes are measured</summary><p class="small">Each stock can have one open order per strategy and view. For new V1–V3 entries at or above 99% of the prior 52-week high, the target is 1% net after estimated costs. Otherwise, daily exits use 14-day ATR from completed daily candles, capped below nearby daily resistance, with at least 1.5× estimated reward to risk. If the daily target does not qualify, the order uses a 1% net profit target.</p>'+
    '<p class="small">This is a profit-only model. The closed-order win rate excludes all open positions, including positions with unrealized losses. Peak return uses available highs after the modeled entry and is shown after estimated costs. V3 records the peak from available replay bars through its final simulation update; it does not continue updating after closure.</p>'+
    '<p class="small">Estimated round-trip costs: '+esc(data.costBps)+' basis points. Legacy loss-closed orders removed at reset: '+esc(data.removedLossOrders??0)+'.</p></details>'+
    (entryPerformanceError?'<p role="status">The latest update could not load. Showing the last available scorecard.</p>':'');
