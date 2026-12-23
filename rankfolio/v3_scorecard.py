@@ -19,7 +19,7 @@ def scorecard_row(record):
         cohort='v3-paper',strategyVersion='V3',entryRules='v3-composite-1',
         publishedAt=p['publishedAt'], scores=p.get('scores') or {}, compositeScore=p.get('score'),
         status=status,entryPrice=entry,entryAt=valid('entryAt'),profitExitPrice=valid('target'),
-        profitStrategy=o.get('strategy'), markAt=valid('markAt'),markPrice=valid('markPrice'),
+        profitStrategy=o.get('strategy'),priorYearHigh=valid('priorYearHigh'), markAt=valid('markAt'),markPrice=valid('markPrice'),
         exitAt=valid('exitAt'),exitPrice=valid('exitPrice'),netReturn=None if unsafe else valid('netReturn'),
         peakReturn=valid('peakReturn'),peakDate=o.get('peakDate'))
     if unsafe:

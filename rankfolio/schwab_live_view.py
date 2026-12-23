@@ -14,7 +14,7 @@ from urllib.parse import urlencode
 from urllib.request import Request
 
 from broker_settings import PATH as SETTINGS_PATH, identity, sql
-from routing_profit import COST_PER_SIDE, one_percent_profit_plan, profit_exit_plan
+from routing_profit import high_target, COST_PER_SIDE, one_percent_profit_plan, profit_exit_plan
 from schwab_market_check import (BASE, EASTERN, AuthorizationUnavailable, account_details,
                                  authorized_grant, tracked_symbols)
 
@@ -126,9 +126,13 @@ def model(row, bars, daily, *, partial=False):
         entry_day = datetime.fromtimestamp(entered,EASTERN).date()
         if daily is None or sum(0 < (entry_day-bar[0]).days <= 365 for bar in daily) < 15:
             return dict(output, reason='daily-history')
-        plan = profit_exit_plan(entry,entered,row['invalidation'],daily,daily_only=True) or {}
+        plan = profit_exit_plan(entry,entered,row['invalidation'],daily,daily_only=True,
+            near_high=row.get('cohort') in ('live','v1-live') or
+            (row.get('cohort') in ('v1-paper','v2-paper','v3-paper') and row.get('nearHighExit') is True)) or {}
         if plan.get('profitExitPrice') is None:
             plan = one_percent_profit_plan(entry)
+    elif rule == 'yearHigh' and row.get('cohort') in ('live','v1-live'):
+        plan = dict(profitStrategy='yearHigh',profitExitPrice=high_target(entry))
     elif rule == 'onePercent' or rule == 'yearHigh':
         plan = one_percent_profit_plan(entry)
     else:
@@ -138,6 +142,7 @@ def model(row, bars, daily, *, partial=False):
             return dict(output, reason='legacy-target')
         plan = {'profitExitPrice':target, 'profitStrategy':'published'}
     target = plan['profitExitPrice']
+    if plan.get('priorYearHigh'):output['priorYearHigh']=plan['priorYearHigh']
     output.update(target=target,strategy=plan['profitStrategy'])
     previous = None
     for stamp,(opening,high,closing) in bars:

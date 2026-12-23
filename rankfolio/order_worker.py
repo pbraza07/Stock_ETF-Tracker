@@ -132,7 +132,8 @@ def target(chart,signal,price,stamp):
         series = bars['indicators']['quote'][0]
         daily = [(datetime.fromtimestamp(t,EASTERN).date(),h,l,c) for t,h,l,c in
                  zip(bars['timestamp'],series['high'],series['low'],series['close']) if h and l and c]
-        plan = profit_exit_plan(float(price),stamp,signal['invalidation'],daily,daily_only=True)
+        plan = profit_exit_plan(float(price),stamp,signal['invalidation'],daily,daily_only=True,
+            near_high=signal.get('entryRules') in ('three-frame-v1','six-frame-v1','six-frame-v2','v3-composite-1'))
     except (OSError, KeyError, TypeError, ValueError, IndexError):
         plan = None
     if not plan or plan.get('profitExitPrice') is None:
@@ -177,7 +178,9 @@ def reconcile(i,broker,chart,enabled):
     # A market fill can exceed the quote used to qualify the entry.
     minimum = avg * Decimal('1.0005') / Decimal('0.9995')
     if (i['exit_signal'].get('buyOrderType') == 'MARKET' and
-            avg > Decimal(str(i['limit_price']))):
+            (avg > Decimal(str(i['limit_price'])) or
+             (i['exit_signal'].get('entryRules') in ('three-frame-v1','six-frame-v1','six-frame-v2','v3-composite-1')
+              and avg != Decimal(str(i['limit_price']))))):
         price = target(chart,i['exit_signal'],avg,stamp)
     elif price is None:
         price = target(chart,i['exit_signal'],avg,stamp)

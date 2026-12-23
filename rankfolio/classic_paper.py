@@ -20,7 +20,7 @@ def candidate(p,c,session,now,catalog):
     if not session['start']<=stamp<entry<session['end']:return
     return dict(id=v+'-paper/'+p['id'],cohort=v+'-paper',entryRules=p['entryRules'],
         publishedAt=stamp,barAt=stamp,symbol=symbol,sector=sector,scores=p.get('scores',{}),
-        entryAt=entry,profitStrategy='daily',invalidation=p['invalidation'],status='open')
+        entryAt=entry,profitStrategy='daily',nearHighExit=True,invalidation=p['invalidation'],status='open')
 
 def stage(owner,p):
     v=p['cohort'][:2]
