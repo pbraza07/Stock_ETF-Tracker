@@ -29,11 +29,11 @@ def executions(order):
     return sorted(rows,key=lambda f:stamp(f['at']))
 
 
-def transactions(get,account_hash):
-    end=datetime.now(timezone.utc)
+def transactions(get,account_hash,start=None,end=None):
+    end=end or datetime.now(timezone.utc)
     fmt=lambda d:d.isoformat(timespec='seconds').replace('+00:00','Z')
     rows=get('/trader/v1/accounts/'+quote(account_hash,safe='')+'/transactions',
-        dict(startDate=fmt(end-timedelta(days=7)),endDate=fmt(end),types='TRADE'))
+        dict(startDate=fmt(start or end-timedelta(days=7)),endDate=fmt(end),types='TRADE'))
     result={}
     for t in rows:
         if t.get('type')=='TRADE' and t.get('status')=='VALID' and t.get('orderId'):

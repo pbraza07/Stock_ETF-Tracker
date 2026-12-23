@@ -126,15 +126,145 @@ function renderActivity(activity) {
       [fill.quantity??'—',dollars(fill.price),tradeTime(fill.at)].join(' · ')).join(' / ')||'—',
     tradeTime(row.closedAt)
   ]),activity?'No recent orders.':'Orders unavailable.',14);
-  const done=activity?.completed||[];
-  const allNet=done.every(r=>Number.isFinite(r.net));
-  const total=done.reduce((sum,r)=>sum+Math.round(100*(allNet?r.net:r.gross)),0)/100;
-  element('completed-total').textContent=done.length?done.length+' completed · '+dollars(total)+(allNet?' net':' gross'):'';
-  fill('completed',done.map(r=>[r.symbol+' · '+(r.strategy||'Unknown'),profit(r),tradeTime(r.entryFill),
-    tradeTime(r.targetFill),tradeTime(r.exitFill),r.shares,dollars(r.entryPrice),dollars(r.exitPrice),
-    dollars(r.gross),r.buyIds.join(', '),r.sellIds.join(', ')]),
-    activity?'No fully matched trades in recent history.':'Order history unavailable.',11);
+  if(activity)recent=activity.completed||[];
+  statement();
+  if(activity&&(!firstMonth||Date.now()-lastCheck>300000))historyReport(true,false);
 }
+
+const yearPick=element('sy'),monthPick=element('sm'),groupPick=element('sg');
+const fmtUSD=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
+const dayFmt=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'});
+const exitDay=r=>dayFmt.format(new Date(r.exitFill));
+const cache=new Map(),limited=new Set();
+let firstMonth='',lastMonth='',recent=[],orderIndex=4,direction=-1,loading=false,lastCheck=0;
+const headers=[...element('completed').closest('table').querySelectorAll('th')];
+const collator=new Intl.Collator('en',{numeric:true});
+const byTrade=r=>[r.symbol+' '+r.strategy,r.net??r.gross,Date.parse(r.entryFill),Date.parse(r.targetFill),Date.parse(r.exitFill),r.shares,r.entryPrice,r.exitPrice,r.gross,r.buyIds.join(),r.sellIds.join()][orderIndex];
+function sortTrades(a,b){
+ const x=byTrade(a),y=byTrade(b);
+ if(Number.isNaN(x)||Number.isNaN(y))return Number(Number.isNaN(x))-Number(Number.isNaN(y));
+ return direction*(typeof x==='number'?x-y:collator.compare(x,y));
+}
+function bucketKey(day,period){
+ if(period==='year')return day.slice(0,4);
+ if(period==='month')return day.slice(0,7);
+ if(period==='week'){
+   const d=new Date(day+'T00:00:00Z');
+   d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);
+   return d.toISOString().slice(0,10);
+ }
+ return day;
+}
+function periodList(){
+ const out=[];
+ if(!firstMonth)return out;
+ let d=new Date(firstMonth+'-01T00:00:00Z');
+ while(d.toISOString().slice(0,7)<=lastMonth){
+   const key=d.toISOString().slice(0,7);
+   if((!yearPick.value||key.startsWith(yearPick.value))&&(!monthPick.value||key.endsWith(monthPick.value)))out.push(key);
+   d.setUTCMonth(d.getUTCMonth()+1);
+ }
+ return out;
+}
+function drawBars(rows,basis){
+ const amounts=new Map(),period=groupPick.value;
+ for(const r of rows){
+   const key=bucketKey(exitDay(r),period);
+   amounts.set(key,(amounts.get(key)||0)+Math.round(100*r[basis]));
+ }
+ element('chart-title').textContent=groupPick.selectedOptions[0].text+' realized P/L · '+basis+(period==='week'?' · Monday start':'');
+ const chart=element('bars'),left=chart.scrollLeft;
+ chart.replaceChildren();
+ const max=Math.max(1,...Array.from(amounts.values(),Math.abs));
+ for(const [key,cents] of [...amounts].sort(([a],[b])=>a.localeCompare(b))){
+   const btn=document.createElement('button'),plot=document.createElement('span'),bar=document.createElement('i');
+   plot.className='plot';bar.className=cents<0?'loss':'';
+   bar.style.height=(Math.abs(cents)/max*47)+'%';
+   plot.append(bar);
+   const label=fmtUSD.format(cents/100);
+   btn.append(label,plot,key);btn.title=key+' · '+label;
+   btn.onclick=()=>{element('bucket').textContent=(period==='week'?'Week starting ':'')+btn.title+' · '+rows.filter(r=>bucketKey(exitDay(r),period)===key).length+' trades'};
+   chart.append(btn);
+ }
+ if(!amounts.size)chart.textContent='No completed trades to chart.';
+ chart.scrollLeft=left;
+}
+function statement(){
+ const periods=periodList(),wanted=new Set(periods);
+ const rows=new Map();
+ for(const r of [...recent,...periods.flatMap(k=>cache.get(k)||[])]){
+   const day=exitDay(r);
+   if((firstMonth&&!wanted.has(day.slice(0,7)))||(!firstMonth&&monthPick.value&&monthPick.value!==day.slice(5,7)))continue;
+   rows.set(r.buyIds.join(','),r);
+ }
+ const done=[...rows.values()].sort(sortTrades);
+ const basis=done.every(r=>Number.isFinite(r.net))?'net':'gross';
+ const cents=done.map(r=>Math.round(100*r[basis]));
+ const total=cents.reduce((a,b)=>a+b,0)/100;
+ const issues=periods.filter(k=>!cache.has(k)||limited.has(k));
+ element('range').textContent=monthPick.selectedOptions[0].text+' · '+yearPick.selectedOptions[0].text+' · Eastern time';
+ element('coverage').textContent=(loading?'Loading brokerage history… ':!firstMonth?'Recent orders only. History unavailable. ':issues.length?'Incomplete history for '+issues.join(', ')+'. ':'')+
+    (firstMonth?'Available history from '+firstMonth+' through '+lastMonth+'. ':'')+'Only periods with matched trades are charted.';
+ element('export').disabled=loading||!done.length;
+ const box=element('metrics');box.replaceChildren();
+ for(const [title,val] of [['Completed',done.length],['Winning trades',cents.filter(c=>c>0).length],['Losing trades',cents.filter(c=>c<0).length],['Realized '+basis,fmtUSD.format(total)]]){
+   const item=document.createElement('div'),big=document.createElement('strong');
+   big.textContent=val;item.append(title,big);box.append(item);
+ }
+ element('completed-total').textContent=basis==='gross'?'Some fees are unverified. Summary and chart use gross P/L for every trade.':'';
+ headers.forEach((h,i)=>{
+   if(i===orderIndex)h.setAttribute('aria-sort',direction===1?'ascending':'descending');else h.removeAttribute('aria-sort');
+   h.firstChild.textContent=h.dataset.label+(i===orderIndex?(direction===1?' ↑':' ↓'):' ↕');
+ });
+ drawBars(done,basis);
+ fill('completed',done.map(r=>[r.symbol+' · '+(r.strategy||'Unknown'),profit(r),tradeTime(r.entryFill),
+    tradeTime(r.targetFill),tradeTime(r.exitFill),r.shares,dollars(r.entryPrice),dollars(r.exitPrice),
+    dollars(r.gross),r.buyIds.join(', '),r.sellIds.join(', ')]),'No matched trades for this selection.',11);
+}
+async function requestMonth(key){
+ const res=await fetch('/api/schwab/live-data/statement?month='+key,{cache:'no-store',signal:AbortSignal.timeout(30000)});
+ if(!res.ok)throw Error('History unavailable');
+ const r=await res.json();
+ if(!firstMonth||lastMonth!==r.current||firstMonth!==r.first){
+   const saved=yearPick.value;
+   firstMonth=r.first;lastMonth=r.current;
+   yearPick.length=1;
+   for(let y=Number(lastMonth.slice(0,4));y>=Number(firstMonth.slice(0,4));y--)yearPick.add(new Option(String(y),String(y)));
+   yearPick.value=saved;
+ }
+ cache.set(r.month,r.completed);
+ if(r.limited)limited.add(r.month);else limited.delete(r.month);
+}
+async function historyReport(force=false,all=true){
+ if(loading)return;
+ loading=true;statement();
+ try{
+   if(!firstMonth||force)await requestMonth('');
+   for(const key of periodList().reverse()){
+     if(!periodList().includes(key))continue;
+     if(!cache.has(key)||all&&force&&key!==lastMonth)try{await requestMonth(key)}catch{limited.add(key)}
+   }
+   lastCheck=Date.now();
+ }catch{if(lastMonth)limited.add(lastMonth)}
+ finally{loading=false;statement()}
+}
+headers.forEach((h,i)=>{
+ h.dataset.label=h.textContent;
+ const b=document.createElement('button');
+ b.onclick=()=>{direction=i===orderIndex?-direction:1;orderIndex=i;statement()};
+ h.replaceChildren(b);
+});
+for(let i=0;i<12;i++)monthPick.add(new Option(new Date(2020,i,1).toLocaleString('en-US',{month:'long'}),String(i+1).padStart(2,'0')));
+for(const pick of [yearPick,monthPick,groupPick])pick.onchange=()=>{
+ element('bucket').textContent='';statement();if(!loading)historyReport();
+};
+element('export').onclick=()=>{
+ element('printed').textContent='Prepared '+tradeTime(new Date().toISOString());
+ const original=document.title;
+ document.title='RankFolio Statement '+(yearPick.value||'All years')+' '+monthPick.selectedOptions[0].text;
+ window.print();document.title=original;
+};
+refresh.addEventListener('click',()=>historyReport(true));
 
 async function load() {
   if (running || document.hidden) return;

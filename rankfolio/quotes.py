@@ -258,7 +258,7 @@ class Handler(BaseHTTPRequestHandler):
             return connect(self,automatic=self.path.endswith('/card-auto-connect'))
         if self.path == broker_settings.PATH:
             return broker_settings.dashboard(self)
-        if self.path in ('/api/schwab/live-data','/api/schwab/live-data/snapshot','/api/schwab/live-data/script.js'):
+        if self.path.startswith('/api/schwab/live-data/statement?') or self.path in ('/api/schwab/live-data','/api/schwab/live-data/snapshot','/api/schwab/live-data/script.js'):
             from schwab_live_view import handle
             return handle(self)
         if self.path=='/api/schwab/connect':

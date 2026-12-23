@@ -6,12 +6,12 @@ import subprocess
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, time as clock
+from datetime import timedelta,timezone,datetime, time as clock
 from functools import lru_cache
 from math import isfinite
 from pathlib import Path
 from urllib.error import HTTPError
-from urllib.parse import urlencode
+from urllib.parse import parse_qs,urlsplit,quote,urlencode
 from urllib.request import Request
 
 from broker_settings import PATH as SETTINGS_PATH, identity, sql
@@ -270,6 +270,60 @@ def described_orders(orders,sources):
                          description=desc,rankfolio=bool(src),entryOrderId=src[3] if src and len(src)>3 else None)
 
 
+def history_rows(orders,sources_by_id):
+    return [dict(enteredAt=order.get('enteredTime'), status=order.get('status'),
+                    **info,
+                    filled=order.get('filledQuantity'), remaining=order.get('remainingQuantity'),
+                    type=order.get('orderType'), limit=order.get('price'), stop=order.get('stopPrice'),
+                    closedAt=order.get('closeTime'), duration=order.get('duration'),
+                    fills=executions(order), legs=[
+        dict(symbol=leg['instrument'].get('symbol'), side=leg.get('instruction'), quantity=leg.get('quantity'))
+        for leg in order.get('orderLegCollection') or []])
+        for order,info in described_orders(orders,sources_by_id)]
+
+
+def statement(owner,path):
+    args=parse_qs(urlsplit(path).query,max_num_fields=2)
+    now=datetime.now(EASTERN)
+    current=now.strftime('%Y-%m')
+    first=sql(f"""SELECT to_char(min(reserved_at) AT TIME ZONE 'America/New_York','YYYY-MM')
+        FROM rankfolio.routing_intent WHERE owner_id='{owner}' AND side='BUY' AND broker_order_id IS NOT NULL;""") or current
+    month=args.get('month',[current])[0]
+    if not re.fullmatch(r'\d{4}-(0[1-9]|1[0-2])',month) or not first<=month<=current:
+        raise ValueError('Invalid statement month')
+    start=datetime.strptime(month,'%Y-%m').replace(tzinfo=EASTERN)
+    until=min(now,(start+timedelta(days=32)).replace(day=1))
+    # Include earlier entries, then group by the final execution, never order submission.
+    since=max(start-timedelta(days=26),datetime.strptime(first,'%Y-%m').replace(tzinfo=EASTERN))
+    account_hash,token=authorized_grant(owner)
+    get=provider(token)
+    fmt=lambda d:d.astimezone(timezone.utc).isoformat(timespec='seconds').replace('+00:00','Z')
+    base='/trader/v1/accounts/'+quote(account_hash,safe='')+'/orders'
+    sources=order_sources(owner)
+    orders=get(base,dict(fromEnteredTime=fmt(since),toEnteredTime=fmt(until),maxResults=1000))
+    if not isinstance(orders,list):raise ValueError('Order history unavailable')
+    limited=len(orders)>=1000
+    known={str(o.get('orderId')) for o in orders}
+    history=history_rows(orders,sources)
+    missing={o['entryOrderId'] for o in history if o.get('entryOrderId') and o['fills']
+             and o['entryOrderId'] not in known and any(start<=datetime.fromisoformat(f['at'].replace('Z','+00:00'))<until for f in o['fills'])}
+    for oid in sorted(missing)[:8]:
+        if not oid.isdigit():continue
+        try:
+            older=get(base+'/'+oid,{})
+            if str(older.get('orderId'))==oid:orders.append(older)
+            else:limited=True
+        except ERRORS:limited=True
+    if missing:history=history_rows(orders,sources)
+    tx={}
+    if any(o.get('entryOrderId') and o['fills'] for o in history):
+        try:tx=transactions(get,account_hash,since,until)
+        except ERRORS:pass
+    done=[r for r in completed(history,tx)
+          if start<=datetime.fromisoformat(r['exitFill'].replace('Z','+00:00'))<until]
+    return dict(first=first,current=current,month=month,completed=done,limited=limited or len(missing)>8)
+
+
 def broker_activity(get, account_hash, token, owner):
     from order_worker import read
 
@@ -289,15 +343,7 @@ def broker_activity(get, account_hash, token, owner):
             sources_by_id=order_sources(owner)
         except ERRORS:
             sources_by_id={}
-        history = [dict(enteredAt=order.get('enteredTime'), status=order.get('status'),
-                        **info,
-                        filled=order.get('filledQuantity'), remaining=order.get('remainingQuantity'),
-                        type=order.get('orderType'), limit=order.get('price'), stop=order.get('stopPrice'),
-                        closedAt=order.get('closeTime'), duration=order.get('duration'),
-                        fills=executions(order), legs=[
-            dict(symbol=leg['instrument'].get('symbol'), side=leg.get('instruction'), quantity=leg.get('quantity'))
-            for leg in order.get('orderLegCollection') or []])
-            for order,info in described_orders(orders,sources_by_id)]
+        history = history_rows(orders,sources_by_id)
         tx={}
         if any(o['entryOrderId'] and o['fills'] and any(l['side']=='SELL' for l in o['legs']) for o in history):
             try:tx=transactions(get,account_hash)
@@ -357,6 +403,8 @@ def handle(handler):
     if not POLL_LIMIT.acquire(blocking=False):
         return send_json(handler,429,{'error':'A Schwab refresh is already in progress. RankFolio will retry.'})
     try:
+        if handler.path.startswith(PATH+'/statement?'):
+            return send_json(handler,200,statement(session[0],handler.path))
         return send_json(handler,200,payload_for(session[0]))
     except AuthorizationUnavailable as error:
         return send_json(handler,409,{'error':str(error)})
