@@ -932,7 +932,7 @@ function savedTradeMarkup(payload,full){
  return summary+'<h3>Saved order size</h3><p>'+sizing+' per order</p><h3>Stock symbols</h3><p style="overflow-wrap:anywhere">'+(p.symbols.map(x=>esc(x)).join(', ')||'None')+'</p>'+
  '<fieldset><legend>Eligible sectors</legend>'+check(sectors.length>0&&sectors.every(s=>p.sectors.includes(s)),'Select all sectors')+sectors.map(s=>check(p.sectors.includes(s),s)).join('')+'</fieldset>'+
  '<fieldset><legend>Live entry strategies</legend>'+['V1 · Previous','V2 · Current','V3 · Advanced','V4 · AI Precision'].map((label,i)=>check(versions[i],label)).join('')+(typeof p.v41_live==='boolean'?check(p.v41_live,'V4.1 · Adaptive'):'')+'</fieldset>'+
- '<fieldset><legend>Paper trading</legend>'+check(p.v3_sim,'V3 · Simulated trading')+check(p.v4_sim,'V4 · Schwab paper scorecard')+(typeof p.v41_sim==='boolean'?check(p.v41_sim,'V4.1 · Schwab paper scanner'):'')+'</fieldset>'+
+ '<fieldset><legend>Paper trading</legend>'+(typeof p.v1_sim==='boolean'&&typeof p.v2_sim==='boolean'?check(p.v1_sim,'V1 · Previous')+check(p.v2_sim,'V2 · Current'):'')+check(p.v3_sim,'V3 · Simulated trading')+check(p.v4_sim,'V4 · Schwab paper scorecard')+(typeof p.v41_sim==='boolean'?check(p.v41_sim,'V4.1 · Schwab paper scanner'):'')+'</fieldset>'+
  '<h3>Confirmed entries matching saved filters</h3><p>'+(matches.join(', ')||'None')+'</p><p class="small">Symbol or sector matches only. This list does not indicate order submission.</p>';
 }
 async function refreshSavedSettings(){
@@ -1207,11 +1207,11 @@ function currentV3Performance(){
  return validSchwabSession(schwabCardSession)&&v3PerformanceDevice===schwabCardSession.split('.')[0]?v3PerformanceData:null;
 }
 function scorecardRows(){
- return [...(entryPerformanceData?.rows||[]),...(currentV3Performance()?.rows||[]),...(currentV3Performance()?.v4?.rows||[])];
+ return [...(entryPerformanceData?.rows||[]),...(currentV3Performance()?.rows||[]),...(currentV3Performance()?.v1?.rows||[]),...(currentV3Performance()?.v2?.rows||[]),...(currentV3Performance()?.v4?.rows||[])];
 }
 // Mark open paper trades independently of target-hit replay. Never infer a fill.
 function markPaperRows(result,previous,quotes,now){
- const all=r=>[...(r?.rows||[]),...(r?.v4?.rows||[])];
+ const all=r=>[...(r?.rows||[]),...(r?.v1?.rows||[]),...(r?.v2?.rows||[]),...(r?.v4?.rows||[])];
  const prior=new Map(all(previous).filter(r=>r.id&&r.status==='open').map(r=>[r.id,r]));
  for(const row of all(result)){
    if(row.status!=='open'||!Number.isFinite(row.entryPrice)||row.entryPrice<=0||!Number.isFinite(row.entryAt))continue;
@@ -1233,7 +1233,7 @@ function markPaperRows(result,previous,quotes,now){
  }
 }
 async function paperMarks(result,device){
- const symbols=[...new Set([...result.rows,...(result.v4?.rows||[])].filter(r=>r.status==='open'&&/^[A-Z][A-Z0-9.-]{0,14}$/.test(r.symbol)).map(r=>r.symbol))];
+ const symbols=[...new Set([...result.rows,...(result.v1?.rows||[]),...(result.v2?.rows||[]),...(result.v4?.rows||[])].filter(r=>r.status==='open'&&/^[A-Z][A-Z0-9.-]{0,14}$/.test(r.symbol)).map(r=>r.symbol))];
  const quotes=Object.create(null);
  const visible=settingsOpen&&settingsView==='entryPerformance'&&!document.hidden;
  for(let i=0;visible&&i<symbols.length;i+=50){
@@ -1286,6 +1286,7 @@ async function loadV3Performance(){
      if(!validSchwabSession(schwabCardSession)||schwabCardSession.split('.')[0]!==device)return;
      const renewal=response.headers.get('X-RankFolio-Quote-Session');if(renewal)rememberSchwabSession(renewal);
      if(result.v4&&(!Array.isArray(result.v4.rows)||result.v4.rows.some(r=>r.cohort!=='v4-paper')))delete result.v4;
+     for(const key of ['v1','v2'])if(result[key]&&(!Array.isArray(result[key].rows)||result[key].rows.some(r=>r.cohort!==key+'-paper')))delete result[key];
      await paperMarks(result,device);
      if(!validSchwabSession(schwabCardSession)||schwabCardSession.split('.')[0]!==device)return;
      v3PerformanceData=result;v3PerformanceError='';
@@ -1582,6 +1583,7 @@ function scorecardStrategies(rows,view=entryPerformanceView){
  return {
    v1:{name:'V1 · Previous three timeframes',rows:v1},
    v2:{name:'V2 · Current six timeframes',rows:v2},
+   ...(view==='live'?Object.fromEntries(['v1','v2'].filter(k=>currentV3Performance()?.[k]).map(k=>[k+'paper',{name:k.toUpperCase()+' · Private paper',rows:rows.filter(r=>r.cohort===k+'-paper')}])):{}),
    ...(view==='live'?{v3:{name:'V3 · Advanced composite',rows:v3,available:!!currentV3Performance()},v4:{name:'V4 · AI Precision',rows:v4,available:!!currentV3Performance()?.v4}}:{})
  };
 }
@@ -1622,7 +1624,7 @@ function renderEntryPerformance(){
  }
  const allRows=scorecardRows();
  const strategies=scorecardStrategies(allRows);
- const forecasts=Object.entries(strategies).flatMap(([key,{rows}])=>rows.map(row=>({...row,displayVersion:key.toUpperCase()})))
+ const forecasts=Object.entries(strategies).flatMap(([key,{rows}])=>rows.map(row=>({...row,displayVersion:key.replace('paper',' paper').toUpperCase()})))
    .sort((a,b)=>b.publishedAt-a.publishedAt);
  const comparisonBody=(entryPerformanceView==='comparison'
    ?'<p class="small">A 70+ comparison uses the first qualifying breakout for each rule independently. It can include the same breakout as the 75+ group.</p>'
@@ -1670,6 +1672,7 @@ function renderEntryPerformance(){
  const s=summarizePerformance(rows),pl=paperPL(s);return '<button type="button" class="tile" data-performance-strategy="'+key+'" aria-haspopup="dialog"><strong>'+name+'</strong><p>'+s.filled+' entries · '+s.closed+' closed · '+s.open+' open</p><p>Realized '+money(s.realized)+' · Open P/L '+esc(pl.open)+'</p><p>Combined '+esc([pl.combined,pl.note].filter(Boolean).join(' · '))+' · Average closed return '+performancePercent(s.average)+'</p></button>'}).join('')+'</div>';
  const strategyDetails=Object.entries(strategies).map(([key,{name,rows,available=true}])=>
    '<section aria-labelledby="scorecard-'+key+'"><h3 id="scorecard-'+key+'">'+esc(name)+'</h3>'+
+   (key.endsWith('paper')?'<p class="small">'+(v3Status[key.slice(0,2)].enabled?'Simulation enabled':'Simulation off · saved results retained')+' · Schwab five-minute bars · <a href="'+schwabCardsOrigin+'/api/schwab/settings#paper">Paper settings</a></p>':'')+
    (key==='v4'?'<p class="small" role="status">'+esc(v4Note)+' · Private Schwab paper fills. Target-only exits. <a href="'+schwabCardsOrigin+'/api/schwab/settings">V4 settings</a></p>':'')+
    (key==='v3'?'<p class="small" role="status">'+esc(v3Note)+' · Private Schwab paper trading. '+
      (!available&&(!validSchwabSession(schwabCardSession)||v3PerformanceError.startsWith('Connect Schwab'))?'<a href="'+schwabCardsOrigin+'/api/schwab/card-connect">Connect Schwab</a>':'<a href="'+schwabCardsOrigin+'/api/schwab/settings">V3 trading settings</a>')+
