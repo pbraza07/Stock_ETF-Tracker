@@ -556,8 +556,38 @@ try{independentV4=localStorage.getItem('rf-independent-alerts')==='yes'}catch{}
 function independentToggle(){
  return '<label><input type="checkbox" id="independentAlerts" '+(independentV4?'checked':'')+'> Notify me when V4 analyzes a candidate</label><p class="small" id="independentAlertStatus">'+(alertsEnabled?'One alert per symbol per day unless multiple signals are enabled.':'Enable device notifications in Settings to receive alerts.')+'</p>';
 }
+function adaptiveMarkup(d){
+ const pct=x=>Number.isFinite(x)?x.toFixed(2)+'%':'—';
+  const table=(headers,values)=>'<div class="performanceScroll"><table><thead><tr>'+headers.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+values.map(row=>'<tr>'+row.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+ const a=d.latest,f=d.forward,r=d.results;
+ const stale=d.missing?.length||Date.now()/1000-d.asOf>86400*3.5;
+ const symbols=rows=>esc(rows.map(x=>x.symbol).join(', ')||'None');
+ return '<p><strong>'+(stale?'Delayed report · ':'')+esc(a.date)+' · '+esc(a.regime)+'</strong></p>'+
+ '<p>Paper tracking · '+esc(f.status)+' · Net '+pct(f.net)+' · Drawdown '+pct(f.drawdown)+'</p>'+
+ '<p>Latest weekly targets · '+esc(d.weekly.date)+' · '+symbols(d.weekly.picks)+'</p>'+
+ '<p>Close preview · '+esc(String(d.coverage))+' screened · '+esc(String(a.watch.length))+' setups · '+pct(a.exposure)+' proposed exposure</p>'+
+ '<p><strong>'+symbols(a.picks)+'</strong></p>'+
+ '<details><summary>Candidate probabilities and decisions</summary>'+
+ table(['Stock','Setup','Est. win','Est. net','Weight','Decision'],a.watch.map(x=>[x.symbol,x.setups.join(', '),pct(x.probability),pct(x.expected),pct(x.weight),x.reason]))+
+ '<p>Screened universe · '+esc(d.universe.join(', '))+'</p></details>'+
+ '<h4>Historical simulation · '+esc(d.first)+' to '+esc(d.last)+'</h4>'+
+ table(['Test','Annualized','5 months','Max drawdown'],[['V4.1',r.base],['Higher costs',r.stress],['SPY',r.SPY]].map(([k,x])=>[k,pct(x.cagr),pct(x.fiveMonths),pct(x.drawdown)]))+
+ '<p>'+pct(d.winRate)+' profitable stock-weeks out of '+esc(String(d.observations))+' selected. Includes repeat holdings.</p>'+
+ '<details><summary>How this test works</summary><p>Five models refit quarterly. Six overlapping setups. Estimated net return uses calibrated odds and historical average gains and losses. Weekly decisions at the final session close, simulated at the next open. Yahoo adjusted prices, current universe with survivorship bias. Costs of 0.10% or 0.30% per side on turnover. SPY is fully invested. Simulated results do not guarantee returns.</p></details>';
+}
+async function refreshAdaptive(){
+ const node=settingsPanel.querySelector('#adaptiveReport');
+ if(!node||document.hidden||!settingsOpen)return;
+ try{
+  const r=await fetch('https://raw.githubusercontent.com/pbraza07/Stock_ETF-Tracker/rankfolio-adaptive/adaptive.json?slot='+Math.floor(Date.now()/300000),{cache:'no-store',signal:AbortSignal.timeout(15000)});
+  if(!r.ok)throw Error();
+  const d=await r.json();
+  if(node.isConnected&&node.dataset.stamp!==String(d.asOf)){node.innerHTML=adaptiveMarkup(d);node.dataset.stamp=String(d.asOf)}
+ }catch{node.textContent='Portfolio report unavailable. Refresh to retry.';delete node.dataset.stamp}
+}
+setInterval(refreshAdaptive,300000);
 function trendPanel(){
- return '<section class="independentV4"><h3>V4 · Trend portfolio</h3><p class="small">End-of-day research · Paper only · 40% annual comparison target</p><div id="trendReport" role="status">Loading portfolio…</div></section>';
+ return '<section class="independentV4"><h3>V4.1 · Adaptive</h3><p class="small">Paper only · Weekly decisions · No Schwab orders</p><div id="adaptiveReport" role="status">Loading V4.1…</div></section><section class="independentV4"><h3>V4 · Trend portfolio</h3><p class="small">End-of-day research · Paper only · 40% annual comparison target</p><div id="trendReport" role="status">Loading portfolio…</div></section>';
 }
 function trendMarkup(d){
  const pct=x=>Number.isFinite(x)?x.toFixed(2)+'%':'—';
@@ -1524,7 +1554,7 @@ function renderEntryPerformance(){
    '<button data-performance-view="'+id+'" aria-pressed="'+(id===entryPerformanceView)+'">'+label+'</button>').join('');
  const data=entryPerformanceData;
  const independent=entryPerformanceView==='live'&&typeof independentPanel==='function'?independentPanel()+trendPanel():'';
- if(independent){queueMicrotask(refreshIndependent);queueMicrotask(refreshTrend)}
+ if(independent){queueMicrotask(refreshIndependent);queueMicrotask(refreshTrend);queueMicrotask(refreshAdaptive)}
  const top=settingsTabs()+'<div class="companyTabs performanceTabs" role="group" aria-label="Scorecard views">'+group+
    '</div><div class="monitorActions"><button id="refreshEntryPerformance">Refresh scorecard</button> <a href="https://rankfolio-quotes.onrender.com/api/schwab/live-data#scorecard">Open private Schwab replay</a> <a href="v4.html">V4 public research</a></div>';
  if(!data){
