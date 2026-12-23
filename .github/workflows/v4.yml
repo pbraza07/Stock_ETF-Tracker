@@ -1,0 +1,27 @@
+name: RankFolio paper research
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['rankfolio/v4.py','.github/workflows/v4.yml']
+  schedule:
+    - cron: '35 22 * * 1-5'
+permissions:
+  contents: write
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install scikit-learn pandas requests exchange-calendars
+      - run: python rankfolio/v4.py
+      - run: |
+          mv v4.json data/v4.json
+          bash scripts/persist_generated_files.sh "data: paper research only" data/v4.json
