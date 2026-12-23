@@ -38,9 +38,10 @@ def net_return(entry, exit_price):
 
 
 def reset_ledger(ledger):
-    """Remove legacy loss-closed orders and replay retained positions once."""
+    """Archive legacy outcomes before replaying eligible positions once."""
     if ledger.get('performanceVersion') == PERFORMANCE_VERSION:
         return
+    ledger.setdefault('archivedOutcomes', []).extend(dict(row) for row in ledger['rows'] if row['status'] in CLOSED)
     retained = []
     removed = 0
     for row in ledger['rows']:

@@ -5,6 +5,9 @@
 <section><div id="status" role="status">Loading replay…</div><table><thead><tr><th>Rule</th><th>Trades</th><th>Wins</th><th>Targets</th><th>Avg net</th><th>Worst</th></tr></thead><tbody></tbody></table><p id="detail"></p><button onclick="location.reload()">Refresh results</button></section>
 <p>Each row uses the same test dates. Wins include positive time exits. Returns are per trade, with 0.05% estimated cost per side. No portfolio sizing or capital constraints are simulated.</p>
 <details open><summary>How to read this test</summary><p>Rolling Yahoo price history for a fixed large-cap sample. All rules require six available technical grades. Entry uses the five-minute opening price five minutes after the signal. A target touch assumes a fill. Remaining positions exit at the fifth session close. Incomplete windows are excluded.</p><p>V3 uses an assumed 0.125% spread. V4 uses a 65% model cutoff on the combined candidate set. It averages logistic regression and gradient boosting trained only on earlier resolved outcomes. Scores are uncalibrated. This replay approximates production and does not measure brokerage performance.</p></details>
+<details><summary>V4 modeled trades</summary><table id="orders"><thead><tr><th>Stock</th><th>Signal ET</th><th>Exit</th><th>Net</th></tr></thead><tbody></tbody></table></details>
+<details><summary>Replay history</summary><p>Overlapping windows. Do not add these returns together.</p><div id="runs"></div></details>
+<details><summary>Legacy loss archive · 23 records</summary><p>Recovered from the previous simulation rules. Mean return −1.09%. Kept separate from the replay and broker orders.</p><a href="legacy-losses.json">View archived records</a></details>
 <script>
 const statusBox=document.querySelector('#status');
 fetch('v4.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(d=>{
@@ -12,6 +15,13 @@ statusBox.textContent=d.first+' – '+d.last+' · '+d.symbols+' symbols with sig
 for(const k of ['V1','V2','V3','V4']){
 const a=d.results[k],row=document.querySelector('tbody').insertRow();
 for(const val of [k,a.n,a.wins,a.targets,...[a.mean,a.worst].map(x=>x==null?'—':x.toFixed(2)+'%')])row.insertCell().textContent=val;
+}
+for(const v of d.trades.slice().reverse()){
+ const tr=document.querySelector('#orders tbody').insertRow();
+ for(const x of [v.symbol,new Date(v.t*1000).toLocaleDateString('en-US',{timeZone:'America/New_York'}),v.target?'Target':'Day 5',v.r.toFixed(2)+'%'])tr.insertCell().textContent=x;
+}
+for(const h of (d.history||[]).slice().reverse()){
+ const p=document.createElement('p');p.textContent=new Date(h.asOf*1000).toLocaleDateString()+' · '+h.results.V4.n+' trades · '+(h.results.V4.mean??'—')+'% mean net';document.querySelector('#runs').append(p);
 }
 document.querySelector('#detail').textContent='Computed '+new Date(d.asOf*1000).toLocaleString()+' · '+d.observations+' scored candidates · Brier score '+d.brier+' (lower is better).'+(d.failed.length?' Missing: '+d.failed.join(', '):'');
 }).catch(()=>statusBox.textContent='No verified replay available. Check the research workflow.');

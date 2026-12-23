@@ -120,7 +120,7 @@ def evaluate(events):
                 trades.append(v);busy[v['symbol']]=v['end']
         a=[v['r'] for v in trades]
         report[k]=dict(n=len(a),wins=sum(r>0 for r in a),targets=sum(v['target'] for v in trades),mean=round(st.mean(a),4) if a else None,worst=min(a,default=None))
-    return dict(results=report,first=str(day(eligible[0]['t'])),last=str(day(eligible[-1]['t'])),observations=len(eligible),brier=round(st.mean((v['p']-int(v['r']>0))**2 for v in eligible),4),trades=[v for v in eligible if 'V4' in v['hits']])
+    return dict(results=report,first=str(day(eligible[0]['t'])),last=str(day(eligible[-1]['t'])),observations=len(eligible),brier=round(st.mean((v['p']-int(v['r']>0))**2 for v in eligible),4),trades=trades)
 
 if __name__=='__main__':
     groups={'XLK':'AAPL MSFT NVDA AMD AVGO ORCL CRM CSCO INTC QCOM','XLY':'AMZN TSLA HD MCD NKE SBUX','XLC':'GOOGL META NFLX DIS','XLF':'JPM BAC GS MS V MA','XLV':'JNJ LLY PFE MRK UNH ABBV','XOM':'','XLE':'XOM CVX','XLP':'WMT KO PEP COST','XLI':'CAT GE'}
@@ -137,4 +137,7 @@ if __name__=='__main__':
     report=evaluate(events)
     report.update(asOf=now,failed=failed,universe=len(pairs),symbols=len(set(v['symbol'] for v in events)))
     print(report['results'],flush=True)
+    previous=root/'data/v4.json'
+    history=json.loads(previous.read_text()).get('history',[]) if previous.exists() else []
+    report['history']=[*history, {k:report[k] for k in ('asOf','first','last','results','observations','brier')}]
     Path('v4.json').write_text(json.dumps(report,allow_nan=False))
