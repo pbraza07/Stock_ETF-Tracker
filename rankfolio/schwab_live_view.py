@@ -1,5 +1,6 @@
 """Private Schwab quotes and price-bar replay for published modeled trades."""
 import json
+from order_results import executions,completed,transactions
 import re
 import subprocess
 import threading
@@ -210,7 +211,7 @@ STRATEGIES={'three-frame-v1':'V1','six-frame-v1':'V2','six-frame-v2':'V2',
 def order_sources(owner):
     # Both sides share the original reservation's owner, symbol and signal.
     raw=sql(f"""SELECT coalesce(json_agg(r),'[]') FROM (
-        SELECT i.broker_order_id AS oid, i.side, i.symbol,
+        SELECT i.broker_order_id AS oid, b.broker_order_id AS entry_id, i.side, i.symbol,
             coalesce(b.exit_signal->>'entryRules', b.exit_signal->>'rule',
                      b.exit_signal->>'strategyVersion', b.exit_signal->>'cohort',
                      (SELECT min(r.cohort) FROM rankfolio.routing_signal r
@@ -228,8 +229,9 @@ def order_sources(owner):
     for r in json.loads(raw):
         origin=r.get('origin')
         version=STRATEGIES.get(origin) or legacy.get(origin) or (origin if origin in STRATEGIES.values() else None)
-        sources[str(r['oid'])]=(version,r['side'],r['symbol'])
-        if r.get('closing'):sources[str(r['closing'])]=(version,'SELL',r['symbol'])
+        entry=str(r.get('entry_id') or (r['oid'] if r['side']=='BUY' else ''))
+        sources[str(r['oid'])]=(version,r['side'],r['symbol'],entry)
+        if r.get('closing'):sources[str(r['closing'])]=(version,'SELL',r['symbol'],entry)
     return sources
 
 def described_orders(orders,sources):
@@ -240,7 +242,7 @@ def described_orders(orders,sources):
         src=sources.get(oid)
         legs=order.get('orderLegCollection') or []
         if not src and parent and parent[0]=='V4.1':
-            src=(parent[0],'SELL',parent[2])
+            src=(parent[0],'SELL',parent[2],parent[3] if len(parent)>3 else '')
         if src and legs and not all(
             leg.get('instruction')==src[1] and leg.get('instrument',{}).get('symbol')==src[2]
             for leg in legs):
@@ -250,6 +252,13 @@ def described_orders(orders,sources):
             key=oid or id(order)
             if key not in flat or (src and not flat[key][1]):flat[key]=(order,src)
         for child in children:visit(child,src)
+        for child in order.get('replacedByOrderCollection') or []:
+            if not isinstance(child,dict):continue
+            cid=str(child.get('orderId') or '')
+            if src and cid and cid!=oid and cid not in sources:
+                sources[cid]=src
+                if cid in flat or child.get('orderLegCollection'):
+                    visit(flat[cid][0] if cid in flat else child)
     for order in orders:visit(order)
     for order,src in flat.values():
         action=('Open' if src[1]=='BUY' else 'Close') if src else None
@@ -258,7 +267,7 @@ def described_orders(orders,sources):
             leg.get('instrument',{}).get('symbol')) if v is not None) for leg in order.get('orderLegCollection') or [])
         if src:desc=f"{version or 'Strategy unknown'} · {action} · {desc}"
         yield order,dict(orderId=str(order.get('orderId') or ''),strategy=version,
-                         description=desc,rankfolio=bool(src))
+                         description=desc,rankfolio=bool(src),entryOrderId=src[3] if src and len(src)>3 else None)
 
 
 def broker_activity(get, account_hash, token, owner):
@@ -285,15 +294,15 @@ def broker_activity(get, account_hash, token, owner):
                         filled=order.get('filledQuantity'), remaining=order.get('remainingQuantity'),
                         type=order.get('orderType'), limit=order.get('price'), stop=order.get('stopPrice'),
                         closedAt=order.get('closeTime'), duration=order.get('duration'),
-                        fills=[dict(at=leg.get('time'), price=leg.get('price'), quantity=leg.get('quantity'),
-                                    legId=leg.get('legId'))
-                               for activity in order.get('orderActivityCollection') or []
-                               if activity.get('activityType')=='EXECUTION'
-                               for leg in activity.get('executionLegs') or []], legs=[
+                        fills=executions(order), legs=[
             dict(symbol=leg['instrument'].get('symbol'), side=leg.get('instruction'), quantity=leg.get('quantity'))
             for leg in order.get('orderLegCollection') or []])
             for order,info in described_orders(orders,sources_by_id)]
-        return dict(positions=positions, orders=history, balances=balances)
+        tx={}
+        if any(o['entryOrderId'] and o['fills'] and any(l['side']=='SELL' for l in o['legs']) for o in history):
+            try:tx=transactions(get,account_hash)
+            except ERRORS:pass
+        return dict(positions=positions, orders=history, completed=completed(history,tx), balances=balances)
     except ERRORS:
         return None
 

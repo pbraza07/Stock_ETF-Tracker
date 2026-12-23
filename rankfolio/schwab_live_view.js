@@ -16,6 +16,9 @@ if (/^[A-Z][A-Z0-9.\-]{0,14}$/.test(selected)) {
   element('selectedStamp').textContent = 'Waiting for Schwab…';
 }
 
+const tradeClock=new Intl.DateTimeFormat('en-US',{dateStyle:'medium',timeStyle:'medium',timeZone:'America/New_York'});
+const tradeTime=t=>Number.isFinite(Date.parse(t))?tradeClock.format(Date.parse(t))+' ET':'—';
+const profit=r=>Number.isFinite(r.net)?dollars(r.net)+' net':Number.isFinite(r.gross)?dollars(r.gross)+' gross':'—';
 function fill(id, rows, message, columns) {
   const table = element(id);
   const output = document.createDocumentFragment();
@@ -117,11 +120,20 @@ function renderActivity(activity) {
     dollars(row.maintenance)]), activity?'No positions.':'Positions unavailable.',8);
   fill('orders',(activity?.orders||[]).map(row=>[
     row.description||row.legs.map(leg=>[leg.side,leg.quantity,leg.symbol].filter(value=>value!=null).join(' ')).join(' / ')||'—',
-    when(Date.parse(row.enteredAt)),row.status||'—',row.filled??'—',row.orderId||'—',row.type||'—',dollars(row.limit),
+    tradeTime(row.entryFill),tradeTime(row.targetFill),profit(row),
+    tradeTime(row.enteredAt),row.status||'—',row.filled??'—',row.orderId||'—',row.type||'—',dollars(row.limit),
     row.remaining??'—',row.duration||'—',(row.fills||[]).map(fill=>
-      [fill.quantity??'—',dollars(fill.price),when(Date.parse(fill.at))].join(' · ')).join(' / ')||'—',
-    when(Date.parse(row.closedAt))
-  ]),activity?'No recent orders.':'Orders unavailable.',11);
+      [fill.quantity??'—',dollars(fill.price),tradeTime(fill.at)].join(' · ')).join(' / ')||'—',
+    tradeTime(row.closedAt)
+  ]),activity?'No recent orders.':'Orders unavailable.',14);
+  const done=activity?.completed||[];
+  const allNet=done.every(r=>Number.isFinite(r.net));
+  const total=done.reduce((sum,r)=>sum+Math.round(100*(allNet?r.net:r.gross)),0)/100;
+  element('completed-total').textContent=done.length?done.length+' completed · '+dollars(total)+(allNet?' net':' gross'):'';
+  fill('completed',done.map(r=>[r.symbol+' · '+(r.strategy||'Unknown'),profit(r),tradeTime(r.entryFill),
+    tradeTime(r.targetFill),tradeTime(r.exitFill),r.shares,dollars(r.entryPrice),dollars(r.exitPrice),
+    dollars(r.gross),r.buyIds.join(', '),r.sellIds.join(', ')]),
+    activity?'No fully matched trades in recent history.':'Order history unavailable.',11);
 }
 
 async function load() {
