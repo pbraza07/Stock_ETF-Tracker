@@ -27,4 +27,5 @@ jobs:
           python-version: '3.12'
       - run: pip install --quiet scikit-learn pandas requests 'exchange-calendars>=4.5,<5'
       - run: python rankfolio/v4_forward.py
-      - run: bash scripts/persist_generated_files.sh "data: V4 forward simulation" data/v4-forward.json
+      - run: |
+          bash scripts/persist_generated_files.sh "data: V4 forward simulation" data/v4-forward.json
