@@ -284,7 +284,7 @@ button.entryBadge::after{content:'›';padding-left:5px;font-size:.9rem}
 .rf-option-launch{display:flex;align-items:center;justify-content:space-between;width:100%;font-weight:700;text-align:left;margin:10px 0;padding:12px;border:1px solid #4b9f9b;border-radius:10px;background:transparent;color:inherit}.rf-option-dialog{width:min(620px,calc(100% - 24px));max-height:90dvh;overflow:auto;border:1px solid #76858a;border-radius:16px;padding:16px;background:Canvas;color:CanvasText}.rf-option-dialog::backdrop{background:#0009}.rf-option-head{display:flex;justify-content:space-between;gap:10px;align-items:center}.rf-option-head h2{margin:0;font-size:1.15rem}.rf-option-head button{padding:8px 12px}.rf-option-card{border:1px solid #83969b;border-radius:12px;padding:14px;margin:12px 0}.rf-option-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.rf-option-grid div{display:grid;gap:3px;min-width:0}.rf-option-grid strong{font-size:1.02rem;overflow-wrap:anywhere}.rf-option-grid small{opacity:.8}
 
 /* Match the existing scorecard tiles; use full width for the third card on narrow screens. */
-.scorecardVersions{grid-template-columns:repeat(3,minmax(0,1fr))}
+.scorecardVersions{grid-template-columns:repeat(4,minmax(0,1fr))}
 .scorecardVersions .tile{min-width:0;overflow-wrap:break-word}
-@media(max-width:640px){.scorecardVersions{grid-template-columns:repeat(2,minmax(0,1fr))}.scorecardVersions>.tile:nth-child(3){grid-column:1/-1}}
+@media(max-width:640px){.scorecardVersions{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .performanceTiles button:disabled{cursor:default;opacity:.72}

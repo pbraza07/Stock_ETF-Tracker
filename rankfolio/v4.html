@@ -2,8 +2,8 @@
 <style>body{background:#18212d;color:#e2ebf3;font:16px/1.5 system-ui;margin:auto;max-width:740px;padding:22px}a,strong{color:#8edbd1}h1{font-size:26px;margin-bottom:5px}small,p{color:#bdcbd8}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:clamp(12px,3.3vw,16px)}th,td{padding:12px 3px;text-align:right;border-bottom:1px solid #465568}th:first-child,td:first-child{text-align:left}th{color:#b6c8d9}tr:last-child{color:#8edbd1}section{background:#212f3f;border-radius:14px;padding:14px;margin:16px 0}button{background:#89d2ca;color:#152736;border:0;padding:10px 16px;border-radius:8px;font-weight:bold}</style>
 <a href="./#signal-scorecard">← Signal scorecard</a>
 <style>body{max-width:850px;padding:16px}h2{font-size:19px}summary{cursor:pointer;padding:12px 0;color:#99e2d8}section{overflow:auto}td,th{white-space:nowrap;padding:10px 6px}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:12px}.metrics div{background:#26394b;padding:14px;border-radius:12px}.metrics b{display:block;font-size:22px}tr:last-child{color:inherit}tr.active{color:#99e2d8;font-weight:bold}#gate{color:#ffcb83}details{overflow:auto;border-top:1px solid #405265}</style>
-<h1>V4 · Precision scorecard</h1>
-<strong id="gate">Paper research only · Live routing disabled</strong>
+<h1>V4 · Public research</h1>
+<strong id="gate">Public simulation only · Private Schwab trades are separate</strong>
 <section><h2>Forward paper trades</h2><p id="scan">Checking scanner…</p><div id="paper"></div><div id="positions"></div><p>Starts Dec 23, 2026. Scheduled every 15 minutes during regular trading, subject to delays. Yahoo data. Entries use the first five-minute bar scheduled after detection, once it closes. A missing bar pauses tracking. No broker orders.</p></section>
 <main><h2>Historical replay</h2><p id="status" role="status">Loading results…</p>
 <div class="metrics" id="metrics"></div>
@@ -14,8 +14,8 @@
 <details open><summary>Exit tests on the same V4 entries</summary><div id="exits"></div>
 <p>Conservative +0.75% / −1%. Balanced +1% / −1.5%. Adaptive uses half ATR upside and 0.75 ATR downside. Trailing uses 1.5% below the high from prior bars. Time decay exits at a losing close from day two. Stops allow opening gaps and take priority on ambiguous bars after the open.</p></details>
 <details><summary>Model comparisons</summary><div id="models"></div><p>Each model scores pooled candidates with the same 65% cutoff and V4 price filters. Ensemble averages all five models. Positive EV also requires a positive predicted return. Trend + volume uses original scores, at least two rising benchmarks and relative volume grade ≥70.</p></details>
-<details open><summary>Live readiness · blocked</summary><div id="checks"></div>
-<p>Still required: 500 independent historical trades across market regimes, 100 forward paper trades, portfolio drawdown ≤8% and verified Schwab execution costs. This report cannot enable trading.</p></details>
+<details open><summary>Research validation · incomplete</summary><div id="checks"></div>
+<p>Still required: 500 independent historical trades across market regimes, 100 forward paper trades, portfolio drawdown ≤8% and verified Schwab execution costs. This public report cannot enable trading.</p></details>
 <details><summary>Method and limitations</summary><p>Fixed sample of 40 stocks using rolling Yahoo bars. Six technical grades required. Entries use the open five minutes after the signal. V3 approximates spread at 0.125%. Original V4 averages logistic regression and histogram gradient boosting using earlier resolved labels. V4 retains the 65% cutoff, requires known resistance at least 1.5% overhead and daily ATR ≤4%. Scores are uncalibrated.</p><p>All five use daily targets with a 1% fallback and fifth-session close. A target touch assumes a fill. Incomplete windows are excluded. These filters were selected after seeing these data. This is exploratory, with no independent validation or actual broker fills.</p></details>
 <details><summary>Replay history</summary><p>Windows overlap. Earlier V4 runs are labeled Original.</p><div id="runs"></div><a href="legacy-losses.json">Legacy simulation archive</a></details>
 <p><button onclick="location.reload()">Refresh results</button> · <a href="v4.json">Research data</a></p>

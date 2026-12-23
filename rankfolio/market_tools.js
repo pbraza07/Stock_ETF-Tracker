@@ -882,8 +882,10 @@ function renderEntryTrackerResults(){
    ['V1','v1-live','three-frame-v1'],
    ['V2','live','six-frame-v1'],
    ['V3','v3-paper','v3-composite-1'],
+   ['V4','v4-paper','v4-precision-1'],
  ].map(([version,cohort,rules])=>{
    if(!ledger)return section(version+' · Modeled performance','',entryPerformanceError?'Performance data could not load.':'Loading performance…');
+   if(version==='V4'&&!currentV3Performance()?.v4)return section('V4 · Modeled performance','',v3PerformanceError||'Waiting for private V4 scorecard…');
    if(version==='V3'&&!currentV3Performance())return section('V3 · Modeled performance','',v3PerformanceError||'Loading private V3 scorecard…');
    const records=scorecardRows().filter(record=>record.cohort===cohort&&(record.entryRules===rules||(cohort==='live'&&record.entryRules==='six-frame-v2'))&&symbols.has(record.symbol));
    const stats=summarizePerformance(records);
@@ -1050,7 +1052,7 @@ function currentV3Performance(){
  return validSchwabSession(schwabCardSession)&&v3PerformanceDevice===schwabCardSession.split('.')[0]?v3PerformanceData:null;
 }
 function scorecardRows(){
- return [...(entryPerformanceData?.rows||[]),...(currentV3Performance()?.rows||[])];
+ return [...(entryPerformanceData?.rows||[]),...(currentV3Performance()?.rows||[]),...(currentV3Performance()?.v4?.rows||[])];
 }
 async function loadV3Performance(){
  const token=schwabCardSession;
@@ -1072,6 +1074,7 @@ async function loadV3Performance(){
      if(!Array.isArray(result.rows)||result.rows.some(r=>r.cohort!=='v3-paper')||typeof result.enabled!=='boolean')throw Error('V3 scorecard data is temporarily unavailable.');
      if(!validSchwabSession(schwabCardSession)||schwabCardSession.split('.')[0]!==device)return;
      const renewal=response.headers.get('X-RankFolio-Quote-Session');if(renewal)rememberSchwabSession(renewal);
+     if(result.v4&&(!Array.isArray(result.v4.rows)||result.v4.rows.some(r=>r.cohort!=='v4-paper')))delete result.v4;
      v3PerformanceData=result;v3PerformanceError='';
    }catch(error){
      if(schwabCardSession.split('.')[0]===device){
@@ -1139,6 +1142,7 @@ entryPerformanceDialog.setAttribute('aria-labelledby','performanceMetricTitle');
 document.body.append(entryPerformanceDialog);
 function performanceScores(row){
  const format=new Intl.NumberFormat(rankfolioLocale,{maximumFractionDigits:2});
+ if(row.cohort==='v4-paper')return 'V4 model score '+format.format(row.compositeScore)+'/100';
  if(row.cohort==='v3-paper'){
    const composite=Number.isFinite(row.compositeScore)?'V3 '+format.format(row.compositeScore)+'/100':'V3 —';
    return composite+(Object.keys(row.scores||{}).length?' · '+entryFrames.map(frame=>frame+' '+(Number.isFinite(row.scores?.[frame])?format.format(row.scores[frame]):'—')).join(' · '):'');
@@ -1174,7 +1178,7 @@ function performanceOrderDetails(signal){
  const field=(label,value)=>'<div><dt>'+label+'</dt><dd>'+value+'</dd></div>';
  let details=field('Published',performanceDate(signal.publishedAt));
  if(Number.isFinite(row.entryPrice)){
-   const strategy=row.cohort==='v3-paper'?'V3':row.entryRules==='three-frame-v1'?'V1':['six-frame-v1','six-frame-v2'].includes(row.entryRules)?'V2':null;
+   const strategy=row.cohort==='v4-paper'?'V4':row.cohort==='v3-paper'?'V3':row.entryRules==='three-frame-v1'?'V1':['six-frame-v1','six-frame-v2'].includes(row.entryRules)?'V2':null;
    if(strategy)details+=field('Entry strategy',strategy);
    details+=field('Modeled entry price',esc(money(row.entryPrice)))+field('Time opened',performanceDate(row.entryAt));
  }
@@ -1350,8 +1354,9 @@ function renderPerformanceReport(host,orders,emptyMessage){
 }
 
 function scorecardStrategies(rows,view=entryPerformanceView){
- const v1=[], v2=[], v3=[];
+ const v1=[], v2=[], v3=[], v4=[];
  for(const row of rows){
+   if(row.cohort==='v4-paper'){if(view==='live')v4.push(row);continue}
    if(row.cohort==='v3-paper'){if(view==='live')v3.push(row);continue}
    if(row.cohort!==view&&!(view==='live'&&row.cohort==='v1-live'))continue;
    const frames=Object.keys(row.scores||{}).length;
@@ -1363,7 +1368,7 @@ function scorecardStrategies(rows,view=entryPerformanceView){
  return {
    v1:{name:'V1 · Previous three timeframes',rows:v1},
    v2:{name:'V2 · Current six timeframes',rows:v2},
-   ...(view==='live'?{v3:{name:'V3 · Advanced composite',rows:v3,available:!!currentV3Performance()}}:{})
+   ...(view==='live'?{v3:{name:'V3 · Advanced composite',rows:v3,available:!!currentV3Performance()},v4:{name:'V4 · AI Precision',rows:v4,available:!!currentV3Performance()?.v4}}:{})
  };
 }
 function showStrategyOrders(key){
@@ -1394,7 +1399,7 @@ function renderEntryPerformance(){
    '<button data-performance-view="'+id+'" aria-pressed="'+(id===entryPerformanceView)+'">'+label+'</button>').join('');
  const data=entryPerformanceData;
  const top=settingsTabs()+'<div class="companyTabs performanceTabs" role="group" aria-label="Scorecard views">'+group+
-   '</div><div class="monitorActions"><button id="refreshEntryPerformance">Refresh scorecard</button> <a href="https://rankfolio-quotes.onrender.com/api/schwab/live-data#scorecard">Open private Schwab replay</a> <a href="v4.html">V4 paper scorecard</a></div>'+ (entryPerformanceView==='live'?'<iframe title="V4 forward paper scorecard" src="v4.html?forward" style="width:100%;height:360px;border:0;border-radius:14px"></iframe>':'');
+   '</div><div class="monitorActions"><button id="refreshEntryPerformance">Refresh scorecard</button> <a href="https://rankfolio-quotes.onrender.com/api/schwab/live-data#scorecard">Open private Schwab replay</a> <a href="v4.html">V4 public research</a></div>';
  if(!data){
    settingsPanel.innerHTML=top+'<p role="status">'+(entryPerformanceError?'Scorecard data is not available yet.':'Loading signal scorecard…')+'</p>';
    return;
@@ -1406,7 +1411,7 @@ function renderEntryPerformance(){
  const comparisonBody=(entryPerformanceView==='comparison'
    ?'<p class="small">A 70+ comparison uses the first qualifying breakout for each rule independently. It can include the same breakout as the 75+ group.</p>'
    :entryPerformanceView==='historical'?'<p class="small">Historical results appear here when a replay uses the current entry and profit-exit rules.</p>':
-   '<p class="small">V1 and V2 use their published confirmation rules. V3 uses a 75+ composite and verified Schwab bid-ask liquidity. Positions and returns are modeled, not brokerage fills.</p>');
+   '<p class="small">V1 and V2 use their published confirmation rules. V3 uses a 75+ composite. V4 checks AI candidates against Schwab quotes and daily history. Positions and returns are modeled, not brokerage fills.</p>');
  const comparison=entryPerformanceView!=='historical'?'<details class="performanceComparison"'+(entryPerformanceView==='comparison'?' open':'')+
    '><summary>Compare 75+ and 70+ rules</summary><p class="small">V2 confirmations and modeled outcomes</p>'+
    '<div class="performanceScroll"><table><thead><tr><th scope="col">Rule</th><th scope="col">Signals</th><th scope="col">Closed</th><th scope="col">Win rate</th><th scope="col">Target-hit rate</th><th scope="col">Average net return</th></tr></thead><tbody>'+
@@ -1442,12 +1447,14 @@ function renderEntryPerformance(){
  const v3Status=currentV3Performance();
  const v3Note=v3Status?(v3Status.enabled?'Simulation enabled':'Simulation disabled · saved results remain visible'):
    (v3PerformanceError||'Loading private V3 scorecard…');
+ const v4Note=v3Status?.v4?(v3Status.v4.enabled?'Schwab simulation enabled':'Simulation off · saved results remain visible'):(v3PerformanceError||'Awaiting private V4 data');
  const versionsPanel='<div class="monitorTiles scorecardVersions">'+Object.entries(strategies).map(([key,{name,rows,available=true}])=>{
- if(!available)return '<div class="tile"><strong>'+name+'</strong><p>'+esc(v3Note)+'</p><p>Entries — · Closed — · Open —</p><p>Realized — · Open P/L —</p><p>Combined — · Average closed return —</p></div>';
+ if(!available)return '<div class="tile"><strong>'+name+'</strong><p>'+esc(key==='v4'?v4Note:v3Note)+'</p><p>Entries — · Closed — · Open —</p><p>Realized — · Open P/L —</p><p>Combined — · Average closed return —</p></div>';
  
  const s=summarizePerformance(rows);return '<button type="button" class="tile" data-performance-strategy="'+key+'" aria-haspopup="dialog"><strong>'+name+'</strong><p>'+s.filled+' entries · '+s.closed+' closed · '+s.open+' open</p><p>Realized '+money(s.realized)+' · Open P/L '+money(s.completeMarks?s.unrealized:null)+'</p><p>Combined '+money(s.completeMarks?s.realized+s.unrealized:null)+' · Average closed return '+performancePercent(s.average)+'</p></button>'}).join('')+'</div>';
  const strategyDetails=Object.entries(strategies).map(([key,{name,rows,available=true}])=>
    '<section aria-labelledby="scorecard-'+key+'"><h3 id="scorecard-'+key+'">'+esc(name)+'</h3>'+
+   (key==='v4'?'<p class="small" role="status">'+esc(v4Note)+' · Private Schwab paper fills. Target-only exits. <a href="'+schwabCardsOrigin+'/api/schwab/settings">V4 settings</a></p>':'')+
    (key==='v3'?'<p class="small" role="status">'+esc(v3Note)+' · Private Schwab paper trading. '+
      (!available&&(!validSchwabSession(schwabCardSession)||v3PerformanceError.startsWith('Connect Schwab'))?'<a href="'+schwabCardsOrigin+'/api/schwab/card-connect">Connect Schwab</a>':'<a href="'+schwabCardsOrigin+'/api/schwab/settings">V3 trading settings</a>')+
      '</p>':'')+
