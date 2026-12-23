@@ -1052,7 +1052,7 @@ function renderEntryTrackerResults(){
        return row(record.symbol,time(record.publishedAt)+' · '+status+result);
      }).join('');
    const totals='<p class="small">'+stats.filled+' entries · '+pending+' pending · '+stats.open+' open · '+stats.closed+' closed</p>'+
-     '<p class="small">Realized '+esc(money(stats.realized))+' · Open P/L '+esc(money(stats.completeMarks?stats.unrealized:null))+'</p>';
+     '<p class="small">Realized '+esc(money(stats.realized))+' · Open P/L '+esc([paperPL(stats).open,paperPL(stats).note].filter(Boolean).join(' · '))+'</p>';
    return '<section><h3>'+version+' · Modeled performance</h3>'+totals+
      (recentRows?'<ul class="gradeHistoryList">'+recentRows+'</ul>':'<p class="small">No confirmations in the past 24 hours.</p>')+'</section>';
  }).join('');
@@ -1209,6 +1209,62 @@ function currentV3Performance(){
 function scorecardRows(){
  return [...(entryPerformanceData?.rows||[]),...(currentV3Performance()?.rows||[]),...(currentV3Performance()?.v4?.rows||[])];
 }
+// Mark open paper trades independently of target-hit replay. Never infer a fill.
+function markPaperRows(result,previous,quotes,now){
+ const all=r=>[...(r?.rows||[]),...(r?.v4?.rows||[])];
+ const prior=new Map(all(previous).filter(r=>r.id&&r.status==='open').map(r=>[r.id,r]));
+ for(const row of all(result)){
+   if(row.status!=='open'||!Number.isFinite(row.entryPrice)||row.entryPrice<=0||!Number.isFinite(row.entryAt))continue;
+   const old=prior.get(row.id),q=quotes[row.symbol];
+   const choices=[];
+   if(Number.isFinite(row.netReturn))choices.push([row.markAt,row.markPrice,'Replay']);
+   if(old&&old.symbol===row.symbol&&old.entryAt===row.entryAt&&old.entryPrice===row.entryPrice&&Number.isFinite(old.netReturn))
+     choices.push([old.markAt,old.markPrice,'Last available']);
+   if(q)choices.push([Math.floor(q.at/1000),q.price,q.realtime===true?'Schwab':'Delayed Schwab']);
+   const best=choices.filter(([t,p])=>Number.isFinite(t)&&t>=row.entryAt&&t<=now+5&&Number.isFinite(p)&&p>0)
+     .sort((a,b)=>b[0]-a[0])[0];
+   if(!best)continue;
+   const [at,price,source]=best;
+   row.markSource=source;
+   if(source==='Replay')continue;
+   row.markAt=at;row.markPrice=price;
+   // Private replay charges five basis points on each side.
+   row.netReturn=100*(price*.9995/(row.entryPrice*1.0005)-1);
+ }
+}
+async function paperMarks(result,device){
+ const symbols=[...new Set([...result.rows,...(result.v4?.rows||[])].filter(r=>r.status==='open'&&/^[A-Z][A-Z0-9.-]{0,14}$/.test(r.symbol)).map(r=>r.symbol))];
+ const quotes=Object.create(null);
+ const visible=settingsOpen&&settingsView==='entryPerformance'&&!document.hidden;
+ for(let i=0;visible&&i<symbols.length;i+=50){
+   const token=schwabCardSession;
+   if(!validSchwabSession(token)||token.split('.')[0]!==device)return;
+   try{
+     const r=await fetch(schwabCardsOrigin+'/api/schwab/card-quotes',{method:'POST',cache:'no-store',
+       headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+       body:JSON.stringify(symbols.slice(i,i+50)),signal:AbortSignal.timeout(6500)});
+     if(r.status===401)throw Error('Connect Schwab to view your private V3 scorecard.');
+     if(r.ok)Object.assign(quotes,await r.json());
+   }catch(e){if(e.message==='Connect Schwab to view your private V3 scorecard.')throw e}
+ }
+ markPaperRows(result,currentV3Performance(),quotes,Date.now()/1000);
+}
+function paperPL(s){
+ const any=s.completeMarks||s.marked>0;
+ const partial=s.completeMarks?'':'Partial · '+s.marked+'/'+s.open+' priced';
+ const open=any?money(s.unrealized):'Awaiting prices';
+ const combined=any?money(s.realized+s.unrealized):'Awaiting prices';
+ const pct=s.completeMarks&&s.filled?performancePercent((s.realized+s.unrealized)/(s.filled*modeledInvestment)*100):'';
+ const fallback=s.opened.filter(r=>r.markSource&&(r.markSource!=='Schwab'||Date.now()/1000-r.markAt>180)).length;
+ const times=s.opened.filter(r=>r.markSource&&Number.isFinite(r.markAt)).map(r=>r.markAt);
+ const asOf=times.length?'Oldest price '+changeTime.format(Math.min(...times)*1000):'';
+ const note=[partial,asOf,fallback?fallback+' delayed or last available':'',s.opened.some(r=>r.reason&&Number.isFinite(r.netReturn))?'Estimated · replay incomplete':''].filter(Boolean).join(' · ');
+ return {open,combined,pct,note};
+}
+function periodPL(p){
+ if(!p.missingMarks)return money(p.openPL);
+ return p.missingMarks===p.opened?'Awaiting prices':money(p.openPL)+' (partial · '+p.missingMarks+' unpriced)';
+}
 async function loadV3Performance(){
  const token=schwabCardSession;
  if(!validSchwabSession(token)){
@@ -1230,10 +1286,13 @@ async function loadV3Performance(){
      if(!validSchwabSession(schwabCardSession)||schwabCardSession.split('.')[0]!==device)return;
      const renewal=response.headers.get('X-RankFolio-Quote-Session');if(renewal)rememberSchwabSession(renewal);
      if(result.v4&&(!Array.isArray(result.v4.rows)||result.v4.rows.some(r=>r.cohort!=='v4-paper')))delete result.v4;
+     await paperMarks(result,device);
+     if(!validSchwabSession(schwabCardSession)||schwabCardSession.split('.')[0]!==device)return;
      v3PerformanceData=result;v3PerformanceError='';
    }catch(error){
      if(schwabCardSession.split('.')[0]===device){
-       v3PerformanceData=null;v3PerformanceError=error.message==='Connect Schwab to view your private V3 scorecard.'?error.message:'V3 scorecard data is temporarily unavailable.';
+       if(error.message==='Connect Schwab to view your private V3 scorecard.')v3PerformanceData=null;
+       v3PerformanceError=error.message==='Connect Schwab to view your private V3 scorecard.'?error.message:'V3 scorecard data is temporarily unavailable.';
      }
    }
  })();
@@ -1262,7 +1321,7 @@ function summarizePerformance(rows){
  const marked=opened.filter(row=>Number.isFinite(row.netReturn));
  const unrealized=marked.reduce((sum,row)=>sum+modeledProfit(row.netReturn),0);
  return {sample:rows.length,closed:completed.length,open:opened.length,filled,completed,opened,realized,unrealized,
-   completeMarks:marked.length===opened.length,
+   marked:marked.length,completeMarks:marked.length===opened.length,
    winRate:completed.length?completed.filter(row=>row.netReturn>0).length/completed.length:null,
    targetRate:filled?completed.length/filled:null,
    average:completed.length?realized/modeledInvestment/completed.length*100:null};
@@ -1351,7 +1410,7 @@ function performanceOrderDetails(signal){
      details+=field('Modeled exit price',esc(money(row.exitPrice)))+field('Time closed',performanceDate(row.exitAt))+
        field('Order duration',esc(performanceDuration(row)));
    }else if(row.status==='open'){
-     details+=field('Latest modeled price',esc(money(row.markPrice)))+field('Price as of',performanceDate(row.markAt));
+     details+=field(row.markSource?esc(row.markSource)+' price':'Latest modeled price',esc(money(row.markPrice)))+field('Price as of',performanceDate(row.markAt));
    }
    if(row.status==='open'||completedPerformance.has(row.status)){
      details+=field('Net return',esc(performancePercent(row.netReturn)))+
@@ -1457,7 +1516,7 @@ function renderPerformanceReport(host,orders,emptyMessage){
    details.innerHTML='<h3>'+esc(label(key))+'</h3><p><strong>Total modeled executions</strong> '+(period.opened+period.closed)+
      ' · <strong>Opened</strong> '+period.opened+' · <strong>Closed</strong> '+period.closed+'</p>'+
      '<p><strong>Realized P/L</strong> '+esc(money(period.realized))+' · <strong>Open P/L</strong> '+
-     esc(money(period.missingMarks?null:period.openPL))+'</p>'+
+     esc(periodPL(period))+'</p>'+
      (strategy?'<h4>'+esc(strategy)+'</h4>':'')+
      (selectedOrders.length?performanceOrdersList(selectedOrders.sort((a,b)=>b.entryAt-a.entryAt)):
        '<p>'+esc(orders.length?'No modeled executions in this period.':emptyMessage)+'</p>');
@@ -1490,7 +1549,7 @@ function renderPerformanceReport(host,orders,emptyMessage){
        '<span class="performanceReportTrack performanceReportZero" aria-hidden="true">'+plBar('closed',p.realized)+'</span>'+
        '<span>Realized P/L '+esc(money(p.realized))+'</span>'+
        '<span class="performanceReportTrack performanceReportZero" aria-hidden="true">'+(p.missingMarks?'':plBar('opened',p.openPL))+'</span>'+
-       '<span>Open P/L '+esc(money(p.missingMarks?null:p.openPL))+'</span></button>'+
+       '<span>Open P/L '+esc(periodPL(p))+'</span></button>'+
        (strategyButtons?'<div class="performanceReportStrategies" role="group" aria-label="Exit strategy">'+strategyButtons+'</div>':'')+
        '</div>';
    }).join('');
@@ -1538,10 +1597,10 @@ function strategyMetricTiles(strategy,rows,available=true){
  const stats=summarizePerformance(rows);
  const tile=(key,value,detail='')=>'<button type="button" class="tile" data-performance-metric="'+key+'" data-metric-strategy="'+strategy+'" aria-haspopup="dialog"'+(available?'':' disabled')+'><span>'+
    performanceMetrics[key][0]+'</span><strong>'+esc(available?value:'—')+'</strong><small>'+esc(available?detail:'')+'</small></button>';
- const combined=stats.realized+stats.unrealized;
+ const pl=paperPL(stats);
  return '<div class="monitorTiles performanceTiles">'+
-   tile('realized',money(stats.realized))+tile('unrealized',money(stats.completeMarks?stats.unrealized:null))+
-   tile('combined',money(stats.completeMarks?combined:null),performancePercent(stats.filled&&stats.completeMarks?combined/(stats.filled*modeledInvestment)*100:null))+
+   tile('realized',money(stats.realized))+tile('unrealized',pl.open,pl.note)+
+   tile('combined',pl.combined,[pl.pct,pl.note].filter(Boolean).join(' · '))+
    tile('win',performancePercent(stats.winRate,true),stats.closed+' closed trades')+
    tile('hit',performancePercent(stats.targetRate,true),stats.filled+' filled orders')+
    tile('average',performancePercent(stats.average),stats.closed+' closed trades')+
@@ -1605,10 +1664,10 @@ function renderEntryPerformance(){
  const v3Note=v3Status?(v3Status.enabled?'Simulation enabled':'Simulation disabled · saved results remain visible'):
    (v3PerformanceError||'Loading private V3 scorecard…');
  const v4Note=v3Status?.v4?(v3Status.v4.enabled?'Schwab simulation enabled':'Simulation off · saved results remain visible'):(v3PerformanceError||'Awaiting private V4 data');
- const versionsPanel='<div class="monitorTiles scorecardVersions">'+Object.entries(strategies).map(([key,{name,rows,available=true}])=>{
+ const versionsPanel=(v3Status&&v3PerformanceError?'<p role="status">Refresh failed · showing saved results from '+performanceDate(v3Status.updatedAt)+'</p>':'')+'<div class="monitorTiles scorecardVersions">'+Object.entries(strategies).map(([key,{name,rows,available=true}])=>{
  if(!available)return '<div class="tile"><strong>'+name+'</strong><p>'+esc(key==='v4'?v4Note:v3Note)+'</p><p>Entries — · Closed — · Open —</p><p>Realized — · Open P/L —</p><p>Combined — · Average closed return —</p></div>';
  
- const s=summarizePerformance(rows);return '<button type="button" class="tile" data-performance-strategy="'+key+'" aria-haspopup="dialog"><strong>'+name+'</strong><p>'+s.filled+' entries · '+s.closed+' closed · '+s.open+' open</p><p>Realized '+money(s.realized)+' · Open P/L '+money(s.completeMarks?s.unrealized:null)+'</p><p>Combined '+money(s.completeMarks?s.realized+s.unrealized:null)+' · Average closed return '+performancePercent(s.average)+'</p></button>'}).join('')+'</div>';
+ const s=summarizePerformance(rows),pl=paperPL(s);return '<button type="button" class="tile" data-performance-strategy="'+key+'" aria-haspopup="dialog"><strong>'+name+'</strong><p>'+s.filled+' entries · '+s.closed+' closed · '+s.open+' open</p><p>Realized '+money(s.realized)+' · Open P/L '+esc(pl.open)+'</p><p>Combined '+esc([pl.combined,pl.note].filter(Boolean).join(' · '))+' · Average closed return '+performancePercent(s.average)+'</p></button>'}).join('')+'</div>';
  const strategyDetails=Object.entries(strategies).map(([key,{name,rows,available=true}])=>
    '<section aria-labelledby="scorecard-'+key+'"><h3 id="scorecard-'+key+'">'+esc(name)+'</h3>'+
    (key==='v4'?'<p class="small" role="status">'+esc(v4Note)+' · Private Schwab paper fills. Target-only exits. <a href="'+schwabCardsOrigin+'/api/schwab/settings">V4 settings</a></p>':'')+
@@ -1939,4 +1998,5 @@ document.addEventListener('click',event=>{
 
 loadEntryPerformance();
 setInterval(()=>{if(!document.hidden)loadEntryPerformance()},60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&settingsOpen&&settingsView==='entryPerformance')loadEntryPerformance()});
 initializeRankfolioLanguage();
