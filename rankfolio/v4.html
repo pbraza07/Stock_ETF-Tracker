@@ -4,7 +4,8 @@
 <style>body{max-width:850px;padding:16px}h2{font-size:19px}summary{cursor:pointer;padding:12px 0;color:#99e2d8}section{overflow:auto}td,th{white-space:nowrap;padding:10px 6px}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:12px}.metrics div{background:#26394b;padding:14px;border-radius:12px}.metrics b{display:block;font-size:22px}tr:last-child{color:inherit}tr.active{color:#99e2d8;font-weight:bold}#gate{color:#ffcb83}details{overflow:auto;border-top:1px solid #405265}</style>
 <h1>V4 · Precision scorecard</h1>
 <strong id="gate">Paper research only · Live routing disabled</strong>
-<p id="status" role="status">Loading results…</p>
+<section><h2>Forward paper trades</h2><p id="scan">Checking scanner…</p><div id="paper"></div><div id="positions"></div><p>Starts Dec 23, 2026. Scheduled every 15 minutes during regular trading, subject to delays. Yahoo data. Entries use the first five-minute bar scheduled after detection, once it closes. A missing bar pauses tracking. No broker orders.</p></section>
+<main><h2>Historical replay</h2><p id="status" role="status">Loading results…</p>
 <div class="metrics" id="metrics"></div>
 <section><h2>Five strategies</h2><div id="compare"></div></section>
 <p>Net P&amp;L assumes $10,000 per trade and 0.05% cost per side. Simultaneous positions can require additional capital. PF divides gross winning dollars by absolute losing dollars. A dash means insufficient data or no losses.</p>
@@ -18,7 +19,7 @@
 <details><summary>Method and limitations</summary><p>Fixed sample of 40 stocks using rolling Yahoo bars. Six technical grades required. Entries use the open five minutes after the signal. V3 approximates spread at 0.125%. Original V4 averages logistic regression and histogram gradient boosting using earlier resolved labels. V4 retains the 65% cutoff, requires known resistance at least 1.5% overhead and daily ATR ≤4%. Scores are uncalibrated.</p><p>All five use daily targets with a 1% fallback and fifth-session close. A target touch assumes a fill. Incomplete windows are excluded. These filters were selected after seeing these data. This is exploratory, with no independent validation or actual broker fills.</p></details>
 <details><summary>Replay history</summary><p>Windows overlap. Earlier V4 runs are labeled Original.</p><div id="runs"></div><a href="legacy-losses.json">Legacy simulation archive</a></details>
 <p><button onclick="location.reload()">Refresh results</button> · <a href="v4.json">Research data</a></p>
-<script>
+</main><script>
 const el=id=>document.getElementById(id), pct=x=>x==null?'—':x.toFixed(2)+'%', date=t=>new Date(t*1000).toLocaleString('en-US',{timeZone:'America/New_York',dateStyle:'short',timeStyle:'short'});
 function table(id,headers,rows){
  const t=document.createElement('table');el(id).append(t);
@@ -27,7 +28,7 @@ function table(id,headers,rows){
  for(const v of vals){const c=document.createElement(i?'td':'th');c.textContent=v;row.append(c)}
  }}
 function stats(id,data){table(id,['Rule','Wins','Rate','Avg net','Net P&L','PF','Worst'],Object.entries(data).map(([k,a])=>[k,a.wins+'/'+a.n,pct(a.rate),pct(a.mean),a.net10k.toLocaleString('en-US',{style:'currency',currency:'USD'}),a.factor??'—',pct(a.worst)]))}
-fetch('v4.json',{cache:'no-store'}).then(r=>r.json()).then(d=>{
+if(location.search==='?forward'){document.querySelector('main').hidden=true;document.querySelector('a').remove();document.querySelector('h1').remove()}else fetch('v4.json',{cache:'no-store'}).then(r=>r.json()).then(d=>{
  if(d.version!==2){el('status').textContent='Awaiting the first five-strategy report.';return}
  const a=d.results.V4;
  el('status').textContent=d.first+' – '+d.last+' · computed '+date(d.asOf)+' ET · '+d.observations+' scored candidates · '+d.failed.length+' failed downloads '+d.failed.join(', ');
@@ -39,4 +40,18 @@ fetch('v4.json',{cache:'no-store'}).then(r=>r.json()).then(d=>{
  table('checks',['Exploratory metric','Goal','Observed'],[['Win rate','≥80%',pct(a.rate)],['Mean net','≥0.35%',pct(a.mean)],['Profit factor','≥2',a.factor??'Unverified']]);
  table('runs',['Computed ET','Rule','Trades','Mean net'],d.history.slice().reverse().map(h=>[date(h.asOf),h.version===2?'V4':'Original',h.results.V4.n,pct(h.results.V4.mean)]));
 }).catch(()=>el('status').textContent='Unable to load verified replay results.');
+
+async function forward(){
+ try{
+ const r=await fetch('v4-forward.json',{cache:'no-store'});if(!r.ok)throw Error();
+ const d=await r.json(),a=d.results;
+ const rows=d.rows.filter(v=>!['Filtered','Overlap'].includes(v.status));
+ el('scan').textContent=(d.ready?'Model trained':'Scan incomplete')+' · '+d.scanned+'/40 symbols · '+d.trained+' training signals · last check '+date(d.asOf)+' ET · '+(d.rows.length-rows.length)+' skipped'+(d.failed.length?' · failed '+d.failed.join(', '):'');
+ el('paper').replaceChildren();el('positions').replaceChildren();
+ table('paper',['Pending','Open','Closed','Win rate','Realized net'],[[rows.filter(v=>v.status==='Pending').length,rows.filter(v=>v.status==='Open').length,a.n,pct(a.rate),a.net10k.toLocaleString('en-US',{style:'currency',currency:'USD'})]]);
+ if(!rows.length){el('positions').textContent='No qualifying paper entries recorded.';return}
+ table('positions',['Symbol','Detected ET','State','Entry','Target','Last / exit','Net'],rows.reverse().map(v=>[v.symbol,date(v.detected),v.gap?'Data gap':v.status,v.price?.toFixed(2)??'—',v.goal?.toFixed(2)??'—',(v.exit??v.mark)?.toFixed(2)??'—',pct(v.r)]));
+ }catch{el('scan').textContent='Forward scan unavailable. Check the last successful run.'}
+}
+forward();setInterval(forward,120000);
 </script></html>
