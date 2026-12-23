@@ -116,9 +116,8 @@ function renderActivity(activity) {
     dollars(row.averagePrice),dollars(row.marketValue),dollars(row.openProfit),dollars(row.dayProfit),
     dollars(row.maintenance)]), activity?'No positions.':'Positions unavailable.',8);
   fill('orders',(activity?.orders||[]).map(row=>[
-    when(Date.parse(row.enteredAt)),
-    row.legs.map(leg=>[leg.side,leg.quantity,leg.symbol].filter(value=>value!=null).join(' ')).join(' / ')||'—',
-    row.status||'—',row.filled??'—',row.rankfolio?'Matched':'—',row.type||'—',dollars(row.limit),
+    row.description||row.legs.map(leg=>[leg.side,leg.quantity,leg.symbol].filter(value=>value!=null).join(' ')).join(' / ')||'—',
+    when(Date.parse(row.enteredAt)),row.status||'—',row.filled??'—',row.orderId||'—',row.type||'—',dollars(row.limit),
     row.remaining??'—',row.duration||'—',(row.fills||[]).map(fill=>
       [fill.quantity??'—',dollars(fill.price),when(Date.parse(fill.at))].join(' · ')).join(' / ')||'—',
     when(Date.parse(row.closedAt))
@@ -151,3 +150,5 @@ search.addEventListener('input',renderQuotes);
 document.addEventListener('visibilitychange',load);
 setInterval(load,30000);
 load();
+
+if(location.hash==='#recent-orders')element('recent-orders').open=true;

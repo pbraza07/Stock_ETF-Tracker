@@ -197,6 +197,63 @@ def trades(get, records, now, aliases):
     return [row for future in futures for row in future.result()]
 
 
+STRATEGIES={'three-frame-v1':'V1','six-frame-v1':'V2','six-frame-v2':'V2',
+            'v3-composite-1':'V3','v4-precision-1':'V4','adaptive-bracket-1':'V4.1'}
+
+def order_sources(owner):
+    # Both sides share the original reservation's owner, symbol and signal.
+    raw=sql(f"""SELECT coalesce(json_agg(r),'[]') FROM (
+        SELECT i.broker_order_id AS oid, i.side, i.symbol,
+            coalesce(b.exit_signal->>'entryRules', b.exit_signal->>'rule',
+                     b.exit_signal->>'strategyVersion', b.exit_signal->>'cohort',
+                     (SELECT min(r.cohort) FROM rankfolio.routing_signal r
+                       WHERE r.signal_id=b.signal_id AND r.payload->>'symbol'=b.symbol
+                       AND coalesce(r.payload->>'ownerId',b.owner_id)=b.owner_id
+                       HAVING count(*)=1)) AS origin,
+            CASE WHEN i.side='BUY' AND b.exit_signal->>'rule'='adaptive-bracket-1'
+                 THEN b.exit_signal->>'closeOrder' END AS closing
+        FROM rankfolio.routing_intent i JOIN rankfolio.routing_intent b
+          ON b.owner_id=i.owner_id AND b.signal_id=i.signal_id AND b.symbol=i.symbol AND b.side='BUY'
+        WHERE i.owner_id='{owner}' AND i.broker_order_id IS NOT NULL
+    ) r;""")
+    sources={}
+    legacy={'v1-live':'V1','live':'V2','v3-live':'V3','v4-live':'V4'}
+    for r in json.loads(raw):
+        origin=r.get('origin')
+        version=STRATEGIES.get(origin) or legacy.get(origin) or (origin if origin in STRATEGIES.values() else None)
+        sources[str(r['oid'])]=(version,r['side'],r['symbol'])
+        if r.get('closing'):sources[str(r['closing'])]=(version,'SELL',r['symbol'])
+    return sources
+
+def described_orders(orders,sources):
+    # Schwab can include a child both separately and inside its parent's OCO.
+    flat={}
+    def visit(order,parent=None):
+        oid=str(order.get('orderId') or '')
+        src=sources.get(oid)
+        legs=order.get('orderLegCollection') or []
+        if not src and parent and parent[0]=='V4.1':
+            src=(parent[0],'SELL',parent[2])
+        if src and legs and not all(
+            leg.get('instruction')==src[1] and leg.get('instrument',{}).get('symbol')==src[2]
+            for leg in legs):
+            src=None
+        children=order.get('childOrderStrategies') or []
+        if legs or not children:
+            key=oid or id(order)
+            if key not in flat or (src and not flat[key][1]):flat[key]=(order,src)
+        for child in children:visit(child,src)
+    for order in orders:visit(order)
+    for order,src in flat.values():
+        action=('Open' if src[1]=='BUY' else 'Close') if src else None
+        version=src[0] if src else None
+        desc=' / '.join(' '.join(str(v) for v in (leg.get('instruction'),leg.get('quantity'),
+            leg.get('instrument',{}).get('symbol')) if v is not None) for leg in order.get('orderLegCollection') or [])
+        if src:desc=f"{version or 'Strategy unknown'} · {action} · {desc}"
+        yield order,dict(orderId=str(order.get('orderId') or ''),strategy=version,
+                         description=desc,rankfolio=bool(src))
+
+
 def broker_activity(get, account_hash, token, owner):
     from order_worker import read
 
@@ -213,13 +270,11 @@ def broker_activity(get, account_hash, token, owner):
                     'cashAvailableForTrading','settledCash','buyingPower','availableFunds',
                     'maintenanceRequirement','marginBalance') if number(balances.get(key))}
         try:
-            routed = sql(f"""SELECT coalesce(json_agg(broker_order_id),'[]') FROM rankfolio.routing_intent
-                WHERE owner_id='{owner}' AND broker_order_id IS NOT NULL;""")
-            routed_ids = {str(value) for value in json.loads(routed)}
+            sources_by_id=order_sources(owner)
         except ERRORS:
-            routed_ids = set()
+            sources_by_id={}
         history = [dict(enteredAt=order.get('enteredTime'), status=order.get('status'),
-                        rankfolio=str(order.get('orderId')) in routed_ids,
+                        **info,
                         filled=order.get('filledQuantity'), remaining=order.get('remainingQuantity'),
                         type=order.get('orderType'), limit=order.get('price'), stop=order.get('stopPrice'),
                         closedAt=order.get('closeTime'), duration=order.get('duration'),
@@ -230,7 +285,7 @@ def broker_activity(get, account_hash, token, owner):
                                for leg in activity.get('executionLegs') or []], legs=[
             dict(symbol=leg['instrument'].get('symbol'), side=leg.get('instruction'), quantity=leg.get('quantity'))
             for leg in order.get('orderLegCollection') or []])
-            for order in orders]
+            for order,info in described_orders(orders,sources_by_id)]
         return dict(positions=positions, orders=history, balances=balances)
     except ERRORS:
         return None
