@@ -216,9 +216,16 @@ def dashboard(handler):
         <label>Investment dollars <input name="dollars" type="number" step=".01" min=".01" required value="{p['dollars'] or 10000}"></label>
         <label>Stock symbols <input name="symbols" value="{html.escape(', '.join(p['symbols']),quote=True)}"></label>
         <fieldset><legend>Eligible sectors</legend><label><input type="checkbox" data-all> Select all sectors</label>{checks}</fieldset><p>A confirmed entry must match a selected symbol or sector.</p>
-        <fieldset><legend>Entry strategy · Live Schwab trading</legend><label><input type="checkbox" name="version" value="V1" {'checked' if 'V1' in p['versions'] else ''}> V1 · Previous</label> <label><input type="checkbox" name="version" value="V2" {'checked' if 'V2' in p['versions'] else ''}> V2 · Current</label>
-        <label><input type="checkbox" name="v3_live" {'checked' if p.get('v3_live') else ''}> V3 · Advanced</label>
-        <label><input type="checkbox" id="v4_live" disabled aria-describedby="v4_note"> V4 · Precision (locked)</label></fieldset>
+        <fieldset><legend>Entry strategy · Live Schwab trading</legend><label><input type="checkbox" name="version" value="V1" {'checked' if 'V1' in p['versions'] else ''}> V1 (5-mo ROI: N/A) · Previous</label> <label><input type="checkbox" name="version" value="V2" {'checked' if 'V2' in p['versions'] else ''}> V2 (5-mo ROI: N/A) · Current</label>
+        <label><input type="checkbox" name="v3_live" {'checked' if p.get('v3_live') else ''}> V3 (5-mo ROI: N/A) · Advanced</label>
+        <label><input type="checkbox" id="v4_live" disabled aria-describedby="v4_note"> V4 (5-mo ROI: N/A) · Precision (locked)</label></fieldset>
+        <details><summary>How entries qualify and reach Schwab</summary>
+        <p>Five-month ROI is unavailable. The public signal archive begins in December 2026, and there is no verified five-month series of attributed fills for these rules. N/A does not mean a zero return.</p>
+        <p><b>V1</b> A 15-minute close breaks above the prior 20 bars’ highs. A close below the breakout level invalidates it. Weekly, daily and hourly grades must each reach 75, with a fresh 15-minute reading.</p>
+        <p><b>V2</b> Uses the same breakout. Hourly and daily grades must each reach 75. At least four rounded grades across 15m, 30m, 1h, daily, weekly and monthly must reach 70. A current 15m reading is required.</p>
+        <p><b>V3</b> A new crossing to 75 uses technical grades (40%), relative volume (20%), benchmark direction (15%), volatility and resistance room (15%) and Schwab spread (10%). All six frames and a fresh real-time quote are required. Live opt-in is separate from simulation.</p>
+        <p><b>V4</b> Paper only. Scores pooled replay candidates using logistic regression and gradient boosting. Requires a score of 65% or more, known overhead room of at least 1.5% and daily ATR above zero and at most 4%. Model scores are uncalibrated.</p>
+        <p>V1–V3 require an enabled account and strategy, matching symbol or sector, regular hours, fresh data, available funds and no existing position or active order for the symbol. A reserved signal may submit a market buy. After fill verification the worker attempts a good-till-canceled profit limit sell. A reservation or submission does not guarantee a fill or exit. There is no automatic protective stop in this path.</p></details>
         <p id="v4_note">V4 is paper only during validation. The master switch cannot route V4 orders.</p>
         <p>The first eligible signal can open a trade. Simultaneous signals use V1, then V2, then V3.</p>
         <p><strong>V3 live status: {v3_status}</strong></p>
