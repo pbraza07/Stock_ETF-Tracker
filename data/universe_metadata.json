@@ -1,17 +1,21 @@
 {
-  "last_attempt_at_et": "2026-12-24T08:27:37.996775-05:00",
+  "last_attempt_at_et": "2026-12-24T10:30:36.874830-05:00",
   "last_attempt_status": "alternate",
   "last_attempt_reason": "Nasdaq unavailable; alternate screener verified membership",
-  "refreshed_at_et": "2026-12-24T08:27:37.996775-05:00",
-  "refreshed_at_display_et": "Dec 24, 2026 08:27:37 AM EST",
+  "refreshed_at_et": "2026-12-24T10:30:36.874830-05:00",
+  "refreshed_at_display_et": "Dec 24, 2026 10:30:36 AM EST",
   "timezone": "America/New_York",
   "source": "Yahoo Finance US Stock Screener",
   "stock_market_cap_rule": "> $100B",
-  "stock_count": 162,
+  "stock_count": 165,
   "etf_count": 213,
-  "added_count": 0,
+  "added_count": 3,
   "removed_count": 0,
-  "added_symbols": [],
+  "added_symbols": [
+    "DUK",
+    "MPC",
+    "SNDK"
+  ],
   "removed_symbols": [],
   "analyst_rating_change_count": 0,
   "analyst_rating_changes": []
