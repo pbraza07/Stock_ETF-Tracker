@@ -5,6 +5,7 @@ from math import floor, isfinite
 from statistics import mean
 
 from entry_setup import EASTERN, session_bounds
+from ath_guard import signal_allowed
 
 LEDGER_FILE = 'entry-performance.json'
 COST_PER_SIDE = 0.0005
@@ -26,7 +27,7 @@ def record(event, published, cohort):
     return {
         'id': event['id'], 'symbol': event['symbol'], 'publishedAt': published,
         'scores': event.get('scores') or {}, 'weightedScore': event.get('weightedScore'),
-        'entryChecks': event.get('entryChecks'), 'entryRules': event.get('entryRules'), 'target': (event.get('exitPlan') or {}).get('target'),
+        'athGuard': event.get('athGuard'), 'entryChecks': event.get('entryChecks'), 'entryRules': event.get('entryRules'), 'target': (event.get('exitPlan') or {}).get('target'),
         'invalidation': event['trigger']['level'], 'cohort': cohort, 'status': 'pending',
         'exitPolicy': (event.get('exitPlan') or {}).get('period'),
         'strategyVersion': {'v1-live': 'V1', 'live': 'V2', 'comparison': 'V2'}.get(cohort),
@@ -144,6 +145,9 @@ def update_row(row, bars, now, daily_bars=()):
             opening, high, _, closing = bars[stamp]
             entry = result.get('entryPrice', opening)
             entered = result.get('entryAt', stamp)
+            if not result.get('entryPrice') and row.get('athGuard') and not signal_allowed(
+                    row,opening,stamp,'V1' if row.get('cohort')=='v1-live' else 'V2'):
+                return dict(result,status='noTrade',reason='All-time-high entry requires verified technical grade above 85')
             target = result.get('profitExitPrice')
             if not isfinite(target or 0) or (target or 0) <= entry:
                 plan = (None if row.get('modeledReplay') else
@@ -223,3 +227,4 @@ def update_symbol(rows, bars, now, daily_bars=()):
             if row['status'] in ACTIVE or row['status'] == 'target':
                 occupied[cohort] = row
         update_peak_return(row, bars, stamps, daily_bars, days)
+

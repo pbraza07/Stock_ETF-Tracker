@@ -4,6 +4,7 @@ from functools import lru_cache
 from math import isfinite
 from statistics import mean
 from zoneinfo import ZoneInfo
+from ath_guard import permitted
 
 EASTERN = ZoneInfo("America/New_York")
 LOOKBACK = 20
@@ -93,6 +94,10 @@ def confirmed_breakout(readings, now, minimum_score=ENTRY_MIN_SCORE):
             return None
         if frame != "15M" and score < minimum_score:
             return None
+    guard=context.get('athGuard')
+    if guard is not None and not permitted(max(context.get('close') or 0,trigger.get('close') or 0),
+                                         guard.get('priorHigh'),guard.get('technicalGrade')):
+        return None
     return trigger
 
 
@@ -146,5 +151,6 @@ def entry_confirmation(symbol, previous, current, detected_at, weekly_bars=(), *
     context = readings["15M"]["entry"]
     plan = weekly_exit_plan(context.get("close"), trigger["level"], weekly_bars, detected_at)
     return dict(kind="entry", symbol=symbol, time=detected_at, trigger=trigger,
-                id=event_id, exitPlan=plan,
+                id=event_id, exitPlan=plan, athGuard=context.get("athGuard"),
                 scores={frame: readings[frame]["score"] for frame in ("1W", "1D", "1H")})
+

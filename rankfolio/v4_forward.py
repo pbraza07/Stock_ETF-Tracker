@@ -4,6 +4,7 @@ from v4 import (replay, GROUPS, now, day, root, precision, stats, EASTERN,
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 import json,time
+from ath_guard import permitted,signal_allowed
 import exchange_calendars as xc
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.linear_model import LogisticRegression
@@ -23,6 +24,8 @@ def update(row,snap):
             if now>start+3600:row.update(status='Missing entry')
             return
         p=tick[1]
+        if row.get('athGuard') and not permitted(p,row['athGuard'].get('priorHigh'),row['athGuard'].get('technicalGrade') if 0<=start-row['t']<=900 else None):
+            row.update(status='Filtered',reason='All-time-high technical grade must exceed 85');return
         plan=profit_exit_plan(p,start,row['level'],snap['days'],daily_only=True) or {}
         goal=plan.get('profitExitPrice') or one_percent_profit_plan(p)['profitExitPrice']
         end=calendar.session_offset(str(day(start)),4)
@@ -87,3 +90,4 @@ def main():
     path.write_text(json.dumps(ledger,allow_nan=False))
 
 if __name__=='__main__':main()
+

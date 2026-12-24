@@ -264,6 +264,14 @@ function evaluateEntry(readings,now){
  if(bullish<4)waiting.push('At least four timeframes must be Buy or Strong Buy.');
  if(!context.trigger||!Number.isFinite(context.level))waiting.push('Need a confirmed 15M breakout.');
  if(context.invalidated)waiting.push('The 15M breakout failed after a close below the breakout level.');
+ const guard=context.athGuard;
+ const reference=Math.max(context.close||0,context.trigger?.close||0);
+ const prior=guard?.priorHigh;
+ const highVerified=Number.isFinite(prior)&&prior>0&&Math.round(reference*100)<Math.round(prior*100);
+ const grade=guard?.technicalGrade;
+ if(!highVerified&&!(Number.isFinite(grade)&&grade>85&&grade<=100))
+   waiting.push('All-time-high or unverified historical high: a verified technical grade above 85 is required.');
+
  const state=waiting.length?(bullish>=4?'watch':'none'):'confirmed';
  const rank=state==='confirmed'?({5:'STRONG ENTRY',6:'PREMIUM ENTRY'})[bullish]:
    bullish===3?'MONITORING':undefined;
@@ -317,7 +325,10 @@ document.body.append(entryDialog);
 function entryContextDetails(context, weightedScore){
  const assessment=context?.entryChecks;
  const score=Number.isFinite(weightedScore)?weightedScore+'/100':'Awaiting six current scores';
- if(!assessment)return '<p>Weighted entry score · '+score+'</p>';
+ const high=context?.athGuard?.priorHigh,g=context?.athGuard?.technicalGrade;
+ const gate='<p>All-time-high entry rule: technical grade strictly above 85. Historical reference high: '+esc(Number.isFinite(high)?money(high):'Unavailable')+' · verified grade: '+esc(Number.isFinite(g)?g.toFixed(2)+'/100':'Unavailable')+'</p>';
+
+ if(!assessment)return '<p>Weighted entry score · '+score+'</p>'+gate;
  const {atrPct,roomPct,resistance,market,sectorETF}=assessment;
  const atr=Number.isFinite(atrPct)?atrPct.toFixed(2)+'% daily ATR · '+
    (atrPct>=1?'At least 1% daily range':atrPct*Math.sqrt(5)>=1?'1% within estimated five-day range':'Below 1% estimated five-day range'):'Unavailable';
@@ -325,7 +336,7 @@ function entryContextDetails(context, weightedScore){
    (roomPct>=1?'At least 1% room':'Less than 1% room'):Number.isFinite(atrPct)?'No overhead swing high found in the last 60 daily bars':'Unavailable';
  const benchmarks=Object.entries(market||{}).map(([symbol,bullish])=>symbol+' '+(bullish===null?'unavailable':bullish?'supportive':'not supportive'));
  if(!sectorETF)benchmarks.push('Sector benchmark unavailable');
- return '<p>Weighted entry score · '+score+'</p><dl>'+
+ return '<p>Weighted entry score · '+score+'</p>'+gate+'<dl>'+
    '<dt>Volatility (ATR14)</dt><dd>'+esc(atr)+'</dd>'+
    '<dt>Market direction</dt><dd>'+esc(benchmarks.join(' · '))+'</dd>'+
    '<dt>Resistance distance</dt><dd>'+esc(room)+'</dd></dl>';
@@ -2355,3 +2366,4 @@ loadEntryPerformance();
 setInterval(()=>{if(!document.hidden)loadEntryPerformance()},60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&settingsOpen&&settingsView==='entryPerformance')loadEntryPerformance()});
 initializeRankfolioLanguage();
+

@@ -11,6 +11,7 @@ from threading import Event
 from urllib.error import HTTPError
 import technical_score_v1
 import entry_setup_v1
+from ath_guard import current_grade,evidence,observed_high
 from entry_setup import entry_confirmation, entry_context
 from entry_performance import ACTIVE, COST_PER_SIDE, LEDGER_FILE, daily_confirmation_plan, observations, record, reset_ledger, update_symbol
 from market_clock import CLOSE_GRACE, INTERVAL, OFFSET
@@ -61,6 +62,7 @@ def scan(symbol, previous_monthly=None, track_performance=False):
     trade_bars={}
     daily_bars=[]
     daily_highs=[]
+    previous_high=None
     for source,interval,period in SOURCES:
         if STOP.is_set():break
         try:
@@ -78,6 +80,7 @@ def scan(symbol, previous_monthly=None, track_performance=False):
                     events.append(dict(e,symbol=symbol,frame=frame,score=e['rate'],
                                        id=f"{symbol}/{frame}/{e['side']}/{e['time']}"))
             if source==1440:
+                previous_high=observed_high(raw,datetime.fromtimestamp(now,ZoneInfo("America/New_York")).date())
                 if track_performance:
                     daily_bars=performance_daily(raw,now)
                 daily_highs=[bar[1] for bar in closed_bars(raw,1440,1440,now,ohlcv=True)][-60:]
@@ -105,6 +108,11 @@ def scan(symbol, previous_monthly=None, track_performance=False):
             pass
     entry = (scores.get('15M') or {}).get('entry')
     daily = scores.get('1D')
+    for version,book in (('V1',legacy),('V2',scores)):
+        context=(book.get('15M') or {}).get('entry')
+        if context and context.get('close'):
+            reference=max(context['close'],(context.get('trigger') or {}).get('close',0))
+            context['athGuard']=evidence(chart,symbol,now,current_grade(book,now,version),reference,previous_high)
     if entry and entry.get('close') and daily and daily_highs:
         price = entry['close']
         resistance = overhead_resistance(daily_highs, price)
@@ -288,3 +296,4 @@ def main():
     print(json.dumps(status))
 
 if __name__=='__main__':main()
+

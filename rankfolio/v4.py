@@ -75,7 +75,9 @@ def replay(pair,snapshot=None):
         if not hits:continue
         x=[avg,vol,atr,room if room is not None else -1,market,*[int(k in hits) for k in ('V1','V2','V3')]]
         if snapshot is not None and day(t)==day(now) and t<=now:
-            snapshot['candidates'].append(dict(symbol=s,t=t,x=x,level=active or level))
+            prior_high=max([h for d,h,_,_ in days if d<day(t)]+[a[1] for a in bars['1Mo'] if a[0]<=t],default=None)
+            snapshot['candidates'].append(dict(symbol=s,t=t,x=x,level=active or level,
+                technicalScores=g,athGuard=dict(version=1,day=str(day(t)),asOf=t,priorHigh=prior_high,technicalGrade=avg)))
         j=bisect_right(times,t)
         if j>=len(times) or times[j]!=t+300 or day(times[j])!=day(t):continue
         start,p,*_=ticks[j]
@@ -211,3 +213,4 @@ if __name__=='__main__':
     history=json.loads(previous.read_text()).get('history',[]) if previous.exists() else []
     report['history']=[*history, {k:report[k] for k in ('version','asOf','first','last','results','observations','brier')}]
     Path('v4.json').write_text(json.dumps(report,allow_nan=False))
+
