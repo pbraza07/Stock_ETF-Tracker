@@ -1,9 +1,12 @@
 name: RankFolio verified universe recovery
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '20 7,12,18 * * 1-5'
+      timezone: 'America/New_York'
   push:
     branches: [main]
-    paths: ['.github/workflows/rankfolio_universe_recovery.yml']
+    paths: ['.github/workflows/rankfolio_universe_recovery.yml', 'scripts/update_universe.py']
 permissions:
   contents: write
 concurrency:

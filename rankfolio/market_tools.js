@@ -837,7 +837,7 @@ function renderDataUpdates(){
  const format=value=>!value?'Unavailable':typeof value==='number'?changeTime.format(value*1000):
    /^\d{4}$/.test(value)?value:/^\d{4}-\d{2}-\d{2}$/.test(value)?rankingDate(value):changeTime.format(new Date(value));
  return '<section class="dataUpdates" aria-labelledby="dataUpdatesHeading"><h2 id="dataUpdatesHeading">Data Updates</h2>'+
-   '<p class="small">Quotes are checked about every two minutes while this tab is open. Server datasets refresh automatically on their own schedules. Dates show verified data, not just attempted refreshes. Times are Eastern.</p><dl>'+
+   '<p class="small">Schwab quotes refresh on the server about every two minutes while the app is closed. On reopening, cached quotes appear while live updates resume. Server datasets refresh on their own schedules. Dates show verified data, not just attempted refreshes. Times are Eastern.</p><dl>'+
    rows.map(([label,stamp,basis],i)=>{
      const status=datasetHealth(label,stamp,stamps);
      return '<div><dt>'+esc(label)+'<small>'+esc(basis)+'</small></dt><dd>'+esc(format(stamp))+(status?'<small style="display:block;color:'+status.color+';font-weight:700">● '+esc(status.label)+'</small>':'')+'</dd></div>';

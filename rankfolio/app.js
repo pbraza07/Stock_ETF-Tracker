@@ -196,7 +196,7 @@ function futureQuoteStamp(q){
  if(q.error)return q.error;
  if(!Number.isFinite(q.price))return schwabCardProblem||'Waiting for Schwab futures quote';
  const source=q.realtime===true?(q.stream?'Schwab stream · Real-time trade':'Schwab · Real-time entitlement'):q.realtime===false?'Schwab · Delayed quote':'Schwab · Entitlement unverified';
- return source+' · '+(Number.isFinite(q.at)?changeTime.format(q.at)+(Date.now()-q.at>120000?' · Quote older than 2 min':''):'Quote timestamp unavailable')+(q.retained?' · Last known Schwab quote':'')+(schwabCardProblem?' · '+schwabCardProblem:'');
+ return source+' · '+(Number.isFinite(q.at)?changeTime.format(q.at)+(Date.now()-q.at>120000?' · Quote older than 2 min':''):'Quote timestamp unavailable')+(q.serverCached?' · Server cached Schwab quote':q.retained?' · Last known Schwab quote':'')+(schwabCardProblem?' · '+schwabCardProblem:'');
 }
 function futureCard(root){
  const q=futureDisplayQuote(root),h=q.history,change=q.previous>0&&Number.isFinite(q.price)?100*(q.price/q.previous-1):null;
@@ -390,7 +390,7 @@ function mergeRestQuote(prior,rest,now=Date.now()){
    delete market.previous;
  }
  const next={...rest,change,market,fundamentals:{...prior?.fundamentals,...Object.fromEntries(Object.entries(rest.fundamentals||{}).filter(([,v])=>v!=null))},
-   retained:false,stream:false,liquidityAt:positiveQuoteValue(rest.market?.bid)&&rest.market?.ask>=rest.market.bid?rest.at:null};
+   retained:false,serverCached:false,stream:false,liquidityAt:positiveQuoteValue(rest.market?.bid)&&rest.market?.ask>=rest.market.bid?rest.at:null};
  if(previous||compatible){market.previous=previous||oldClose;if(rest.contract)next.previous=market.previous;}
  // Preserve a same-session market range if the provider omits it.
  if(sameDay)for(const key of ['low','high'])if(!positiveQuoteValue(next[key])&&positiveQuoteValue(prior[key]))next[key]=prior[key];
@@ -475,7 +475,7 @@ function schwabCardStamp(quote){
  if(!Number.isFinite(quote.at))return 'Schwab · Quote timestamp unavailable';
  const basis=quote.realtime===true?(quote.stream?'Schwab stream · Real-time trade':'Schwab · Real-time entitlement'):quote.realtime===false?'Schwab · Delayed quote':'Schwab · Entitlement unverified';
  return basis+' · '+changeTime.format(quote.at)+(Date.now()-quote.at>120000?' · Quote older than 2 min':'')+
-   (quote.retained?' · Last known Schwab quote':'')+(schwabCardProblem?' · '+schwabCardProblem:'');
+   (quote.serverCached?' · Server cached Schwab quote':quote.retained?' · Last known Schwab quote':'')+(schwabCardProblem?' · '+schwabCardProblem:'');
 }
 function fundamentalResearch(f,symbol){
  const d=data.stocks?.[symbol];if(!d||/financ|real estate/i.test(d.sector||''))return '';
@@ -555,6 +555,38 @@ function renderSchwabCards(symbols){
    hero.innerHTML='<p class="muted">'+esc(schwabCardStamp(quote))+'</p><div class="headline"><div>Schwab price<div class="price">'+
      money(stockPriceReference(selected).price,stockPriceReference(selected).currency)+'</div></div><div>Day change<br>'+pill(pct(quote.change),quote.change)+'</div></div>';
  }
+}
+// Display a server-maintained snapshot as soon as the app resumes; direct
+// Schwab refresh remains independent and always wins at equal timestamps.
+const serverQuoteChecks=new Map();
+let serverQuoteBusy=false,serverQuoteDevice='';
+async function hydrateSchwabCards(symbols){
+ if(serverQuoteBusy||!validSchwabSession(schwabCardSession)||document.hidden)return;
+ const token=schwabCardSession,device=token.split('.')[0];
+ if(serverQuoteDevice!==device){serverQuoteChecks.clear();serverQuoteDevice=device;}
+ const requested=[...symbols].filter(s=>schwabCardEligible(s)&&Date.now()-(serverQuoteChecks.get(s)||0)>=120000).slice(0,50);
+ if(!requested.length)return;
+ serverQuoteBusy=true;
+ for(const s of requested)serverQuoteChecks.set(s,Date.now());
+ try{
+   const response=await fetch(schwabCardsOrigin+'/api/schwab/card-cache',{
+     method:'POST',cache:'no-store',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+     body:JSON.stringify(requested),signal:AbortSignal.timeout(5000)
+   });
+   if(!response.ok)return;
+   const quotes=await response.json();
+   if(!validSchwabSession(schwabCardSession)||schwabCardSession.split('.')[0]!==device)return;
+   const changed=[];
+   for(const symbol of requested){
+     const incoming=quotes?.[symbol],entry=schwabCardPrices.get(symbol),old=entry?.value;
+     if(!validQuoteValue(incoming)||(validQuoteValue(old)&&incoming.at<=old.at))continue;
+     const value=mergeRestQuote(old,incoming);
+     if(!validQuoteValue(value)||value.at!==incoming.at)continue;
+     schwabCardPrices.set(symbol,{value:{...value,retained:true,serverCached:true},checked:entry?.checked||0});
+     changed.push(symbol);
+   }
+   if(changed.length){saveSchwabQuoteCache();renderSchwabCards(changed);}
+ }catch{}finally{serverQuoteBusy=false;}
 }
 async function refreshSchwabCards(symbols){
  if(schwabCardRequest||sectorsOpen||Date.now()<schwabRetryAt)return;
@@ -691,6 +723,7 @@ function scheduleQuotes(){
    if(!data?.api||document.hidden)return;
    const symbols=visibleSymbols();
    if(futuresOpen)for(const root of Object.keys(futureNames))symbols.add('/'+root);
+   hydrateSchwabCards(symbols);
    refreshSchwabCards(symbols);
    for(const symbol of symbols){
      if(pending.size>=4)break;
@@ -699,7 +732,11 @@ function scheduleQuotes(){
  },100);
 }
 $('listPane').querySelector('.scroll').addEventListener('scroll',scheduleQuotes,{passive:true});
-document.addEventListener('visibilitychange',scheduleQuotes);
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden){serverQuoteChecks.clear();for(const entry of schwabCardPrices.values())entry.checked=0;}
+ scheduleQuotes();
+});
+window.addEventListener('pageshow',()=>{serverQuoteChecks.clear();scheduleQuotes();});
 window.addEventListener('resize',scheduleQuotes);
 setInterval(scheduleQuotes,10000);
 function fundRows(sector){
@@ -1478,7 +1515,7 @@ function mergeStreamQuote(previous,row,now=Date.now()){
  const close=previous?.previous??previous?.market?.previous;
  // A new session needs its own REST reference close before calculating a return.
  if(validQuoteValue(previous,now)&&(!positiveQuoteValue(close)||quoteDay(previous.at)!==quoteDay(row.at)))return null;
- const result={...previous,price:row.price,at:row.at,realtime:true,stream:true,retained:false};
+ const result={...previous,price:row.price,at:row.at,realtime:true,stream:true,retained:false,serverCached:false};
  result.change=Number.isFinite(close)&&close>0?100*(row.price/close-1):null;
  if(Number.isFinite(row.quoteAt)&&row.quoteAt<=now+5000&&now-row.quoteAt<=120000&&row.bid>0&&row.ask>=row.bid){
   result.market={...previous?.market,bid:row.bid,ask:row.ask};result.liquidityAt=row.quoteAt;

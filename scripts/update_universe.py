@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import csv
+import io
 import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -63,6 +66,7 @@ def _looks_like_non_stock(name: str) -> bool:
         " warrant", " warrants", " right ", " rights ", " units", " unit ",
         " notes due ", " note due ", " senior notes", " subordinated notes", " subordinated debentures", " exchangeable debentures",
         " preferred stock", " preferred shares", " preferred securities", " preferred depositary", " non-cumulative preferred",
+        " preference shares", " preference stock", " interest in preferred", " interest in a share of preferred", " exchange traded note",
     ]
     return any(p in text for p in phrases)
 
@@ -108,7 +112,38 @@ def fetch_nasdaq() -> pd.DataFrame:
 ALTERNATE_SOURCE = "Yahoo Finance US Stock Screener"
 # BAC PrB is a depositary interest in preferred stock, not common stock.
 # Issuer filing: https://www.sec.gov/Archives/edgar/data/70858/000007085826000353/R1.htm
-VERIFIED_NON_COMMON = {"CCZ", "BAC-PB", "BAC-PE", "BAC-PK", "BAC-PL", "BAC-PM", "BAC-PN", "BAC-PO", "BAC-PP", "BAC-PQ", "BAC-PS", "BML-PG", "BML-PH", "BML-PJ", "BML-PL"}
+VERIFIED_NON_COMMON = {"CCZ", "BAC-PB", "BAC-PE", "BAC-PK", "BAC-PL", "BAC-PM", "BAC-PN", "BAC-PO", "BAC-PP", "BAC-PQ", "BAC-PS", "BML-PG", "BML-PH", "BML-PJ", "BML-PL", "JPM-PC", "JPM-PD", "JPM-PJ", "JPM-PK", "JPM-PL", "JPM-PM"}
+
+# SEC issuer filing https://www.sec.gov/Archives/edgar/data/19617/000001961726000119/jpm-20260421.htm
+# confirms the JPM PR C/D/J/K/L/M depositary preferred classes.
+def directory_non_common():
+    """Use exchange listing names to classify non-common Yahoo screener rows."""
+    excluded = set(VERIFIED_NON_COMMON)
+    for filename in ("nasdaqlisted.txt", "otherlisted.txt"):
+        try:
+            response = requests.get("https://www.nasdaqtrader.com/dynamic/SymDir/"+filename, timeout=15)
+            response.raise_for_status()
+            rows = list(csv.DictReader(io.StringIO(response.text), delimiter="|"))
+            if len(rows) < 500 or not any("File Creation Time" in str(row) for row in rows[-2:]):
+                raise ValueError("Incomplete exchange directory")
+            for row in rows:
+                name = row.get("Security Name") or ""
+                if not (_looks_like_non_stock(name) or row.get("ETF") == "Y" or row.get("Test Issue") == "Y"):
+                    continue
+                for key in ("Symbol", "ACT Symbol", "CQS Symbol", "NASDAQ Symbol", "Nasdaq Symbol"):
+                    raw = (row.get(key) or "").strip()
+                    if not raw:
+                        continue
+                    excluded.add(_symbol(raw))
+                    # Exchange preferred suffixes such as JPMpC, JPM^C or JPM PR C
+                    # become Yahoo's JPM-PC. Apply only to classified instruments.
+                    match = re.fullmatch(r"([A-Z][A-Z0-9]{0,5})(?:p|\^| PR |\.PR\.?|\$|-P?)([A-Z])", raw)
+                    if match:
+                        excluded.add(match[1]+"-P"+match[2])
+        except (requests.RequestException, ValueError, TypeError) as exc:
+            print(f"Exchange directory {filename} unavailable: {type(exc).__name__}; using verified issuer exclusions")
+    return excluded
+
 
 def fetch_alternate_universe(existing: pd.DataFrame, prior_symbols: set[str]) -> pd.DataFrame:
     """Verify a complete current US-listed equity screen, never restamp cached rows."""
@@ -134,12 +169,13 @@ def fetch_alternate_universe(existing: pd.DataFrame, prior_symbols: set[str]) ->
     if len(rows) != expected or len({r.get("symbol") for r in rows}) != expected:
         raise RuntimeError("Alternate screener coverage or pagination mismatch")
     previous = _map(existing)
+    excluded = directory_non_common()
     result = []
     for row in rows:
         symbol = _symbol(row.get("symbol") or "")
         prior = previous.get(symbol, {})
         name = row.get("longName") or row.get("shortName") or prior.get("Name") or symbol
-        if symbol in VERIFIED_NON_COMMON or _looks_like_non_stock(name):
+        if symbol in excluded or _looks_like_non_stock(name) or row.get("quoteType") in {"ETF", "MUTUALFUND", "BOND", "INDEX", "OPTION", "FUTURE"}:
             continue
         cap = _parse_market_cap(row.get("marketCap"))
         if symbol and (row.get("currency") != "USD" or row.get("quoteType") != "EQUITY" or cap is None):
@@ -172,13 +208,13 @@ def fetch_alternate_universe(existing: pd.DataFrame, prior_symbols: set[str]) ->
         raise RuntimeError("Alternate screener failed prior-universe coverage comparison")
     # Independently check removals so an omitted qualifying stock cannot silently disappear.
     for symbol in sorted(prior_symbols - current):
-        if symbol in VERIFIED_NON_COMMON:
+        if symbol in excluded:
             continue
         info = yf.Ticker(symbol).get_info()
         if _symbol(info.get("symbol", "")) != symbol:
             raise RuntimeError(f"Could not verify alternate removal identity of {symbol}")
         name = info.get("longName") or info.get("shortName") or previous.get(symbol, {}).get("Name", "")
-        if symbol in VERIFIED_NON_COMMON or _looks_like_non_stock(name) or info.get("quoteType") in {"ETF", "MUTUALFUND", "BOND", "INDEX", "OPTION", "FUTURE"}:
+        if symbol in excluded or _looks_like_non_stock(name) or info.get("quoteType") in {"ETF", "MUTUALFUND", "BOND", "INDEX", "OPTION", "FUTURE"}:
             continue
         cap = _parse_market_cap(info.get("marketCap"))
         if info.get("currency") != "USD" or cap is None:
@@ -423,7 +459,14 @@ def main() -> None:
                 time.sleep(5 * attempt)
     else:
         try:
-            stocks = fetch_alternate_universe(existing, prior_stock_symbols)
+            for alternate_attempt in range(2):
+                try:
+                    stocks = fetch_alternate_universe(existing, prior_stock_symbols)
+                    break
+                except Exception:
+                    if alternate_attempt:
+                        raise
+                    time.sleep(3)
             universe_source = ALTERNATE_SOURCE
             print("::warning::Nasdaq unavailable; verified alternate stock membership. Prior analyst ratings retain original timestamps.")
         except Exception as alternate_error:

@@ -49,6 +49,23 @@ for attempt in $(seq 1 "$MAX_ATTEMPTS"); do
   # Restore only the generated MarketScope files on top of the newest code.
   for file in "${FILES[@]}"; do
     mkdir -p "$(dirname "$file")"
+    if [[ "$file" =~ ^data/(default_universe.csv|universe_metadata.json|universe_change_history.json)$ && -f "$TEMP_DIR/data/universe_metadata.json" && -f data/universe_metadata.json ]]; then
+      if ! python - "$TEMP_DIR/data/universe_metadata.json" data/universe_metadata.json <<'PYCODE'
+import json,sys
+from datetime import datetime,timezone
+def key(path):
+    d=json.load(open(path))
+    def date(k):
+        try:return datetime.fromisoformat(d[k])
+        except (ValueError,KeyError,TypeError):return datetime.min.replace(tzinfo=timezone.utc)
+    return date("refreshed_at_et"),date("last_attempt_at_et")
+sys.exit(0 if key(sys.argv[1]) >= key(sys.argv[2]) else 1)
+PYCODE
+      then
+        echo "Keeping newer verified universe file: $file"
+        continue
+      fi
+    fi
     cp -p "$TEMP_DIR/$file" "$file"
   done
 
