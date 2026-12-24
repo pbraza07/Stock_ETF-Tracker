@@ -8,6 +8,7 @@ from routing_inbox import READY
 from schwab_live_view import number,provider,trades,daily_history,SYMBOL
 from routing_profit import EASTERN,profit_exit_plan,one_percent_profit_plan
 from v3_forward import encoded,quote_score
+from ath_guard import grade,evidence
 
 FEED='https://raw.githubusercontent.com/pbraza07/Stock_ETF-Tracker/refs/heads/main/data/v4-forward.json'
 UNIVERSE=set('AAPL MSFT NVDA AMD AVGO ORCL CRM CSCO INTC QCOM AMZN TSLA HD MCD NKE SBUX GOOGL META NFLX DIS JPM BAC GS MS V MA JNJ LLY PFE MRK UNH ABBV XOM CVX WMT KO PEP COST CAT GE'.split())
@@ -58,7 +59,10 @@ def verify(get,v,regular):
     if not current_ask(lambda *args:{s:data},s,signal):return
     at=int(time.time())
     plan=profit_exit_plan(ask,at,v['level'],prior,daily_only=True) or {}
-    signal.update(publishedAt=at,reference=ask,quoteAt=stamp,entryAt=(at//300+1)*300,
+    scores=v.get('technicalScores') or {}
+    guard=dict(version=1,day=today.isoformat(),asOf=at,priorHigh=ceiling,
+               technicalGrade=grade(scores,'V4'))
+    signal.update(athGuard=guard,scores=scores,publishedAt=at,reference=ask,quoteAt=stamp,entryAt=(at//300+1)*300,
         profitStrategy='daily',profitExitPrice=plan.get('profitExitPrice') or one_percent_profit_plan(ask)['profitExitPrice'])
     return signal
 
@@ -91,7 +95,7 @@ def replay(owner,get,now,aliases):
         data=encoded(result)
         sid=encoded(result['signalId'])
         sql(f"""UPDATE rankfolio.v4_paper_signal SET outcome=convert_from(decode('{data}','hex'),'UTF8')::jsonb,
-            closed_at=CASE WHEN {( 'TRUE' if result.get('exitAt') else 'FALSE')} THEN now() ELSE NULL END
+            closed_at=CASE WHEN {( 'TRUE' if result.get('exitAt') or result.get('blocked') else 'FALSE')} THEN now() ELSE NULL END
             WHERE owner_id='{owner}' AND signal_id=(convert_from(decode('{sid}','hex'),'UTF8')::jsonb #>> '{{}}')
               AND closed_at IS NULL;""")
 
@@ -136,3 +140,4 @@ def run(chart):
                 except Exception as exc:print('V4 scan failed:',type(exc).__name__,flush=True)
         except Exception as exc:print('V4 worker failed:',type(exc).__name__,flush=True)
         time.sleep(45)
+

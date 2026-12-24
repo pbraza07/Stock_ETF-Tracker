@@ -15,8 +15,13 @@ class Adaptive(unittest.TestCase):
     def scan(self,bid=99.99,delay=0):
         q=dict(realtime=True,quote=dict(bidPrice=bid,askPrice=bid+.01,lastPrice=bid,
                  netChange=1,quoteTime=(self.now-delay)*1000))
-        a.advance(self.state,self.cfg,self.session,self.feed,{},dict(ABC=q),self.now)
+        a.advance(self.state,self.cfg,self.session,self.feed,{},dict(ABC=q),self.now,lambda *args:True)
         self.state=json.loads(json.dumps(self.state))
+    def test_ath_guard_denial(self):
+        q=dict(realtime=True,quote=dict(bidPrice=99.99,askPrice=100,lastPrice=100,netChange=1,quoteTime=self.now*1000))
+        a.advance(self.state,self.cfg,self.session,self.feed,{},dict(ABC=q),self.now,lambda *args:False)
+        self.assertFalse(self.state['positions'])
+        self.assertIn('above 85',self.state['watch'][0]['reason'])
     def test_restart_duplicate_exit(self):
         self.scan()
         p=self.state['positions']['ABC']
@@ -64,4 +69,5 @@ class Adaptive(unittest.TestCase):
             self.assertIn('NULL,NULL,True,NULL)',query)
             self.assertIn('WHEN TRUE THEN excluded.v41_sim',query)
 if __name__=='__main__':unittest.main()
+
 

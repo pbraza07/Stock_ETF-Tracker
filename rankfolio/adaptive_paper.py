@@ -7,7 +7,8 @@ from order_worker import read, rows, quote_grant
 from routing_profit import EASTERN
 from schwab_live_view import provider
 from schwab_orders import market_buy_order, limit_order
-from v3_forward import quote_score, encoded
+from v3_forward import quote_score, encoded, FEED as SCORE_FEED
+from ath_guard import prior_high,permitted,current_grade
 
 FEED='https://raw.githubusercontent.com/pbraza07/Stock_ETF-Tracker/rankfolio-adaptive/adaptive.json'
 
@@ -23,7 +24,16 @@ def prices(data,now):
     if not q or not 0<=now-q[2]/1000<=30:return
     return data['quote']['bidPrice'],q[1]
 
-def advance(state,cfg,session,feed,catalog,quotes,now):
+def adaptive_entry_gate(chart,symbol,price,now):
+    day=datetime.fromtimestamp(now,EASTERN).date()
+    high=prior_high(chart,symbol,day)
+    if permitted(price,high,None):return True
+    try:
+        readings=read(SCORE_FEED+'?minute='+str(int(now//60))).get(symbol,{})
+        return permitted(price,high,current_grade(readings,now))
+    except (OSError,KeyError,TypeError,ValueError):return False
+
+def advance(state,cfg,session,feed,catalog,quotes,now,entry_guard=None):
     if not session['start']<=now<session['end']:return
     slot=now//900
     day=datetime.fromtimestamp(now,EASTERN).date().isoformat()
@@ -72,6 +82,8 @@ def advance(state,cfg,session,feed,catalog,quotes,now):
         raw=quotes[s.replace('-','/')]['quote']
         if (ask-bid)/ask>.0025 or raw.get('netChange',0)<=0 or raw['lastPrice']<bid:
             record('Spread or momentum');continue
+        if entry_guard is None or not entry_guard(s,max(ask,raw['lastPrice']),now):
+            record('All-time-high technical grade not verified above 85');continue
         qty=cfg['shares'] if cfg['sizing_mode']=='shares' else int(Decimal(str(cfg['dollars']))//Decimal(str(ask)))
         if qty<1 or len(positions)>=10:
             record('Sizing or capacity');continue
@@ -83,7 +95,7 @@ def advance(state,cfg,session,feed,catalog,quotes,now):
         state['entered'].append(s)
         record('Simulated at ask')
 
-def tick(cfg,session,feed,catalog,now):
+def tick(cfg,session,feed,catalog,now,chart):
     owner=cfg['owner_id']
     if not re.fullmatch('[a-f0-9]{64}',owner):return
     state=cfg['state']
@@ -98,7 +110,7 @@ def tick(cfg,session,feed,catalog,now):
         quotes=provider(token)('/marketdata/v1/quotes',dict(symbols=','.join(sorted(x.replace('-','/') for x in symbols)),fields='quote'))
     now=int(time.time())
     if now//900!=cfg['bucket']:return
-    advance(state,cfg,session,feed,catalog,quotes,now)
+    advance(state,cfg,session,feed,catalog,quotes,now,lambda s,p,t:adaptive_entry_gate(chart,s,p,t))
     # Optimistic revision check prevents concurrent workers overwriting a fill.
     payload=encoded(state)
     revision=int(cfg['revision'])
@@ -132,7 +144,8 @@ def run(chart):
                             except Exception:print('V4.1 research unavailable',flush=True)
                             cache=now//900
                         for cfg in configs:
-                            try:tick(dict(cfg,bucket=now//900),session,feed,catalog,now)
+                            try:tick(dict(cfg,bucket=now//900),session,feed,catalog,now,chart)
                             except Exception as exc:print('V4.1 paper scan:',type(exc).__name__,flush=True)
         except Exception as exc:print('V4.1 worker:',type(exc).__name__,flush=True)
         time.sleep(60)
+

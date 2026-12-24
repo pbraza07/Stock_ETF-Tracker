@@ -9,6 +9,7 @@ from urllib.request import Request
 from broker_settings import sql
 from order_worker import rows, read, quote_grant
 from routing_inbox import READY
+from ath_guard import current_grade, evidence, permitted
 from schwab_live_view import number, provider, trades, SYMBOL
 
 FEED = 'https://raw.githubusercontent.com/pbraza07/Stock_ETF-Tracker/refs/heads/rankfolio-signals/scorecards.json'
@@ -122,7 +123,7 @@ def replay(owner,get,now,aliases):
         data=encoded(result)
         sid=encoded(result['signalId'])
         sql(f"""UPDATE rankfolio.v3_paper_signal SET outcome=convert_from(decode('{data}','hex'),'UTF8')::jsonb,
-            closed_at=CASE WHEN {( 'TRUE' if result.get('exitAt') else 'FALSE')} THEN now() ELSE NULL END
+            closed_at=CASE WHEN {( 'TRUE' if result.get('exitAt') or result.get('blocked') else 'FALSE')} THEN now() ELSE NULL END
             WHERE owner_id='{owner}' AND signal_id=(convert_from(decode('{sid}','hex'),'UTF8')::jsonb #>> '{{}}')
               AND closed_at IS NULL;""")
 
@@ -135,7 +136,9 @@ def paper_report(owner):
         ORDER BY (payload->>'publishedAt')::bigint DESC""")]
 
 
-def scan(owner,get,readings,catalog,now,regular):
+def scan(owner,get,readings,catalog,now,regular,chart=None):
+    if chart is None:
+        from quotes import chart
     candidates=[]
     eligible=[]
     for symbol,reading in readings.items():
@@ -156,7 +159,13 @@ def scan(owner,get,readings,catalog,now,regular):
             if not verified:
                 continue
             score,ask,qt=verified
-            candidates.append(dict(symbol=symbol,sector=catalog[symbol].get('sector'),barAt=bar,
+            context=readings[symbol]['15M']['entry']
+            high=(context.get('athGuard') or {}).get('priorHigh')
+            guard=evidence(chart,symbol,stamp,current_grade(readings[symbol],stamp),ask,high)
+            if not permitted(ask,guard['priorHigh'],guard['technicalGrade']):
+                # Advance below threshold so a later qualifying bar can cross.
+                score=0
+            candidates.append(dict(athGuard=guard,symbol=symbol,sector=catalog[symbol].get('sector'),barAt=bar,
                 baseScore=base,score=score,scores={f:readings[symbol][f]['score'] for f in WEIGHTS},quoteAt=qt,publishedAt=stamp,entryAt=(stamp//300+1)*300,
                 entryRules=RULE,invalidation=level,profitStrategy='daily',nearHighExit=True,
                 profitExitPrice=ask*1.01,reference=ask))
@@ -197,7 +206,7 @@ def run(chart):
                         _,token=quote_grant(owner)
                         get=provider(token)
                         if c['scanning'] and readings:
-                            scan(owner,get,readings,catalog,now,regular)
+                            scan(owner,get,readings,catalog,now,regular,chart)
                         if c['replay'] and now//60%5==0:
                             replay(owner,get,now,aliases)
                     except Exception as error:
@@ -205,3 +214,4 @@ def run(chart):
         except Exception as error:
             print('V3 scan failed: '+type(error).__name__,flush=True)
         time.sleep(45)
+

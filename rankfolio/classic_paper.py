@@ -20,7 +20,7 @@ def candidate(p,c,session,now,catalog):
     if not session['start']<=stamp<entry<session['end']:return
     return dict(id=v+'-paper/'+p['id'],cohort=v+'-paper',entryRules=p['entryRules'],
         publishedAt=stamp,barAt=stamp,symbol=symbol,sector=sector,scores=p.get('scores',{}),
-        entryAt=entry,profitStrategy='daily',nearHighExit=True,invalidation=p['invalidation'],status='open')
+        athGuard=p.get('athGuard'),entryAt=entry,profitStrategy='daily',nearHighExit=True,invalidation=p['invalidation'],status='open')
 
 def stage(owner,p):
     v=p['cohort'][:2]
@@ -42,10 +42,10 @@ def replay(owner,now):
     if not records:return
     _,token=quote_grant(owner)
     for result in trades(provider(token),[r['payload'] for r in records],now*1000,{}):
-        if result.get('partial') or result.get('unavailable') or not result.get('entry'):continue
+        if result.get('partial') or result.get('unavailable') or not (result.get('entry') or result.get('blocked')):continue
         sql(f"""WITH src AS (SELECT convert_from(decode('{encoded(result)}','hex'),'UTF8')::jsonb j)
             UPDATE rankfolio.classic_paper SET outcome=j,
-            closed_at=CASE WHEN j->>'exitAt' IS NOT NULL THEN now() END
+            closed_at=CASE WHEN j->>'exitAt' IS NOT NULL OR j->>'blocked'='true' THEN now() END
             FROM src WHERE owner_id='{owner}' AND signal_id=j->>'signalId' AND closed_at IS NULL
             AND (outcome IS NULL OR j->>'exitAt' IS NOT NULL OR
                 coalesce((j->>'markAt')::bigint,0)>=coalesce((outcome->>'markAt')::bigint,0));""")
@@ -79,3 +79,4 @@ def run(chart):
                             if p:stage(owner,p)
         except Exception as e:print('Classic paper scan:',type(e).__name__,flush=True)
         time.sleep(60)
+

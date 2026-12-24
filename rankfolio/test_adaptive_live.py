@@ -83,7 +83,7 @@ class TestLive(unittest.TestCase):
         quote=dict(realtime=True,quote=dict(bidPrice=99.99,askPrice=100,lastPrice=100,netChange=1,quoteTime=now*1000))
         self.account_state.return_value=dict(currentBalances=dict(cashAvailableForTrading=150))
         chart=lambda *args:dict(meta=dict(currentTradingPeriod=dict(regular=session)))
-        with patch.object(a.time,'time',return_value=now),patch.object(a,'read',return_value=feed),patch.object(a,'categories',return_value={}),patch.object(a,'provider',return_value=lambda *args:dict(ABC=quote)):
+        with patch.object(a.time,'time',return_value=now),patch.object(a,'read',return_value=feed),patch.object(a,'categories',return_value={}),patch.object(a,'provider',return_value=lambda *args:dict(ABC=quote)),patch.object(a,'adaptive_entry_gate',return_value=True) as gate:
             feed['missing']=['x']
             a.enter(cfg,self.b,chart,[])
             self.submit.assert_not_called()
@@ -92,8 +92,13 @@ class TestLive(unittest.TestCase):
             a.enter(cfg,self.b,chart,[])
             self.submit.assert_not_called()
             self.allow_entry.return_value=True
+            gate.return_value=False
+            a.enter(cfg,self.b,chart,[])
+            self.submit.assert_not_called()
+            gate.return_value=True
             a.enter(cfg,self.b,chart,[])
             self.submit.assert_called_once()
             self.sql.return_value=''
             a.enter(cfg,self.b,chart,[])
             self.submit.assert_called_once()
+

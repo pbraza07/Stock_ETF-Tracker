@@ -7,7 +7,7 @@ from broker_settings import sql
 from sale_guard import allow_entry, record_sale
 from routing_profit import EASTERN
 from schwab_orders import limit_order
-from adaptive_paper import eligible, prices, FEED
+from adaptive_paper import eligible, prices, FEED, adaptive_entry_gate
 from schwab_live_view import provider
 from order_worker import account_state, position, categories, read
 
@@ -145,6 +145,8 @@ def enter(c,broker,chart,working):
         if not pair:continue
         bid,ask=pair
         if ask<1 or (ask-bid)/ask>.0025 or data['quote'].get('netChange',0)<=0 or data['quote']['lastPrice']<bid:continue
+        if not adaptive_entry_gate(chart,s,max(ask,data['quote']['lastPrice']),time.time()):
+            print(f'RankFolio ATH guard blocked {s} V4.1',flush=True);continue
         price=Decimal(limit_order(s,'BUY',1,ask)['price'])
         qty=c['shares'] if c['sizing_mode']=='shares' else int(Decimal(str(c['dollars']))//price)
         bal=account['currentBalances']
@@ -172,3 +174,4 @@ def enter(c,broker,chart,working):
         oid=submit(broker,body)
         sql(f"UPDATE rankfolio.routing_intent SET broker_order_id='{oid}' WHERE id={int(rid)};")
         return
+

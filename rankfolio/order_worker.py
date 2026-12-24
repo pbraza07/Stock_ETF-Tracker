@@ -16,6 +16,7 @@ from broker_settings import digest, seal, sql
 from routing_inbox import READY
 from routing_profit import EASTERN, one_percent_profit_plan, profit_exit_plan
 from routing_submission import submit_selected_entry
+from ath_guard import entry_gate
 from schwab_orders import EquityOrders, NoRedirect, account_http_detail, limit_order, read_linked_account
 
 transport = build_opener(NoRedirect())
@@ -290,7 +291,20 @@ def cycle(c,broker,chart):
         if row['cohort']=='v4-live':
             ask=current_ask(get,symbol,signal)
             if not ask or Decimal(str(ask))>price:continue
-        if submit_selected_entry(owner,signal['id'],row['cohort'],symbol,sector,qty,price,broker,exit_price):
+        # Independent last-mile check using a fresh Schwab quote, not the
+        # scanner's trigger price. Never changes existing orders or exits.
+        from schwab_live_view import provider
+        from v3_forward import quote_score
+        key=symbol.replace('-','/')
+        data=provider(broker.access_token)('/marketdata/v1/quotes',{'symbols':key,'fields':'quote'}).get(key) or {}
+        stamp=time.time()
+        verified=quote_score(data,stamp,0)
+        version={'v1-live':'V1','live':'V2','v3-live':'V3','v4-live':'V4'}[row['cohort']]
+        if (not verified or not entry_gate(chart,symbol,max(float(price),verified[1],data['quote']['lastPrice']),stamp,signal,version)
+                or time.time()-verified[2]/1000>120):
+            print(f'RankFolio ATH guard blocked {symbol} {version}: record-high grade or quote verification',flush=True)
+            continue
+        if submit_selected_entry(owner,signal['id'],row['cohort'],symbol,sector,qty,price,broker,exit_price,ath_verified=True):
             remaining -= price*qty
             active_symbols.add(symbol)
 
@@ -333,5 +347,6 @@ def run(chart):
         except Exception as error:
             print(f'Worker polling failed: {type(error).__name__}',flush=True)
         READY.wait(30)
+
 
 

@@ -28,6 +28,7 @@ def stage_ledger(ledger, now=None):
         statuses = V2_PAPER_STATUSES if rule == 'six-frame-v2' else PAPER_STATUSES
         if (rule in RULES.get(cohort, ())
                 and not row.get('modeledReplay')
+                and not str(row.get('reason','')).startswith('All-time-high entry requires')
                 and type(stamp) is int and 0 <= now - stamp <= 900
                 and row.get('status') in statuses and row.get('id')):
             records.append(row)
@@ -57,3 +58,4 @@ def stage(now=None):
 
 if __name__ == '__main__':
     print(f'New scanner signals staged: {stage()}')
+

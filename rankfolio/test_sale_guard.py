@@ -40,10 +40,10 @@ class SaleDay(unittest.TestCase):
         broker=Mock()
         for cohort in ['live','v1-live','v3-live','v4-live']:
             with patch.object(r,'allow_entry',return_value=False),patch.object(r,'sql') as db:
-                self.assertIsNone(r.submit_selected_entry(owner,'any',cohort,'SHOP','Tech',1,10,broker,11))
+                self.assertIsNone(r.submit_selected_entry(owner,'any',cohort,'SHOP','Tech',1,10,broker,11,ath_verified=True))
                 db.assert_not_called()
             with patch.object(r,'allow_entry',return_value=True),patch.object(r,'sql',return_value='') as db:
-                r.submit_selected_entry(owner,'any',cohort,'SHOP','Tech',1,10,broker,11)
+                r.submit_selected_entry(owner,'any',cohort,'SHOP','Tech',1,10,broker,11,ath_verified=True)
                 self.assertIn('rankfolio.sale_days',db.call_args.args[0])
                 self.assertIn('America/New_York',db.call_args.args[0])
         broker.submit.assert_not_called()
@@ -54,3 +54,4 @@ class SaleDay(unittest.TestCase):
         p.advance(state,dict(paper=False),dict(start=ts-3600,end=ts+7200),{},{},dict(ABC=q),ts)
         self.assertIn('ABC',state['entered'])
         self.assertEqual(state['positions'],{})
+

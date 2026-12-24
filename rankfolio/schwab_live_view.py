@@ -15,6 +15,7 @@ from urllib.parse import parse_qs,urlsplit,quote,urlencode
 from urllib.request import Request
 
 from broker_settings import PATH as SETTINGS_PATH, identity, sql
+from ath_guard import signal_allowed
 from routing_profit import high_target, COST_PER_SIDE, one_percent_profit_plan, profit_exit_plan
 from schwab_market_check import (BASE, EASTERN, AuthorizationUnavailable, account_details,
                                  authorized_grant, tracked_symbols)
@@ -115,6 +116,9 @@ def model(row, bars, daily, *, partial=False):
     if entered not in prices or entered <= row['publishedAt']:
         return dict(output, reason='entry-bar')
     entry = prices[entered][0]
+    if row.get('athGuard') and not signal_allowed(row,entry,entered,
+            {'v1-paper':'V1','v2-paper':'V2','v3-paper':'V3','v4-paper':'V4','v1-live':'V1','live':'V2','comparison':'V2'}.get(row['cohort'],'V2')):
+        return dict(output,reason='All-time-high entry requires technical grade above 85',blocked=True)
     output.update(entry=entry, entryAt=entered)
     if row['cohort'] in ('v1-paper','v2-paper','v3-paper','v4-paper'):
         observed=[(stamp,prices[1]) for stamp,prices in bars if stamp>=entered]
@@ -445,4 +449,5 @@ def handle(handler):
         return send_json(handler,503,{'error':'Schwab data is unavailable. Check your connection in Trading settings.'})
     finally:
         POLL_LIMIT.release()
+
 

@@ -33,7 +33,7 @@ class TestV4(unittest.TestCase):
     def test_no_reservation_no_order(self):
         broker=Mock()
         with patch.object(route,'allow_entry',return_value=True),patch.object(route,'sql',return_value='') as db:
-            route.submit_selected_entry('a'*64,'test','v4-live','GE','Industrials',1,100,broker,102)
+            route.submit_selected_entry('a'*64,'test','v4-live','GE','Industrials',1,100,broker,102,ath_verified=True)
             broker.submit.assert_not_called()
             query=db.call_args.args[0]
             for gate in ['v4_live_enabled_at IS NOT NULL','enabled_at IS NOT NULL','ownerId','v4-precision-1','ON CONFLICT DO NOTHING']:
@@ -44,3 +44,4 @@ class TestV4(unittest.TestCase):
             d=card.snapshot('a'*64)
             self.assertFalse(d['rows'])
             self.assertEqual(d['v4']['rows'][0]['cohort'],'v4-paper')
+

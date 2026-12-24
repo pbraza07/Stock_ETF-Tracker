@@ -9,13 +9,14 @@ from sale_guard import allow_entry
 from schwab_orders import ReconciliationRequired, limit_order
 
 
-def submit_selected_entry(owner, signal_id, cohort, symbol, sector, quantity, price, broker, exit_price):
+def submit_selected_entry(owner, signal_id, cohort, symbol, sector, quantity, price, broker, exit_price, *, ath_verified=False):
     """Called after account, open-position, buying-power and exit-plan checks."""
     if not re.fullmatch('[0-9a-f]{64}', owner):
         raise ValueError('Invalid owner')
     order = limit_order(symbol, 'BUY', quantity, price)
     if cohort not in ('live', 'v1-live', 'v3-live', 'v4-live'):
         raise ValueError('Invalid signal cohort')
+    if ath_verified is not True:return None
     version = {'live':'V2','v1-live':'V1','v3-live':'V3','v4-live':'V4'}[cohort]
     # Values are encoded as JSON to keep untrusted identifiers out of SQL syntax.
     limit_price = Decimal(order['price'])
@@ -72,5 +73,6 @@ def submit_selected_entry(owner, signal_id, cohort, symbol, sector, quantity, pr
         raise ReconciliationRequired('Reservation requires reconciliation')
     print(f'Schwab accepted {symbol} buy in {monotonic()-started:.2f}s after reservation',flush=True)
     return broker_id
+
 
 

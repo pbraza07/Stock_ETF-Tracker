@@ -7,6 +7,7 @@ from order_worker import rows,read,quote_grant
 from schwab_live_view import provider,valid_bars,net_return
 from v3_forward import encoded
 from v4_schwab import verify
+from ath_guard import permitted
 from routing_profit import EASTERN
 import push_registry as push
 
@@ -41,7 +42,7 @@ def open_paper(owner,get,d,c):
     if not (0<bid<=ask and 200*(ask-bid)/(ask+bid)<=.15 and 0<=time.time()-a['quoteTime']/1000<=15
             and ask==j['reference'] and fresh(d,now) and now<j['cutoff']):return
     payload=encoded(dict(symbol=s,setup=c['setup'],bar=d['bar'],score=c['p'],published=now,
-                         entryAt=(now//300+1)*300,expiry=d['expiry']))
+                         entryAt=(now//300+1)*300,expiry=d['expiry'],athGuard=j.get('athGuard')))
     sql(f"""INSERT INTO rankfolio.independent_paper(owner_id,symbol,bar,payload)
         SELECT owner_id,'{s}',{int(d['bar'])},convert_from(decode('{payload}','hex'),'UTF8')::jsonb
         FROM rankfolio.trading_settings WHERE owner_id='{owner}' AND NOT EXISTS(SELECT 1 FROM rankfolio.paper_sales_today ps WHERE ps.owner_id='{owner}' AND ps.ticker=translate('{s}','-/','..')) AND v4_sim_enabled_at<to_timestamp({int(d['bar'])})
@@ -52,6 +53,9 @@ def outcome(p,raw,now):
     lows={v['datetime']//1000:v['low'] for v in raw.get('candles',[]) if v.get('datetime') and v.get('low')}
     if p['entryAt'] not in valid:return dict(status='Pending')
     start=valid[p['entryAt']][0]
+    guard=p.get('athGuard')
+    if guard and not permitted(start,guard.get('priorHigh'),guard.get('technicalGrade') if 0<=p['entryAt']-guard.get('asOf',0)<=900 else None):
+        return dict(status='Filtered',reason='All-time-high technical grade must exceed 85')
     target=start*1.01*1.0005/.9995
     stop=start*.985
     prev=None
@@ -81,7 +85,7 @@ def track(owner,get,now):
         result=outcome(p,raw,now)
         blob=encoded(result)
         sql(f"""UPDATE rankfolio.independent_paper SET outcome=convert_from(decode('{blob}','hex'),'UTF8')::jsonb,
-            closed={'TRUE' if result['status']=='Closed' else 'FALSE'}
+            closed={'TRUE' if result['status'] in ('Closed','Filtered') else 'FALSE'}
             WHERE owner_id='{owner}' AND symbol='{p['symbol']}' AND bar={int(p['bar'])} AND NOT closed""")
 
 def run():
@@ -110,3 +114,4 @@ def run():
                     except Exception as e:print('Independent paper:',type(e).__name__,flush=True)
         except Exception as e:print('Independent worker:',type(e).__name__,flush=True)
         time.sleep(45)
+
