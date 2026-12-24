@@ -290,3 +290,5 @@ button.entryBadge::after{content:'›';padding-left:5px;font-size:.9rem}
 .performanceTiles button:disabled{cursor:default;opacity:.72}
 
 .independentV4{margin:18px 0;padding:16px;border:1px solid #609c99;border-radius:16px;overflow-wrap:anywhere}.independentV4 h3{margin:0 0 6px}.independentV4 summary{padding:10px 0;cursor:pointer}.independentV4 details{border-top:1px solid #748a973d}.independentV4 h4{margin:15px 0 4px}.independentV4 p{margin:9px 0}.independentV4 label{display:block;padding:10px 0;font-weight:600}
+
+.rf-option-toolbar{position:sticky;top:-16px;z-index:3;background:Canvas;color:CanvasText;margin:-16px -16px 0;padding:12px 16px 8px;border-bottom:1px solid #83969b}.rf-option-toolbar p{margin:4px 0 0}.rf-option-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}.rf-option-toolbar h2{min-width:0;font-size:1rem;overflow-wrap:anywhere}.rf-option-actions button{min-height:40px;white-space:nowrap;padding:7px 9px;font-size:.86rem}.rf-option-actions [data-option-refresh]{font-weight:700;border:1px solid #4b9f9b}.rf-option-reason{color:CanvasText;opacity:.8}

@@ -14,3 +14,12 @@ assert.equal(ctx.optionMetrics({...put,iv:null},100,chain,now).probability,null)
 assert.equal(ctx.optionMetrics({...put,ask:1},100,chain,now),null);
 assert.equal(ctx.optionMetrics({...put,strike:105},100,chain,now),null);
 console.log('Options calculation tests passed');
+
+assert.ok(ctx.optionMetrics({...put,at:now-180000},100,chain,now).issues.some(x=>x.includes('Contract quote')));
+assert.ok(ctx.optionMetrics(put,100,{...chain,referenceFresh:false},now).issues.some(x=>x.includes('Underlying')));
+const referenceCtx=vm.createContext({Number,Date,schwabCard:()=>({price:99,at:now-180000,retained:true,realtime:true})});
+vm.runInContext(code.slice(code.indexOf('function optionFresh('),code.indexOf('function optionNormal('))+code.slice(code.indexOf('function optionReference('),code.indexOf('function showOptionResearch(')),referenceCtx);
+const ref=referenceCtx.optionReference({underlying:100,underlyingAt:now,realtime:true},'ABC',now);
+assert.equal(ref.spot,100);assert.equal(ref.fresh,true);
+assert.ok(code.includes('refresh:manual'));assert.ok(code.includes('Refresh ranks'));assert.ok(code.includes('loadOptionResearch(false,true)'));
+console.log('Options rank refresh and stale-reference tests passed');
