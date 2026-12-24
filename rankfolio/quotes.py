@@ -166,7 +166,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_OPTIONS(self):
-        if self.path in ('/api/schwab/card-quotes','/api/schwab/option-research','/api/schwab/stream-live','/api/schwab/history-research','/api/schwab/v3-scorecard','/api/schwab/saved-settings'):
+        if self.path in ('/api/schwab/card-quotes','/api/schwab/card-cache','/api/schwab/option-research','/api/schwab/stream-live','/api/schwab/history-research','/api/schwab/v3-scorecard','/api/schwab/saved-settings'):
             from schwab_card_quotes import ORIGIN, reply
             return reply(self,204 if self.headers.get('Origin')==ORIGIN else 403)
         self.send_response(204)
@@ -191,9 +191,9 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == '/api/schwab/option-research':
             from schwab_option_research import request_options
             return request_options(self)
-        if self.path == '/api/schwab/card-quotes':
+        if self.path in ('/api/schwab/card-quotes','/api/schwab/card-cache'):
             from schwab_card_quotes import snapshot
-            return snapshot(self)
+            return snapshot(self,cache_only=self.path.endswith('/card-cache'))
         if self.path == broker_settings.PATH:
             return broker_settings.dashboard(self)
         if self.path=='/api/schwab/callback':
@@ -395,6 +395,8 @@ def stage_scanner_signals():
 if __name__=='__main__':
     initialize_execution_store()
     if os.environ.get('DATABASE_URL'):
+        from schwab_quote_cache import run as cache_run
+        threading.Thread(target=cache_run,daemon=True).start()
         from classic_paper import run as classic_run
         threading.Thread(target=classic_run,args=(chart,),daemon=True).start()
         from adaptive_paper import run as adaptive_run

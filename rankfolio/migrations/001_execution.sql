@@ -162,3 +162,11 @@ COMMIT;
 
 
 
+
+-- Read-only quotes, scoped to the same authorized owner as the broker grant.
+CREATE TABLE IF NOT EXISTS rankfolio.schwab_quote_cache (
+    owner_id text NOT NULL REFERENCES rankfolio.broker_connection(owner_id) ON DELETE CASCADE,
+    symbol text NOT NULL, quote jsonb NOT NULL, source_ms bigint NOT NULL,
+    observed_at timestamptz NOT NULL, requested_at timestamptz,
+    PRIMARY KEY(owner_id,symbol)
+);

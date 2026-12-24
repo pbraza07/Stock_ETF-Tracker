@@ -167,7 +167,7 @@ def future_quotes(get, symbols):
     return output
 
 
-def snapshot(handler):
+def snapshot(handler, *, cache_only=False):
     if handler.headers.get('Origin') != ORIGIN:
         return reply(handler,403,{'error':'Quote origin rejected'})
     authorization = handler.headers.get('Authorization','')
@@ -184,6 +184,9 @@ def snapshot(handler):
         if (not isinstance(symbols,list) or not 1<=len(symbols)<=50 or
                 any(not isinstance(item,str) or (item not in FUTURES and not STOCK.fullmatch(item)) for item in symbols)):
             return reply(handler,400,{'error':'Invalid stock symbols'})
+        if cache_only:
+            from schwab_quote_cache import read_cache
+            return reply(handler,200,read_cache(owner,symbols))
         try:
             _, access_token = authorized_grant(owner)
         except AuthorizationUnavailable:
@@ -202,6 +205,11 @@ def snapshot(handler):
                 result.update({root: {'error':'Schwab futures quotes unavailable'} for root in future_symbols})
             except ERRORS:
                 result.update({root: {'error':'Schwab futures quotes unavailable'} for root in future_symbols})
+        try:
+            from schwab_quote_cache import write
+            write(owner,result,requested=True)
+        except Exception as error:
+            print('Schwab quote cache write deferred:',type(error).__name__,flush=True)
         match = TOKEN.fullmatch(authorization[7:])
         now = int(time.time())
         renewal = quote_session(match[1],now) if int(match[2])-now <= RENEW_BEFORE_SECONDS else None
