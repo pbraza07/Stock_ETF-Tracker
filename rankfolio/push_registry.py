@@ -4,6 +4,8 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 import hashlib
 import json
+import math
+import re
 import os
 from pathlib import Path
 import sqlite3
@@ -126,6 +128,9 @@ def deliver(ident,sub,msg):
         if status>=300:
             table='technical_delivery' if 'marketDay' in msg else 'delivery'
             con.execute(f'delete from {table} where device=? and event=?',(ident,msg['id']))
+    if msg['id'].startswith('modeled-open/'):
+        # Log only public modeled identifiers, not subscriptions or account data.
+        print(f"RankFolio modeled opening push {msg['symbol']} {msg['id']} HTTP {status}",flush=True)
     return status
 
 def status():
@@ -195,12 +200,86 @@ def entry_notifications(events, now):
             target = plan.get('target')
             exit_summary = (f"Daily exit target ${target:,.2f}. "
                             if target is not None else "No qualifying daily exit target. ")
+        rules=event.get('entryRules')
+        criteria=('V2 signal published.' if rules=='six-frame-v2' else
+                  'V1 signal published.' if rules in ('six-frame-v1','three-frame-v1') else 'Entry signal published.')
         messages.append((event['time'], dict(id=event['id'], symbol=symbol,
                          title=f'{symbol} · Entry confirmed',
                          body=exit_summary+f"15M closed at ${trigger['close']:,.2f} above ${trigger['level']:,.2f} at {bar_time}. "
-                              "1W, 1D and 1H are Buy or better.")))
+                              +criteria+' Trade opening is a separate event.')))
     return messages
 
+
+# Public scorecard openings are separate from scanner signals and broker fills.
+# Keep the window through the opening day so after-hours publications and
+# short interruptions do not silently lose the next-session opening alert.
+MODELED_COHORTS={'live':'V2','v1-live':'V1'}
+
+def modeled_open_notifications(performance, now):
+    if not isinstance(performance,dict) or not isinstance(performance.get('rows'),list):
+        return []
+    today=datetime.fromtimestamp(now,MARKET_ZONE).date()
+    messages={}
+    for row in performance['rows']:
+        if not isinstance(row,dict) or row.get('cohort') not in MODELED_COHORTS or row.get('status') not in ('open','target'):
+            continue
+        ident,symbol=row.get('id'),row.get('symbol')
+        version=row.get('strategyVersion') or MODELED_COHORTS[row['cohort']]
+        opened,price,target=row.get('entryAt'),row.get('entryPrice'),row.get('profitExitPrice')
+        def valid(v):
+            return type(v) in (int,float) and math.isfinite(v) and v>0
+        if (not isinstance(ident,str) or not re.fullmatch(r'[A-Za-z0-9/_.:-]{1,160}',ident)
+                or not isinstance(symbol,str) or not re.fullmatch(r'[A-Z][A-Z0-9.-]{0,14}',symbol)
+                or version not in ('V1','V2')
+                or not valid(opened) or not valid(price) or not 0<=now-opened<=16*3600):
+            continue
+        if datetime.fromtimestamp(opened,MARKET_ZONE).date()!=today:
+            continue
+        event_id=f'modeled-open/{version}/{ident}'
+        # Target is the actual modeled exit price, not the stale signal target.
+        when=datetime.fromtimestamp(opened,MARKET_ZONE).strftime('%-I:%M %p ET')
+        body=f'{version} modeled entry ${price:,.2f} at {when}.'
+        if valid(target):body+=f' Profit exit ${target:,.2f}.'
+        if row['status']=='target':body+=' Model target subsequently hit.'
+        body+=' Not a verified Schwab fill.'
+        messages[event_id]=(opened,dict(id=event_id,symbol=symbol,title=f'{symbol} · {version} modeled trade opened',body=body))
+    return sorted(messages.values(),key=lambda item:item[0])
+
+def modeled_open_feed():
+    with urlopen(FEED+'entry-performance.json?scan='+str(int(time.time()//60)),timeout=10) as response:
+        return json.load(response)
+
+def deliver_modeled_openings(rows,performance,now=None):
+    entries=modeled_open_notifications(performance,time.time() if now is None else now)
+    for ident,sub,registered,enabled in rows:
+        if not enabled:continue
+        subscription=json.loads(sub)
+        # A subscription can be restored/re-registered after a service restart.
+        # Catch up same-day openings for enabled devices even when its updated
+        # timestamp is later than the opening; the event ledger prevents replay.
+        for opened,message in entries:
+            deliver(ident,subscription,message)
+
+def run_modeled_open_alerts():
+    print('RankFolio modeled trade opening alert worker started',flush=True)
+    while True:
+        try:
+            # No broker API or order worker dependency. The checkpoint path
+            # restores subscriptions after a restart, then both share dedup state.
+            with db() as con:
+                enabled=con.execute('select 1 from devices where enabled=1 limit 1').fetchone()
+            if enabled:
+                performance=modeled_open_feed()
+                if LOCK.acquire(blocking=False):
+                    try:
+                        with db() as con:
+                            rows=con.execute('select * from devices').fetchall()
+                        deliver_modeled_openings(rows,performance)
+                    finally:
+                        LOCK.release()
+        except Exception as error:
+            print('RankFolio modeled opening alert retry:',type(error).__name__,flush=True)
+        time.sleep(60)
 
 def checkpoint(blob,events=None,scan=None):
     with LOCK:
@@ -225,6 +304,12 @@ def checkpoint(blob,events=None,scan=None):
                 except HTTPError as exc:
                     if exc.code!=404:raise
                     events=[]
+            # Checkpoint also catches openings on the very scan that publishes
+            # them, even if the independent notification worker was interrupted.
+            try:
+                deliver_modeled_openings(rows,modeled_open_feed())
+            except Exception as error:
+                print('RankFolio modeled opening checkpoint retry:',type(error).__name__,flush=True)
             entries=entry_notifications(events,time.time())
             for ident,sub,registered,enabled in rows:
                 if not enabled:continue
@@ -241,5 +326,5 @@ def checkpoint(blob,events=None,scan=None):
                     if msg:deliver(ident,subscription,msg)
         with db() as con:
             return crypto('seal',dict(devices=con.execute('select * from devices').fetchall(),
-                                      digests=con.execute("select * from delivery where event like 'technical-digest/%' or event like 'entry-confirmed/%' or event like 'independent-v4/%'").fetchall(),
+                                      digests=con.execute("select * from delivery where event like 'technical-digest/%' or event like 'entry-confirmed/%' or event like 'independent-v4/%' or event like 'modeled-open/%'").fetchall(),
                                       technicalDelivery=con.execute('select * from technical_delivery').fetchall()))

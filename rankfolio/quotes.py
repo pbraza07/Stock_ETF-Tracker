@@ -394,6 +394,7 @@ def stage_scanner_signals():
 
 if __name__=='__main__':
     initialize_execution_store()
+    threading.Thread(target=push.run_modeled_open_alerts, daemon=True).start()
     if os.environ.get('DATABASE_URL'):
         from schwab_quote_cache import run as cache_run
         threading.Thread(target=cache_run,daemon=True).start()
