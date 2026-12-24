@@ -799,6 +799,7 @@ function datasetHealth(label,stamp,stamps){
  return health;
 }
 let refreshAllState={running:false,message:'Refresh every ranked stock, built-in ETF, saved ETF and futures quote, plus the latest published datasets.'};
+let fundamentalRefreshState={running:false,symbol:null,message:'Detailed Schwab instrument fundamentals and research grades. Background check every six hours.'};
 const REFRESH_ALL_INTERVAL=30*60,QUOTE_SYNC_INTERVAL=120000;
 let quoteSyncRequest=null,quoteSyncDevice='',quoteSyncLastStarted=null,quoteSyncLastDone=null,quoteSyncLastReport=null;
 function quoteSyncText(now=Date.now()){
@@ -825,7 +826,7 @@ function recordQuoteSyncReport(device,started,report){
  updateQuoteSyncStatus();
 }
 async function checkQuoteSync(){
- if(document.hidden||!data||refreshAllState.running||quoteSyncRequest||allQuotesRefreshing)return;
+ if(document.hidden||!data||refreshAllState.running||fundamentalRefreshState.running||quoteSyncRequest||allQuotesRefreshing)return;
  if(!validSchwabSession(schwabCardSession)){updateQuoteSyncStatus();return;}
  const device=schwabCardSession.split('.')[0],started=Date.now();
  resetQuoteSyncDevice(device);
@@ -893,7 +894,7 @@ async function checkRefreshAllSchedule(){
  if(document.hidden||!data)return;
  const slot=refreshAllSlot(refreshAllCalendar.length?refreshAllCalendar:(monitorStatus?.sessions||[]),Date.now()/1000);
  const label=settingsPanel.querySelector('#refreshAllSchedule');if(label)label.textContent=refreshAllScheduleText();
- if(slot===null||slot===refreshAllLastSlot||refreshAllState.running)return;
+ if(slot===null||slot===refreshAllLastSlot||refreshAllState.running||fundamentalRefreshState.running)return;
  refreshAllLastSlot=slot;
  await refreshAllMarketData(true);
 }
@@ -903,7 +904,8 @@ setInterval(checkMarketRefreshSchedules,15000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkMarketRefreshSchedules()});
 window.addEventListener('pageshow',checkMarketRefreshSchedules);
 function renderRefreshAll(){
- return '<div class="monitorActions"><button type="button" id="refreshAllButton" '+(refreshAllState.running?'disabled':'')+'>↻ '+(refreshAllState.running?'Refreshing all data…':'Refresh All')+'</button></div>'+
+ return '<div class="monitorActions"><button type="button" id="refreshAllButton" '+(refreshAllState.running||fundamentalRefreshState.running?'disabled':'')+'>↻ '+(refreshAllState.running?'Refreshing all data…':'Refresh All')+'</button><button type="button" id="refreshFundamentalsButton" '+(refreshAllState.running||fundamentalRefreshState.running?'disabled':'')+'>↻ '+(fundamentalRefreshState.running?'Refreshing fundamentals…':'Refresh Fundamentals &amp; Grade')+'</button></div>'+
+   '<p id="refreshFundamentalsStatus" class="small" role="status">'+esc(fundamentalRefreshState.message)+'</p>'+
    '<p id="refreshAllStatus" role="status" aria-live="polite">'+esc(refreshAllState.message)+'</p>'+
    '<p id="quoteSyncStatus" class="small">'+esc(quoteSyncText())+'</p>'+
    '<p id="refreshAllSchedule" class="small">'+esc(refreshAllScheduleText())+'</p>'+
@@ -913,7 +915,8 @@ function renderRefreshAll(){
 function showRefreshAll(state){
  refreshAllState={...refreshAllState,...state};
  const button=settingsPanel.querySelector('#refreshAllButton'),status=settingsPanel.querySelector('#refreshAllStatus'),bar=settingsPanel.querySelector('#refreshAllProgress');
- if(button){button.disabled=refreshAllState.running;button.textContent=refreshAllState.running?'↻ Refreshing all data…':'↻ Refresh All';}
+ if(button){button.disabled=refreshAllState.running||fundamentalRefreshState.running;button.textContent=refreshAllState.running?'↻ Refreshing all data…':'↻ Refresh All';}
+ const fundamentalButton=settingsPanel.querySelector('#refreshFundamentalsButton');if(fundamentalButton)fundamentalButton.disabled=refreshAllState.running||fundamentalRefreshState.running;
  if(status)status.textContent=refreshAllState.message;
  if(bar){bar.max=refreshAllState.total||1;bar.value=refreshAllState.checked||0;bar.hidden=!(refreshAllState.running&&refreshAllState.total);}
 }
@@ -944,7 +947,7 @@ function updateFullQuoteStamps(symbols,report,automatic){
  }
 }
 async function refreshAllMarketData(automatic=false){
- if(refreshAllState.running||!data)return;
+ if(refreshAllState.running||fundamentalRefreshState.running||!data)return;
  showRefreshAll({running:true,checked:0,total:0,message:(automatic?'Automatic: ':'')+'Loading the latest published market datasets…'});
  const failures=[];
  let report=null;
@@ -975,6 +978,61 @@ async function refreshAllMarketData(automatic=false){
  }
 }
 
+function showFundamentalRefresh(state){
+ fundamentalRefreshState={...fundamentalRefreshState,...state};
+ const button=settingsPanel.querySelector('#refreshFundamentalsButton'),status=settingsPanel.querySelector('#refreshFundamentalsStatus');
+ if(button){button.disabled=fundamentalRefreshState.running||refreshAllState.running;button.textContent='↻ '+(fundamentalRefreshState.running?'Refreshing fundamentals…':'Refresh Fundamentals & Grade');}
+ if(status)status.textContent=fundamentalRefreshState.message;
+ const all=settingsPanel.querySelector('#refreshAllButton');if(all)all.disabled=fundamentalRefreshState.running||refreshAllState.running;
+ for(const b of document.querySelectorAll('[data-fundamental-refresh]')){b.disabled=fundamentalRefreshState.running||refreshAllState.running;b.textContent=fundamentalRefreshState.running?'Refreshing…':'↻ Refresh fundamentals & grade';}
+}
+async function refreshFundamentals(symbol=null){
+ if(fundamentalRefreshState.running||refreshAllState.running||!data)return;
+ if(!validSchwabSession(schwabCardSession)){showFundamentalRefresh({symbol,message:'Connect or renew Schwab to refresh fundamentals.'});return;}
+ const device=schwabCardSession.split('.')[0],symbols=(symbol?[symbol]:Object.keys(data.stocks)).filter(s=>data.stocks[s]&&/^[A-Z][A-Z0-9.-]{0,14}$/.test(s));
+ if(!symbols.length)return;
+ showFundamentalRefresh({running:true,symbol,message:'Refreshing '+symbols.length+' stocks from Schwab…'});
+ let checked=0,received=0,unavailable=0,errors=0,errorMessage='';
+ const pause=ms=>new Promise(r=>setTimeout(r,ms));
+ try{
+   if(quoteSyncRequest)await quoteSyncRequest;
+   for(let i=0;i<symbols.length;i+=25){
+     const batch=symbols.slice(i,i+25);
+     if(!validSchwabSession(schwabCardSession)||schwabCardSession.split('.')[0]!==device)throw Error('Schwab authorization changed.');
+     let response;
+     for(let retry=0;retry<4;retry++){
+       response=await fetch(schwabCardsOrigin+'/api/schwab/fundamentals',{
+         method:'POST',cache:'no-store',headers:{Authorization:'Bearer '+schwabCardSession,'Content-Type':'application/json'},
+         body:JSON.stringify(batch),signal:AbortSignal.timeout(20000)});
+       if(response.status!==429)break;
+       await pause(1000*(retry+1));
+     }
+     if(schwabCardSession.split('.')[0]!==device)throw Error('Schwab authorization changed.');
+     if(response.status===401||response.status===409)throw Error('Connect or renew Schwab to refresh fundamentals.');
+     if(response.ok){
+       const payload=await response.json();
+       const renewal=response.headers.get('X-RankFolio-Quote-Session');if(renewal)rememberSchwabSession(renewal);
+       if(schwabCardSession.split('.')[0]!==device)throw Error('Schwab authorization changed.');
+       const returned=new Set(Array.isArray(payload.received)?payload.received:[]);
+       for(const s of batch){rememberInstrumentFundamental(s,payload.records?.[s]);if(returned.has(s))received++;else unavailable++;}
+       renderSchwabCards(batch);
+     }else{errors+=batch.length;}
+     checked+=batch.length;
+     showFundamentalRefresh({message:checked+'/'+symbols.length+' checked · '+received+' returned · '+unavailable+' not returned · '+errors+' failed'});
+     if(i+25<symbols.length)await pause(250);
+   }
+ }catch(e){errorMessage=e.message||'request failed';}
+ finally{
+   const eligible=symbols.map(s=>fundamentalGrade(effectiveFundamentals(schwabCard(s),s),s)).filter(Boolean);
+   const summary=checked+'/'+symbols.length+' checked · '+received+' returned · '+eligible.filter(g=>g.score!==null).length+'/'+eligible.length+' eligible grades complete · '+unavailable+' not returned · '+errors+' failed';
+   showFundamentalRefresh({running:false,message:summary+' · Last attempt '+changeTime.format(Date.now())+'. Missing fields retained if previously available.'+(checked<symbols.length?' Refresh incomplete; retry if needed.':'')+(errorMessage?' '+errorMessage:'')});
+   if(symbol&&selected===symbol&&detailVisible())renderSchwabCards([symbol]);
+ }
+}
+document.addEventListener('click',e=>{
+ const button=e.target.closest('[data-fundamental-refresh]');
+ if(button)refreshFundamentals(button.dataset.fundamentalRefresh);
+});
 function renderDataUpdates(){
  const stamps=publishedUpdates||data.dataUpdates||{};
  const stocks=Object.entries(data.stocks), funds=Object.entries(data.funds);
@@ -2123,6 +2181,7 @@ document.addEventListener('click',async e=>{
  }
  if(b.id==='refreshMonitor')refreshMonitor(true);
  if(b.id==='refreshAllButton')await refreshAllMarketData();
+ if(b.id==='refreshFundamentalsButton')await refreshFundamentals();
  if(b.dataset.frame){signalFrame=b.dataset.frame;signalPriceFrame='';drawSignalDetail()}
  if(b.id==='alertToggle'||b.id==='testSignal'){
    const test=b.id==='testSignal';

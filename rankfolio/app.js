@@ -357,6 +357,31 @@ const schwabCardSessionKey='rankfolio-schwab-card-quotes';
 const schwabProbeKey='rankfolio-schwab-auto-probe';
 const schwabReturnKey='rankfolio-schwab-return-hash';
 const schwabCardPrices=new Map();
+const instrumentFundamentalRecords=new Map();
+function rememberInstrumentFundamental(symbol,record){
+ if(!record||!Number.isFinite(record.checkedAt)||record.checkedAt<=0||record.checkedAt>Date.now()+5000||!record.fields||!record.fieldTimes)return false;
+ const prior=instrumentFundamentalRecords.get(symbol);
+ if(prior&&prior.checkedAt>=record.checkedAt)return false;
+ const fields={...prior?.fields},fieldTimes={...prior?.fieldTimes};
+ for(const [key,value] of Object.entries(record.fields)){
+   const at=record.fieldTimes[key];
+   if(Number.isFinite(value)&&Number.isFinite(at)&&at>0&&at<=record.checkedAt&&(!fieldTimes[key]||at>=fieldTimes[key])){
+     fields[key]=value;fieldTimes[key]=at;
+   }
+ }
+ instrumentFundamentalRecords.set(symbol,{fields,fieldTimes,checkedAt:record.checkedAt});
+ return true;
+}
+function effectiveFundamentals(quote,symbol){
+ return {...quote?.fundamentals,...instrumentFundamentalRecords.get(symbol)?.fields};
+}
+function fundamentalGrade(f,symbol){
+ const d=data?.stocks?.[symbol];
+ if(!d||/financ|real estate/i.test(d.sector||''))return null;
+ const checks=[['Profitability',f.netProfitMarginTTM??f.netProfitMargin,v=>v>0],['Valuation (P/E)',f.peRatio,v=>v>0&&v<=30],['Liquidity (current ratio)',f.currentRatio,v=>v>=1],['Return on equity',f.returnOnEquity,v=>v>0]];
+ const available=checks.filter(([,v])=>Number.isFinite(v)).length;
+ return {checks,available,score:available===checks.length?checks.filter(([,v,test])=>test(v)).length*25:null};
+}
 const schwabQuoteCacheKey='rankfolio-schwab-last-quotes-v1';
 const positiveQuoteValue=v=>Number.isFinite(v)&&v>0;
 function quoteDay(at){
@@ -419,14 +444,14 @@ function validSchwabSession(value){
 function rememberSchwabSession(value){
  if(!validSchwabSession(value))return;
  const device=value.split('.')[0];
- if(schwabCardSession.split('.')[0]!==device){schwabCardPrices.clear();loadSchwabQuoteCache(device);}
+ if(schwabCardSession.split('.')[0]!==device){schwabCardPrices.clear();instrumentFundamentalRecords.clear();loadSchwabQuoteCache(device);}
  schwabCardSession=value;
  try{localStorage.setItem(schwabCardSessionKey,value)}catch{}
  try{sessionStorage.setItem(schwabCardSessionKey,value)}catch{}
 }
 function forgetSchwabSession(){
  schwabCardSession='';
- schwabCardPrices.clear();
+ schwabCardPrices.clear();instrumentFundamentalRecords.clear();
  rfPrivateHistory.clear();candleCache.clear();
  try{localStorage.removeItem(schwabCardSessionKey);localStorage.removeItem(schwabQuoteCacheKey)}catch{}
  try{sessionStorage.removeItem(schwabCardSessionKey)}catch{}
@@ -479,23 +504,25 @@ function schwabCardStamp(quote){
    (quote.serverCached?' · Server cached Schwab quote':quote.retained?' · Last known Schwab quote':'')+(schwabCardProblem?' · '+schwabCardProblem:'');
 }
 function fundamentalResearch(f,symbol){
- const d=data.stocks?.[symbol];if(!d||/financ|real estate/i.test(d.sector||''))return '';
- const checks=[['Profitability',f.netProfitMarginTTM??f.netProfitMargin,v=>v>0],['Valuation (P/E)',f.peRatio,v=>v>0&&v<=30],['Liquidity (current ratio)',f.currentRatio,v=>v>=1],['Return on equity',f.returnOnEquity,v=>v>0]];
- const complete=checks.every(([,v])=>Number.isFinite(v));
- const score=complete?checks.filter(([,v,test])=>test(v)).length*25:null;
- return '<h3>Fundamental research grade</h3><p><b>'+ (score===null?'Incomplete data':score+'/100')+'</b> · Equal-weight screening checks</p><dl class="rf-market-metrics">'+checks.map(([label,v,test])=>'<div><dt>'+esc(label)+'</dt><dd>'+(!Number.isFinite(v)?'Unavailable':test(v)?'Pass':'Not met')+'</dd></div>').join('')+'</dl><p class="small">Research only. Positive profit margin and ROE, P/E 0–30, current ratio ≥1. Not industry-adjusted or backtested; excludes financials and real estate.</p>';
+ const grade=fundamentalGrade(f,symbol);if(!grade)return '';
+ const {checks,available,score}=grade;
+ return '<h3>Fundamental research grade</h3><p><b>'+ (score===null?'Incomplete data':score+'/100')+'</b> · '+available+'/4 screening inputs available</p><dl class="rf-market-metrics">'+checks.map(([label,v,test])=>'<div><dt>'+esc(label)+'</dt><dd>'+(!Number.isFinite(v)?'Unavailable':test(v)?'Pass':'Not met')+'</dd></div>').join('')+'</dl><p class="small">Research only. Positive profit margin and ROE, P/E 0–30, current ratio ≥1. Not industry-adjusted or backtested; excludes financials and real estate.</p>';
 }
 function schwabMetrics(quote,currency='USD',symbol=''){
- const m=quote?.market||{}, f=quote?.fundamentals||{};
+ const m=quote?.market||{}, f=effectiveFundamentals(quote,symbol);
  const price=v=>money(v,currency), count=v=>Number.isFinite(v)?new Intl.NumberFormat(rankfolioLocale,{maximumFractionDigits:2}).format(v):'—';
  const spread=Number.isFinite(m.bid)&&Number.isFinite(m.ask)&&m.bid>0&&m.ask>=m.bid?m.ask-m.bid:null;
  const rows=(items)=>items.map(([label,value])=>'<div><dt>'+esc(label)+'</dt><dd>'+esc(value)+'</dd></div>').join('');
  const market=[['Bid',price(m.bid)],['Ask',price(m.ask)],['Spread',price(spread)],['Bid size',count(m.bidSize)],['Ask size',count(m.askSize)],['Volume',count(m.volume)],['Open',price(m.open)],['Previous close',price(m.previous)],['Session high',price(m.high)],['Session low',price(m.low)],['Mark',price(m.mark)],['Last trade size',count(m.lastSize)],['52-week high',price(m.week52High)],['52-week low',price(m.week52Low)],['Open interest',count(m.openInterest)],['Security status',m.securityStatus||'—']];
  const fundamental=[['Market cap (provider units)',count(f.marketCap)],['P/E',count(f.peRatio)],['PEG',count(f.pegRatio)],['P/B',count(f.pbRatio)],['EPS',price(f.eps)],['Beta',count(f.beta)],['Dividend yield',Number.isFinite(f.dividendYield)?count(f.dividendYield)+'%':'—'],['Dividend amount',price(f.dividendAmount)],['Average volume (10 day)',count(f.avg10DaysVolume)],['Average volume (3 month)',count(f.avg3MonthsVolume)],['Gross margin TTM',count(f.grossMarginTTM)],['Net margin TTM',count(f.netProfitMarginTTM)],['Operating margin TTM',count(f.operatingMarginTTM)],['Current ratio',count(f.currentRatio)],['Debt/equity (provider units)',count(f.totalDebtToEquity??f.debtToEquity)],['Return on equity',count(f.returnOnEquity)],['Return on assets',count(f.returnOnAssets)]];
  const haveMarket=Object.values(m).some(v=>v!==null&&v!==undefined), haveFund=Object.values(f).some(v=>v!==null&&v!==undefined);
+ const record=instrumentFundamentalRecords.get(symbol), retained=record?Object.values(record.fieldTimes).filter(t=>t<record.checkedAt).length:0;
+ const fundStatus=record?'Instrument fundamentals checked '+changeTime.format(record.checkedAt)+' · '+Object.keys(record.fields).length+' fields available'+(retained?' · '+retained+' retained from earlier checks':''):'Detailed fundamentals not yet checked; quote fields shown if available.';
+ const refreshButton=data?.stocks?.[symbol]?'<button type="button" data-fundamental-refresh="'+esc(symbol)+'" '+(fundamentalRefreshState.running||refreshAllState.running?'disabled':'')+'>'+ (fundamentalRefreshState.running?'Refreshing…':'↻ Refresh fundamentals &amp; grade')+'</button>':'';
+
  return '<p class="small">'+esc(schwabCardStamp(quote||{}))+'</p>'+
  (haveMarket?'<dl class="rf-market-metrics">'+rows(market)+'</dl><p class="small">Missing same-session fields may show their last available values.</p>':'<p class="small">Additional Schwab market fields unavailable.</p>')+
- (haveFund?'<h3>Fundamentals</h3><dl class="rf-market-metrics">'+rows(fundamental)+'</dl><p class="small">Missing fundamentals may show their last available values. Fundamentals may be updated less frequently than quotes.</p>'+fundamentalResearch(f,symbol):'');
+ ((haveFund||data?.stocks?.[symbol])?'<h3>Fundamentals</h3>'+refreshButton+(fundamentalRefreshState.symbol===symbol?'<p class="small" role="status">'+esc(fundamentalRefreshState.message)+'</p>':'')+'<p class="small">'+esc(fundStatus)+'</p><dl class="rf-market-metrics">'+rows(fundamental)+'</dl><p class="small">Schwab instrument data preferred; quote fields fill gaps. The check time is not the company reporting date. Missing values are not estimated.</p>'+fundamentalResearch(f,symbol):'');
 }
 // Research-only V3 composite. Never publishes signals or routes orders.
 function v3Research(symbol,quote,now=Date.now()){
@@ -580,9 +607,10 @@ async function hydrateSchwabCards(symbols){
    const changed=[];
    for(const symbol of requested){
      const incoming=quotes?.[symbol],entry=schwabCardPrices.get(symbol),old=entry?.value;
-     if(!validQuoteValue(incoming)||(validQuoteValue(old)&&incoming.at<=old.at))continue;
+     const fundamentalChanged=rememberInstrumentFundamental(symbol,incoming?.instrumentFundamental);
+     if(!validQuoteValue(incoming)||(validQuoteValue(old)&&incoming.at<=old.at)){if(fundamentalChanged)changed.push(symbol);continue;}
      const value=mergeRestQuote(old,incoming);
-     if(!validQuoteValue(value)||value.at!==incoming.at)continue;
+     if(!validQuoteValue(value)||value.at!==incoming.at){if(fundamentalChanged)changed.push(symbol);continue;}
      schwabCardPrices.set(symbol,{value:{...value,retained:true,serverCached:true},checked:entry?.checked||0});
      changed.push(symbol);
    }
@@ -658,6 +686,7 @@ async function refreshAllSchwabQuotes(symbols,onProgress,cacheOnly=false){
  let cacheChanged=false;
  const classify=(symbol,incoming,cached)=>{
    const prior=schwabCardPrices.get(symbol)?.value;
+   const fundamentalChanged=rememberInstrumentFundamental(symbol,cached?.instrumentFundamental);
    if(cacheOnly){
      // Scheduled refresh hydrates from the independent background worker. Do
      // not downgrade a newer/equal direct or streaming quote to a cached one.
@@ -673,7 +702,7 @@ async function refreshAllSchwabQuotes(symbols,onProgress,cacheOnly=false){
      if(accepted)stats.cached++;
      else if(validQuoteValue(value))stats.retained++;
      else stats.unavailable++;
-     return value!==prior;
+     return value!==prior||fundamentalChanged;
    }
    let value=mergeRestQuote(prior,incoming);
    if(!validQuoteValue(incoming)&&validQuoteValue(cached)&&(!validQuoteValue(value)||cached.at>value.at)){
