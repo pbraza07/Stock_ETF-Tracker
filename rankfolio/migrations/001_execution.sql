@@ -170,3 +170,10 @@ CREATE TABLE IF NOT EXISTS rankfolio.schwab_quote_cache (
     observed_at timestamptz NOT NULL, requested_at timestamptz,
     PRIMARY KEY(owner_id,symbol)
 );
+
+-- Detailed research-only company fundamentals, separate from order and quote state.
+CREATE TABLE IF NOT EXISTS rankfolio.schwab_fundamental_cache (
+    owner_id text NOT NULL REFERENCES rankfolio.broker_connection(owner_id) ON DELETE CASCADE,
+    symbol text NOT NULL, fields jsonb NOT NULL, field_times jsonb NOT NULL,
+    checked_ms bigint NOT NULL, PRIMARY KEY(owner_id,symbol)
+);

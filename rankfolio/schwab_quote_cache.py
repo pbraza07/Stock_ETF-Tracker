@@ -62,8 +62,17 @@ def read_cache(owner, symbols):
     if not symbols:
         return {}
     wanted = ",".join("'" + s + "'" for s in symbols)
-    return json.loads(sql(f"""SELECT coalesce(json_object_agg(symbol,quote),'{{}}'::json)
-        FROM rankfolio.schwab_quote_cache WHERE owner_id='{owner}' AND symbol IN ({wanted});"""))
+    try:
+        return json.loads(sql(f"""SELECT coalesce(json_object_agg(q.symbol,CASE WHEN f.symbol IS NULL THEN q.quote ELSE
+              q.quote || jsonb_build_object('instrumentFundamental',jsonb_build_object('fields',f.fields,
+                'fieldTimes',f.field_times,'checkedAt',f.checked_ms)) END),'{{}}'::json)
+            FROM rankfolio.schwab_quote_cache q LEFT JOIN rankfolio.schwab_fundamental_cache f
+              ON f.owner_id=q.owner_id AND f.symbol=q.symbol
+            WHERE q.owner_id='{owner}' AND q.symbol IN ({wanted});"""))
+    except Exception:
+        # Detailed fundamentals must never make ordinary quote-cache reads fail.
+        return json.loads(sql(f"""SELECT coalesce(json_object_agg(symbol,quote),'{{}}'::json)
+            FROM rankfolio.schwab_quote_cache WHERE owner_id='{owner}' AND symbol IN ({wanted});"""))
 
 
 def catalog_symbols(read):
