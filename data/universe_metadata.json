@@ -1,35 +1,18 @@
 {
-  "last_attempt_at_et": "2026-12-23T19:25:55.354781-05:00",
+  "last_attempt_at_et": "2026-12-23T22:07:02.333992-05:00",
   "last_attempt_status": "alternate",
   "last_attempt_reason": "Nasdaq unavailable; alternate screener verified membership",
-  "refreshed_at_et": "2026-12-23T19:25:55.354781-05:00",
-  "refreshed_at_display_et": "Dec 23, 2026 07:25:55 PM EST",
+  "refreshed_at_et": "2026-12-23T22:07:02.333992-05:00",
+  "refreshed_at_display_et": "Dec 23, 2026 10:07:02 PM EST",
   "timezone": "America/New_York",
   "source": "Yahoo Finance US Stock Screener",
   "stock_market_cap_rule": "> $100B",
   "stock_count": 162,
   "etf_count": 213,
-  "added_count": 12,
-  "removed_count": 3,
-  "added_symbols": [
-    "BMO",
-    "COF",
-    "CVS",
-    "GD",
-    "ICE",
-    "MRNA",
-    "MRSH",
-    "PBR",
-    "PWR",
-    "RIO",
-    "SNOW",
-    "VLO"
-  ],
-  "removed_symbols": [
-    "CCZ",
-    "SNDK",
-    "WMB"
-  ],
+  "added_count": 0,
+  "removed_count": 0,
+  "added_symbols": [],
+  "removed_symbols": [],
   "analyst_rating_change_count": 0,
   "analyst_rating_changes": []
 }
