@@ -799,7 +799,57 @@ function datasetHealth(label,stamp,stamps){
  return health;
 }
 let refreshAllState={running:false,message:'Refresh every ranked stock, built-in ETF, saved ETF and futures quote, plus the latest published datasets.'};
-const REFRESH_ALL_INTERVAL=30*60;
+const REFRESH_ALL_INTERVAL=30*60,QUOTE_SYNC_INTERVAL=120000;
+let quoteSyncRequest=null,quoteSyncDevice='',quoteSyncLastStarted=null,quoteSyncLastDone=null,quoteSyncLastReport=null;
+function quoteSyncText(now=Date.now()){
+ const label='Quotes: every 2 minutes while the app is open';
+ if(!validSchwabSession(schwabCardSession))return label+' · Awaiting Schwab connection.';
+ if(quoteSyncRequest)return label+' · Synchronizing full universe…';
+ if(quoteSyncLastStarted===null)return label+' · Awaiting first synchronization.';
+ const next=Math.max(now,quoteSyncLastStarted+QUOTE_SYNC_INTERVAL);
+ return label+(quoteSyncLastDone!==null?' · Last attempt: '+changeTime.format(quoteSyncLastDone):'')+
+   (quoteSyncLastReport?' · '+quoteRefreshSummary(quoteSyncLastReport):'')+' · Next: '+changeTime.format(next)+'.';
+}
+function updateQuoteSyncStatus(){
+ const label=settingsPanel.querySelector('#quoteSyncStatus');if(label)label.textContent=quoteSyncText();
+}
+function resetQuoteSyncDevice(device){
+ if(quoteSyncDevice!==device){
+   quoteSyncDevice=device;quoteSyncLastStarted=null;quoteSyncLastDone=null;quoteSyncLastReport=null;
+ }
+}
+function recordQuoteSyncReport(device,started,report){
+ if(!validSchwabSession(schwabCardSession)||schwabCardSession.split('.')[0]!==device)return;
+ resetQuoteSyncDevice(device);
+ quoteSyncLastStarted=started;quoteSyncLastDone=Date.now();quoteSyncLastReport=report;
+ updateQuoteSyncStatus();
+}
+async function checkQuoteSync(){
+ if(document.hidden||!data||refreshAllState.running||quoteSyncRequest||allQuotesRefreshing)return;
+ if(!validSchwabSession(schwabCardSession)){updateQuoteSyncStatus();return;}
+ const device=schwabCardSession.split('.')[0],started=Date.now();
+ resetQuoteSyncDevice(device);
+ if(quoteSyncLastStarted!==null&&started-quoteSyncLastStarted<QUOTE_SYNC_INTERVAL){updateQuoteSyncStatus();return;}
+ const symbols=allQuoteSymbols(data,saved);
+ if(!symbols.length)return;
+ quoteSyncLastStarted=started;
+ // Only the existing cache endpoint is used. No provider calls or scanner.
+ quoteSyncRequest=(async()=>{
+   let report;
+   try{
+     report=await refreshAllSchwabQuotes(symbols,()=>{},true);
+     updateFullQuoteStamps(symbols,report,true);
+   }catch(e){report={total:symbols.length,checked:0,cached:0,cacheOnly:true,retained:0,unavailable:0,error:e.message||'Quote synchronization failed'};}
+   recordQuoteSyncReport(device,started,report);
+ })();
+ updateQuoteSyncStatus();
+ try{await quoteSyncRequest;}finally{quoteSyncRequest=null;updateQuoteSyncStatus();}
+}
+async function checkMarketRefreshSchedules(){
+ // A due comprehensive refresh takes precedence and also satisfies the quote cycle.
+ await checkRefreshAllSchedule();
+ await checkQuoteSync();
+}
 let refreshAllCalendar=[],refreshAllCalendarChecked=0,refreshAllCalendarBusy=false,refreshAllLastSlot=null,refreshAllLastCompleted=null;
 // Sessions are UTC epoch seconds from the scanner's published exchange
 // calendar, including holidays, DST and shortened sessions. No order job.
@@ -847,17 +897,18 @@ async function checkRefreshAllSchedule(){
  refreshAllLastSlot=slot;
  await refreshAllMarketData(true);
 }
-// Thirty-second checks and immediate catch-up when a suspended iPhone app resumes;
+// Fifteen-second due checks and immediate catch-up when a suspended iPhone app resumes;
 // the slot guard prevents repeats and avoids replaying missed slots.
-setInterval(checkRefreshAllSchedule,30000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkRefreshAllSchedule()});
-window.addEventListener('pageshow',checkRefreshAllSchedule);
+setInterval(checkMarketRefreshSchedules,15000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkMarketRefreshSchedules()});
+window.addEventListener('pageshow',checkMarketRefreshSchedules);
 function renderRefreshAll(){
  return '<div class="monitorActions"><button type="button" id="refreshAllButton" '+(refreshAllState.running?'disabled':'')+'>↻ '+(refreshAllState.running?'Refreshing all data…':'Refresh All')+'</button></div>'+
    '<p id="refreshAllStatus" role="status" aria-live="polite">'+esc(refreshAllState.message)+'</p>'+
+   '<p id="quoteSyncStatus" class="small">'+esc(quoteSyncText())+'</p>'+
    '<p id="refreshAllSchedule" class="small">'+esc(refreshAllScheduleText())+'</p>'+
    '<progress id="refreshAllProgress" max="'+(refreshAllState.total||1)+'" value="'+(refreshAllState.checked||0)+'" '+(refreshAllState.running&&refreshAllState.total?'':'hidden')+'></progress>'+
-   '<p class="small">Read-only. Manual refresh requests Schwab directly. Automatic refresh uses the background Schwab quote cache and reloads the latest published rankings, calendars, analyst data and technical grades. The server keeps quotes updated while the app is closed; the app catches up on reopening during market hours. No scanner or orders.</p>';
+   '<p class="small">Read-only. Manual refresh requests Schwab directly. The 2-minute quote synchronization uses the background Schwab cache; the 30-minute comprehensive refresh also reloads published rankings, calendars, analyst data and technical grades. The server keeps quotes updated while the app is closed; the app catches up on reopening. No scanner or orders.</p>';
 }
 function showRefreshAll(state){
  refreshAllState={...refreshAllState,...state};
@@ -881,16 +932,31 @@ async function reloadMarketSnapshot(){
  data={...data,...next};
  if(selected&&!instrument(selected)&&!futuresDetailActive())selected=Object.keys(data.stocks)[0]||'';
 }
+function updateFullQuoteStamps(symbols,report,automatic){
+ if(!report?.received&&!report?.cached)return;
+ for(const [key,group] of [['stock',Object.keys(data.stocks)],['etf',Object.keys(data.funds)],['future',Object.keys(data.futures).map(s=>'/'+s)]]){
+   const eligible=group.filter(s=>symbols.includes(s));
+   const values=eligible.map(s=>schwabCardPrices.get(s)?.value).filter(q=>validQuoteValue(q));
+   if(values.length){
+     checkedQuotes[key]=Math.max(...values.map(q=>q.at))/1000;
+     checkedQuoteSources[key]='Schwab · '+(automatic?'server cached':'full refresh')+' · '+eligible.length+' instruments';
+   }
+ }
+}
 async function refreshAllMarketData(automatic=false){
  if(refreshAllState.running||!data)return;
  showRefreshAll({running:true,checked:0,total:0,message:(automatic?'Automatic: ':'')+'Loading the latest published market datasets…'});
  const failures=[];
  let report=null;
  try{
+   // If a quote-only sync is already in flight, manual/full refresh waits instead of failing.
+   if(quoteSyncRequest)await quoteSyncRequest;
    try{await reloadMarketSnapshot();}catch{failures.push('market snapshot');}
    const symbols=allQuoteSymbols(data,saved);
    showRefreshAll({total:symbols.length,message:'Refreshing '+symbols.length+' instruments '+(automatic?'from the Schwab server cache':'directly from Schwab')+'…'});
+   const quoteStarted=Date.now(),quoteDevice=schwabCardSession.split('.')[0];
    report=await refreshAllSchwabQuotes(symbols,r=>showRefreshAll({checked:r.checked,total:r.total,message:quoteRefreshSummary(r)}),automatic);
+   recordQuoteSyncReport(quoteDevice,quoteStarted,report);
    showRefreshAll({message:quoteRefreshSummary(report)+' · Reloading published grades and reference data…'});
    // These functions only read existing published data. No scanner invocation.
    const checks=await Promise.allSettled([refreshMonitor(true),refreshScoreIndex(true),loadGradeHistory(true),loadEntryPerformance()]);
@@ -899,12 +965,7 @@ async function refreshAllMarketData(automatic=false){
    if(checks[2].status==='rejected'||gradeHistoryError)failures.push('grade history');
    if(checks[3].status==='rejected'||entryPerformanceError)failures.push('scorecard');
    if(dataCheckPending)await dataCheckPending;
-   if(report.received||report.cached){
-     for(const [key,group] of [['stock',Object.keys(data.stocks)],['etf',Object.keys(data.funds)],['future',Object.keys(data.futures).map(s=>'/'+s)]]){
-       const values=group.map(s=>schwabCardPrices.get(s)?.value).filter(q=>validQuoteValue(q));
-       if(values.length){checkedQuotes[key]=Math.max(...values.map(q=>q.at))/1000;checkedQuoteSources[key]='Schwab · '+(automatic?'server cached':'full refresh')+' · '+group.filter(s=>symbols.includes(s)).length+' instruments';}
-     }
-   }
+   updateFullQuoteStamps(symbols,report,automatic);
  }catch(e){failures.push(e.message||'refresh');}
  finally{
    const summary=report?quoteRefreshSummary(report):'Quote refresh did not complete.';

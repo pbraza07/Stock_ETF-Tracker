@@ -17,7 +17,7 @@ const ctx=vm.createContext({assert,now,snapshot,calls,rendered,cacheCalls,consol
 const code=src.slice(src.indexOf('const schwabCardPrices='),src.indexOf('let schwabCardSession='))+
 src.slice(src.indexOf('const schwabCardToken='),src.indexOf('function rememberSchwabSession'))+
 'let schwabCardSession="a".repeat(64)+"."+(Math.floor(Date.now()/1000)+1000)+"."+"b".repeat(64), allQuotesRefreshing=false,schwabCardRequest=false,serverQuoteBusy=false,schwabCardProblem="";'+
-'const schwabCardsOrigin="https://quotes.test",schwabCardEligible=()=>true,renderSchwabCards=b=>rendered.push(b),scheduleQuotes=()=>{},localStorage={setItem(){},getItem(){return null}},rememberSchwabSession=()=>{};'+
+'const serverQuoteChecks=new Map(),schwabCardsOrigin="https://quotes.test",schwabCardEligible=()=>true,renderSchwabCards=b=>rendered.push(b),scheduleQuotes=()=>{},localStorage={setItem(){},getItem(){return null}},rememberSchwabSession=()=>{};'+
 src.slice(src.indexOf('function allQuoteSymbols('),src.indexOf('function stockPriceReference('))+
 `
 (async()=>{
@@ -73,4 +73,54 @@ const check=()=>vm.runInContext('checkRefreshAllSchedule()',schedCtx);
  clock=nextOpen*1000;await check();assert.equal(refreshRuns,4);
  assert.equal(vm.runInContext('nextRefreshAllSlot([[1,3601]],1801)',schedCtx),null);
  console.log('30-minute exchange-calendar schedule, catch-up, early close, holiday and duplicate prevention passed');
+})().catch(e=>{console.error(e);process.exitCode=1});
+
+
+// Independent quote-only schedule: no provider or research calls, visible app only,
+// extended hours, full refresh satisfies quote cycle, and no overlapping batches.
+let quoteClock=1800000000000,quoteRuns=0,fullRuns=0,stampUpdates=0;
+const mockReport={total:3,checked:3,cached:3,received:0,cacheOnly:true,retained:0,unavailable:0,error:''};
+const qCtx=vm.createContext({
+ Date:{now:()=>quoteClock},Number,Math,Array,Set,document:{hidden:false,addEventListener(){}},
+ window:{addEventListener(){}},setInterval(){},data:{},saved:new Set(),monitorStatus:null,
+ settingsPanel:{querySelector:()=>null},changeTime:{format:n=>String(n)},signalFeed:'test/',
+ loadUpdateJSON:async()=>({sessions:[]}),validSchwabSession:t=>!!t,schwabCardSession:'device.token',
+ allQuotesRefreshing:false,allQuoteSymbols:()=>['ABC','SPY','/ES'],
+ refreshAllSchwabQuotes:async(symbols,progress,cacheOnly)=>{
+   assert.equal(cacheOnly,true);assert.equal(symbols.length,3);quoteRuns++;return mockReport;
+ },
+ updateFullQuoteStamps:()=>{stampUpdates++}
+});
+vm.runInContext(settings.slice(settings.indexOf('let refreshAllState='),settings.indexOf('function renderRefreshAll()')),qCtx);
+vm.runInContext('async function refreshAllMarketData(auto){if(!auto)throw Error("expected automatic");onFull()}',qCtx);
+qCtx.onFull=()=>{fullRuns++};
+const qCheck=()=>vm.runInContext('checkMarketRefreshSchedules()',qCtx);
+(async()=>{
+ await qCheck();assert.equal(quoteRuns,1);assert.equal(fullRuns,0);
+ quoteClock+=119999;await qCheck();assert.equal(quoteRuns,1);
+ quoteClock+=1;await qCheck();assert.equal(quoteRuns,2);
+ qCtx.document.hidden=true;quoteClock+=360000;await qCheck();assert.equal(quoteRuns,2);
+ qCtx.document.hidden=false;await qCheck();assert.equal(quoteRuns,3);
+ vm.runInContext('refreshAllState.running=true',qCtx);
+ quoteClock+=120000;await qCheck();assert.equal(quoteRuns,3);
+ vm.runInContext('refreshAllState.running=false',qCtx);
+ qCtx.allQuotesRefreshing=true;await qCheck();assert.equal(quoteRuns,3);
+ qCtx.allQuotesRefreshing=false;await qCheck();assert.equal(quoteRuns,4);
+ // A full refresh records its quote phase to suppress duplicate sync.
+ quoteClock+=120000;
+ qCtx.mockReport=mockReport;
+ vm.runInContext('recordQuoteSyncReport("device",Date.now(),mockReport)',qCtx);
+ await qCheck();assert.equal(quoteRuns,4);
+ quoteClock+=120000;
+ let unblock;
+ qCtx.refreshAllSchwabQuotes=async(s,p,c)=>{assert(c);quoteRuns++;await new Promise(r=>{unblock=r});return mockReport;};
+ const pending=qCheck();await new Promise(r=>setImmediate(r));
+ assert.equal(quoteRuns,5);await qCheck();assert.equal(quoteRuns,5);
+ unblock();await pending;
+ assert.equal(stampUpdates,5);
+ // New authorization must not inherit the previous device's cycle.
+ qCtx.schwabCardSession='different.token';
+ qCtx.refreshAllSchwabQuotes=async()=>{quoteRuns++;return mockReport};
+ await qCheck();assert.equal(quoteRuns,6);
+ console.log('2-minute cache-only synchronization: timing, hidden/resume, full refresh deduplication, authorization and overlap tests passed');
 })().catch(e=>{console.error(e);process.exitCode=1});

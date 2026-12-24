@@ -655,6 +655,7 @@ async function refreshAllSchwabQuotes(symbols,onProgress,cacheOnly=false){
  allQuotesRefreshing=true;
  const stats={total:symbols.length,checked:0,received:0,cached:0,cacheOnly,retained:0,unavailable:0,error:''};
  const pause=ms=>new Promise(r=>setTimeout(r,ms));
+ let cacheChanged=false;
  const classify=(symbol,incoming,cached)=>{
    const prior=schwabCardPrices.get(symbol)?.value;
    if(cacheOnly){
@@ -664,7 +665,7 @@ async function refreshAllSchwabQuotes(symbols,onProgress,cacheOnly=false){
      if(validQuoteValue(cached)&&(!validQuoteValue(prior)||cached.at>prior.at)){
        const merged=mergeRestQuote(prior,cached);
        if(validQuoteValue(merged)&&merged.at===cached.at&&!merged.retained){
-         value={...merged,retained:true,serverCached:true};accepted=true;
+         value={...merged,retained:true,serverCached:true};accepted=true;cacheChanged=true;
        }
      }else if(validQuoteValue(cached)&&validQuoteValue(prior)&&cached.at===prior.at)accepted=true;
      if(validQuoteValue(value))schwabCardPrices.set(symbol,{value,checked:schwabCardPrices.get(symbol)?.checked||0});
@@ -672,7 +673,7 @@ async function refreshAllSchwabQuotes(symbols,onProgress,cacheOnly=false){
      if(accepted)stats.cached++;
      else if(validQuoteValue(value))stats.retained++;
      else stats.unavailable++;
-     return;
+     return value!==prior;
    }
    let value=mergeRestQuote(prior,incoming);
    if(!validQuoteValue(incoming)&&validQuoteValue(cached)&&(!validQuoteValue(value)||cached.at>value.at)){
@@ -705,8 +706,13 @@ async function refreshAllSchwabQuotes(symbols,onProgress,cacheOnly=false){
          if(response.ok)cached=await response.json();else stats.error='Some server quote batches were unavailable.';
        }catch{stats.error='Some server quote batches were unavailable.';}
        if(schwabCardSession.split('.')[0]!==device)throw Error('Schwab device changed.');
-       for(const symbol of batch)classify(symbol,null,cached?.[symbol]);
-       saveSchwabQuoteCache();renderSchwabCards(batch);onProgress({...stats});
+       const changed=[];
+       for(const symbol of batch){
+         if(classify(symbol,null,cached?.[symbol]))changed.push(symbol);
+         if(validQuoteValue(cached?.[symbol]))serverQuoteChecks.set(symbol,Date.now());
+       }
+       if(changed.length)renderSchwabCards(changed);
+       onProgress({...stats});
        if(i+50<symbols.length)await pause(100);
        continue;
      }
@@ -752,6 +758,7 @@ async function refreshAllSchwabQuotes(symbols,onProgress,cacheOnly=false){
    }
  }catch(e){stats.error=e.message||'Refresh interrupted.';}
  finally{
+   if(cacheOnly&&cacheChanged)saveSchwabQuoteCache();
    allQuotesRefreshing=false;
    onProgress({...stats});scheduleQuotes();
  }
@@ -1545,7 +1552,7 @@ window.addEventListener('popstate',()=>{
  document.body.classList.toggle('detail-open',!!location.hash);detail();
 });
 for(const [id,event] of [['search','input'],['sector','change']])$(id).addEventListener(event,()=>{limit=18;update()});
-fetch('market.json').then(r=>{if(!r.ok)throw Error();return r.json()}).then(payload=>{data=payload;openSettingsLink();update();syncAlertFrames();checkRefreshAllSchedule()}).catch(()=>{$('stamp').textContent='Rankings could not load. Reload to try again.'});
+fetch('market.json').then(r=>{if(!r.ok)throw Error();return r.json()}).then(payload=>{data=payload;openSettingsLink();update();syncAlertFrames();checkMarketRefreshSchedules()}).catch(()=>{$('stamp').textContent='Rankings could not load. Reload to try again.'});
 
 document.addEventListener('rankfolio-language-change',()=>{if(data)update()});
 
