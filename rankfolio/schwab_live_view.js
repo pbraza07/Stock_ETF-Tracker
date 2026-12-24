@@ -6,6 +6,18 @@ const eastern = new Intl.DateTimeFormat('en-US',{dateStyle:'medium',timeStyle:'s
 const when = time => Number.isFinite(time) ? eastern.format(time)+' ET' : '—';
 const dollars = value => Number.isFinite(value) ? money.format(value) : '—';
 let snapshot, running = false;
+function retainQuotes(previous,incoming,now=Date.now()){
+  const result={};
+  for(const symbol of new Set([...Object.keys(previous||{}),...Object.keys(incoming||{})])){
+    const old=previous?.[symbol], next=incoming?.[symbol];
+    const valid=q=>Number.isFinite(q?.price)&&q.price>0&&Number.isFinite(q.at)&&q.at>0&&q.at<=now+5000;
+    if(valid(next)&&(!valid(old)||next.at>=old.at&&(Number.isFinite(next.change)||!Number.isFinite(old.change))))
+      result[symbol]={...next,retained:false};
+    else if(valid(old))result[symbol]={...old,retained:true};
+    else if(next)result[symbol]=next;
+  }
+  return result;
+}
 const refresh = element('refresh');
 const search = element('symbolSearch');
 const selected = new URLSearchParams(location.hash.slice(1)).get('stock') || '';
@@ -50,11 +62,12 @@ function renderQuotes() {
     element('selectedPrice').textContent = dollars(quote?.price);
     element('selectedStamp').textContent = quote?.at
       ? when(quote.at)+(quote.realtime?' · Real-time entitlement':' · Entitlement unverified')+
-        (Date.now()-quote.at>120000?' · Quote older than 2 min':'')
+        (Date.now()-quote.at>120000?' · Quote older than 2 min':'')+(quote.retained?' · Last known Schwab quote':'')
       : 'A quote timestamp was unavailable.';
   }
   const rows = items.filter(([symbol]) => symbol.includes(query)).map(([symbol,q]) => {
     let coverage = q.realtime ? 'Real-time entitlement' : 'Unverified';
+    if(q.retained)coverage+=' · Last known Schwab quote';
     if (q.realtime && q.at && Date.now() - q.at > 120000) coverage += ' · last quote older than 2 min';
     return [symbol,dollars(q.price),Number.isFinite(q.change) ? percent.format(q.change/100) : '—',when(q.at),coverage];
   });
@@ -281,12 +294,23 @@ async function load() {
   try {
     const response = await fetch('/api/schwab/live-data/snapshot',{cache:'no-store',signal:AbortSignal.timeout(50000)});
     const data = await response.json();
+    if(response.status===401){
+      snapshot=null;recent=[];cache.clear();renderActivity(null);fill('quotes',[],'Reconnect Schwab.',5);
+      element('selectedPrice').textContent='—';element('selectedStamp').textContent='Reconnect Schwab.';
+    }
     if (!response.ok) throw Error(data.error || 'Schwab did not return data.');
+    const previous=snapshot;
+    data.quotes=retainQuotes(previous?.quotes,data.quotes);
+    if(!data.activity&&previous?.activity){
+      data.activity=previous.activity;data.activityAt=previous.activityAt||previous.retrievedAt;data.activityRetained=true;
+    }else data.activityAt=data.retrievedAt;
     snapshot = data;
     renderQuotes();
     renderTrades(data);
     renderActivity(data.activity);
-    element('status').textContent = 'Last Schwab refresh '+when(data.retrievedAt)+'.';
+    if(data.activityRetained)element('accountStatus').textContent+=' · Last available activity from '+when(data.activityAt)+'; refresh unavailable.';
+    const retained=Object.values(data.quotes).filter(q=>q.retained).length;
+    element('status').textContent = 'Last Schwab refresh '+when(data.retrievedAt)+'.'+(retained?' '+retained+' quote(s) retained from earlier refreshes.':'');
   } catch (error) {
     element('status').textContent = (error.message||'Schwab refresh failed.')+
       (snapshot?' Showing the last successful refresh at '+when(snapshot.retrievedAt)+'.':'');
@@ -302,4 +326,5 @@ setInterval(load,30000);
 load();
 
 if(location.hash==='#recent-orders')element('recent-orders').open=true;
+
 
