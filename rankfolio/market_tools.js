@@ -692,6 +692,7 @@ function syncAlertFrames(report=false){
    const subscription=await registration?.pushManager.getSubscription();
    if(!subscription)return;
    await postDevice('register',subscription);
+   await syncFIGAlertBinding(true);
  }).catch(()=>{
    if(report){pushMessage='Could not sync notification settings. Reopen Settings to retry.';renderMonitor()}
  });
@@ -850,6 +851,7 @@ async function checkMarketRefreshSchedules(){
  // A due comprehensive refresh takes precedence and also satisfies the quote cycle.
  await checkRefreshAllSchedule();
  await checkQuoteSync();
+ if(!document.hidden)loadFundamentalIntelligence();
 }
 let refreshAllCalendar=[],refreshAllCalendarChecked=0,refreshAllCalendarBusy=false,refreshAllLastSlot=null,refreshAllLastCompleted=null;
 // Sessions are UTC epoch seconds from the scanner's published exchange
@@ -905,7 +907,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkMarke
 window.addEventListener('pageshow',checkMarketRefreshSchedules);
 function renderRefreshAll(){
  return '<div class="monitorActions"><button type="button" id="refreshAllButton" '+(refreshAllState.running||fundamentalRefreshState.running?'disabled':'')+'>↻ '+(refreshAllState.running?'Refreshing all data…':'Refresh All')+'</button><button type="button" id="refreshFundamentalsButton" '+(refreshAllState.running||fundamentalRefreshState.running?'disabled':'')+'>↻ '+(fundamentalRefreshState.running?'Refreshing fundamentals…':'Refresh Fundamentals &amp; Grade')+'</button></div>'+
-   '<p id="refreshFundamentalsStatus" class="small" role="status">'+esc(fundamentalRefreshState.message)+'</p>'+
+   '<p id="refreshFundamentalsStatus" class="small" role="status">'+esc(fundamentalRefreshState.message)+'</p><div data-fig-settings>'+figSettingsMarkup()+'</div>'+
    '<p id="refreshAllStatus" role="status" aria-live="polite">'+esc(refreshAllState.message)+'</p>'+
    '<p id="quoteSyncStatus" class="small">'+esc(quoteSyncText())+'</p>'+
    '<p id="refreshAllSchedule" class="small">'+esc(refreshAllScheduleText())+'</p>'+
@@ -978,6 +980,118 @@ async function refreshAllMarketData(automatic=false){
  }
 }
 
+// Research grades are fetched from the owner-scoped, independently calculated
+// FIG snapshot. No live signal or brokerage action is called.
+let figRequest=null,figLastAttempt=0,figError='';
+async function figAPI(action='snapshot',extra={}){
+ if(!validSchwabSession(schwabCardSession))throw Error('Connect Schwab to view fundamental grades.');
+ const device=schwabCardSession.split('.')[0];
+ const response=await fetch(schwabCardsOrigin+'/api/schwab/fundamental-grades',{
+   method:'POST',cache:'no-store',headers:{Authorization:'Bearer '+schwabCardSession,'Content-Type':'application/json'},
+   body:JSON.stringify({action,...extra}),signal:AbortSignal.timeout(30000)});
+ if(schwabCardSession.split('.')[0]!==device)throw Error('Schwab device changed.');
+ if(!response.ok)throw Error('Fundamental grade research unavailable.');
+ return response.json();
+}
+async function loadFundamentalIntelligence(force=false){
+ if(!data||!validSchwabSession(schwabCardSession))return;
+ if(figRequest){if(!force)return figRequest;await figRequest;return loadFundamentalIntelligence(true);}
+ const device=schwabCardSession.split('.')[0];
+ if(!force&&figDevice===device&&Date.now()-figLastAttempt<120000)return;
+ figLastAttempt=Date.now();
+ figRequest=(async()=>{
+   try{
+     const payload=await figAPI(force?'refresh':'snapshot',{since:figBook?.updatedAt||null});
+     if(schwabCardSession.split('.')[0]!==device)return;
+     if(payload.unchanged){figError='';await syncFIGAlertBinding();updateFIGSettings();return;}
+     if(!payload.grades||!Number.isFinite(payload.updatedAt))throw Error('No grade snapshot yet.');
+     if(figBook&&figDevice===device&&payload.updatedAt<figBook.updatedAt)return;
+     figBook=payload;figDevice=device;figError='';
+     await syncFIGAlertBinding();
+     refreshFIGDisplays();updateFIGSettings();
+   }catch(e){figError=e.message||'Fundamental grades unavailable.';updateFIGSettings();}
+ })();
+ try{await figRequest;}finally{figRequest=null;}
+}
+function figSettingsMarkup(){
+ const rows=Object.values(figBook?.grades||{}),complete=rows.filter(r=>Number.isFinite(r.score)).length;
+ const changes=(figBook?.changes||[]).slice(0,5);
+ return '<p class="small">'+esc(figBook?'FIG: '+complete+'/'+rows.length+' definitive grades · '+changeTime.format(figBook.updatedAt):figError||'Awaiting FIG snapshot')+'</p>'+
+   '<label><input type="checkbox" data-fig-alert-toggle '+(figAlerts?'checked':'')+'> Fundamental grade change alerts</label><p class="small">Research alerts: score changes of at least 10 points. '+esc(figAlertStatus)+'</p>'+
+   (changes.length?'<ul class="fig-changes">'+changes.map(c=>'<li>'+esc(c.symbol+' · '+c.fromScore+' → '+c.toScore+' · '+changeTime.format(c.at))+'</li>').join('')+'</ul>':'<p class="small">No significant grade changes recorded yet.</p>')+
+   '<button type="button" data-fig-study>Fundamental forward study</button>';
+}
+function updateFIGSettings(){
+ const el=settingsPanel.querySelector('[data-fig-settings]');if(el)el.innerHTML=figSettingsMarkup();
+}
+let figAlerts=true,figAlertStatus='Requires a connected Schwab session and enabled device notifications.',figAlertLast=0;
+try{figAlerts=localStorage.getItem('rfFIGAlertsV1')!=='off'}catch{}
+async function syncFIGAlertBinding(force=false){
+ if(!validSchwabSession(schwabCardSession)||!navigator.serviceWorker)return;
+ if(!force&&Date.now()-figAlertLast<120000)return;
+ figAlertLast=Date.now();
+ if(!alertsEnabled){figAlertStatus='Enable RankFolio notifications on this device first.';return;}
+ try{
+   const reg=await navigator.serviceWorker.getRegistration(),sub=await reg?.pushManager.getSubscription();
+   const device=sub?.toJSON();
+   if(!device?.endpoint||!device?.keys?.auth){figAlertStatus='Waiting for device notification registration.';return;}
+   const result=await figAPI('bind',{device:{endpoint:device.endpoint,auth:device.keys.auth},enabled:figAlerts});
+   figAlertStatus=figAlerts?(result.bound?'Enabled for this device, including while the app is closed.':'Waiting for device notification registration.'):'Off for this device.';
+ }catch{figAlertStatus='Unable to synchronize research notifications; retrying automatically.';}
+}
+let figResearchDialog,figDialogGeneration=0;
+function openFIGDialog(title){
+ if(!figResearchDialog){
+   figResearchDialog=document.createElement('dialog');figResearchDialog.className='rf-option-dialog fig-research-dialog';
+   figResearchDialog.setAttribute('aria-label','Fundamental investment intelligence');
+   document.body.append(figResearchDialog);
+   figResearchDialog.addEventListener('click',e=>{if(e.target.closest('[data-fig-close]'))figResearchDialog.close()});
+   figResearchDialog.addEventListener('close',()=>{figDialogGeneration++});
+ }
+ figResearchDialog.innerHTML='<div class="rf-option-head"><h2>'+esc(title)+'</h2><button type="button" data-fig-close aria-label="Close">×</button></div><section data-fig-dialog-body><p role="status">Loading…</p></section>';
+ if(!figResearchDialog.open)figResearchDialog.showModal();
+ return ++figDialogGeneration;
+}
+function figHistoryMarkup(rows){
+ const valid=(rows||[]).filter(r=>Number.isFinite(r.observed_ms)&&Number.isFinite(r.score)).sort((a,b)=>a.observed_ms-b.observed_ms);
+ if(!valid.length)return '<p>No verified grade history collected yet. Recording begins when the first definitive FIG is calculated.</p>';
+ const first=valid[0].observed_ms,last=valid.at(-1).observed_ms,x=t=>32+(last===first ? .5 :(t-first)/(last-first))*282,y=v=>12+(100-v)*1.4;
+ const points=valid.map(r=>x(r.observed_ms).toFixed(1)+','+y(r.score).toFixed(1)).join(' ');
+ const chart='<svg class="fig-history-chart" viewBox="0 0 330 174" role="img" aria-label="Recorded fundamental grade over time">'+[0,25,50,75,100].map(v=>'<line x1="32" x2="314" y1="'+y(v)+'" y2="'+y(v)+'" stroke="currentColor" opacity=".15"/><text x="28" y="'+(y(v)+4)+'" text-anchor="end" fill="currentColor" font-size="9">'+v+'</text>').join('')+
+   '<polyline points="'+points+'" fill="none" stroke="#16a34a" stroke-width="2.4"/>'+valid.map(r=>'<circle cx="'+x(r.observed_ms)+'" cy="'+y(r.score)+'" r="2.8" fill="#16a34a"><title>'+esc(changeTime.format(r.observed_ms)+' · '+r.score)+'</title></circle>').join('')+'</svg>';
+ return chart+'<p class="small">'+esc(changeTime.format(first))+' – '+esc(changeTime.format(last))+' · '+valid.length+' recorded observations</p>'+
+ '<div class="fig-history-list">'+valid.slice(-10).reverse().map(r=>'<div><span>'+esc(changeTime.format(r.observed_ms))+'</span><b>'+r.score+'/100</b><small>'+r.coverage+'% coverage</small></div>').join('')+'</div>';
+}
+async function openFIGHistory(symbol){
+ const gen=openFIGDialog(symbol+' · Fundamental grade history');
+ try{const payload=await figAPI('history',{symbol});if(gen===figDialogGeneration&&figResearchDialog.open)figResearchDialog.querySelector('[data-fig-dialog-body]').innerHTML=figHistoryMarkup(payload.history);}
+ catch(e){if(gen===figDialogGeneration&&figResearchDialog.open)figResearchDialog.querySelector('[data-fig-dialog-body]').textContent=e.message;}
+}
+async function openFIGStudy(){
+ const gen=openFIGDialog('Fundamental forward study');
+ try{
+   const payload=await figAPI('study');
+   if(gen!==figDialogGeneration||!figResearchDialog.open)return;
+   const groups=Array.isArray(payload.groups)?payload.groups:[];
+   figResearchDialog.querySelector('[data-fig-dialog-body]').innerHTML='<p class="small">Point-in-time FIG observations are collected from deployment onward. The study evaluates later observed price-only changes over 30 days (up to 7 days tolerance) and sampled drawdown, not fills or total returns. Overlapping observations are not independent. No historical data is reconstructed.</p>'+
+   (groups.length?'<div class="fig-history-list">'+groups.map(g=>'<div><b>'+esc(g.grade)+'</b><span>'+esc(g.samples)+' samples · '+esc(pct(Number(g.average_return)))+' avg return</span><small>Sampled drawdown '+esc(g.average_sampled_drawdown===null?'—':pct(Number(g.average_sampled_drawdown)))+'</small></div>').join('')+'</div>':'<p><b>No matured observations yet.</b> The first 30-day observations will become eligible after sufficient forward history has been collected.</p>');
+ }catch(e){if(gen===figDialogGeneration&&figResearchDialog.open)figResearchDialog.querySelector('[data-fig-dialog-body]').textContent=e.message;}
+}
+document.addEventListener('click',e=>{
+ const history=e.target.closest('[data-fig-history]');if(history){openFIGHistory(history.dataset.figHistory);return;}
+ if(e.target.closest('[data-fig-study]'))openFIGStudy();
+});
+document.addEventListener('change',e=>{
+ if(e.target.matches('[data-fig-alert-toggle]')){
+   figAlerts=e.target.checked;try{localStorage.setItem('rfFIGAlertsV1',figAlerts?'on':'off')}catch{}
+   syncFIGAlertBinding(true).then(updateFIGSettings);return;
+ }
+ if(e.target.matches('[data-fig-weight]')){
+   figWeight=Math.max(0,Math.min(100,Number(e.target.value)));
+   try{localStorage.setItem('rfFIGWeightV1',String(figWeight))}catch{}
+   refreshFIGDisplays();
+ }
+});
 function showFundamentalRefresh(state){
  fundamentalRefreshState={...fundamentalRefreshState,...state};
  const button=settingsPanel.querySelector('#refreshFundamentalsButton'),status=settingsPanel.querySelector('#refreshFundamentalsStatus');
@@ -1023,7 +1137,8 @@ async function refreshFundamentals(symbol=null){
    }
  }catch(e){errorMessage=e.message||'request failed';}
  finally{
-   const eligible=symbols.map(s=>fundamentalGrade(effectiveFundamentals(schwabCard(s),s),s)).filter(Boolean);
+   await loadFundamentalIntelligence(true);
+   const eligible=symbols.map(figGrade).filter(g=>g&&g.grade!=='Sector model unavailable');
    const summary=checked+'/'+symbols.length+' checked · '+received+' returned · '+eligible.filter(g=>g.score!==null).length+'/'+eligible.length+' eligible grades complete · '+unavailable+' not returned · '+errors+' failed';
    showFundamentalRefresh({running:false,message:summary+' · Last attempt '+changeTime.format(Date.now())+'. Missing fields retained if previously available.'+(checked<symbols.length?' Refresh incomplete; retry if needed.':'')+(errorMessage?' '+errorMessage:'')});
    if(symbol&&selected===symbol&&detailVisible())renderSchwabCards([symbol]);

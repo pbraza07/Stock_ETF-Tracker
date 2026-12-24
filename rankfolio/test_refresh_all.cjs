@@ -89,7 +89,7 @@ const qCtx=vm.createContext({
  refreshAllSchwabQuotes:async(symbols,progress,cacheOnly)=>{
    assert.equal(cacheOnly,true);assert.equal(symbols.length,3);quoteRuns++;return mockReport;
  },
- updateFullQuoteStamps:()=>{stampUpdates++}
+ loadFundamentalIntelligence:async()=>{},updateFullQuoteStamps:()=>{stampUpdates++}
 });
 vm.runInContext(settings.slice(settings.indexOf('let refreshAllState='),settings.indexOf('function renderRefreshAll()')),qCtx);
 vm.runInContext('async function refreshAllMarketData(auto){if(!auto)throw Error("expected automatic");onFull()}',qCtx);

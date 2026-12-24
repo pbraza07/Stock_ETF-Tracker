@@ -1,0 +1,14 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const app=fs.readFileSync(__dirname+'/app.js','utf8');
+const ctx=vm.createContext({localStorage:{getItem:()=>null},technicalScore:()=>80,scoreReadings:()=>({}),esc:String});
+vm.runInContext(app.slice(app.indexOf('let figBook=null'),app.indexOf('function refreshFIGDisplays')),ctx);
+vm.runInContext("figBook={grades:{ABC:{score:90,grade:'A+',coverage:100,peerCount:12},XYZ:{score:null,provisional:73,grade:'Insufficient data',coverage:70,peerCount:12}}}",ctx);
+assert.equal(vm.runInContext("figCombined('ABC')",ctx),86);
+assert.equal(vm.runInContext("figCombined('XYZ')",ctx),null);
+assert.equal(vm.runInContext("figFilterMatches('ABC','A+')",ctx),true);
+assert.equal(vm.runInContext("figFilterMatches('XYZ','unrated')",ctx),true);
+assert.match(vm.runInContext("figBadge('XYZ')",ctx),/Provisional/);
+assert.match(vm.runInContext("figBadge('ABC')",ctx),/A\+ · 90\/100/);
+vm.runInContext('figWeight=50',ctx);
+assert.equal(vm.runInContext("figCombined('ABC')",ctx),85);
+console.log('FIG grades, combined weighting, provisional display and grade filters passed');
