@@ -528,9 +528,9 @@ function refreshGradeOrder(symbol){
  if(data&&sorting&&!settingsOpen&&!fxOpen&&!changesOpen&&!futuresOpen){update();renderStrategyBoxes(symbol)}
  else renderScoreBoxes(symbol);
 }
-function refreshScoreIndex(){
+function refreshScoreIndex(force=false){
  if(scoreIndexRequest)return scoreIndexRequest;
- scoreIndexRequest=loadUpdateJSON(signalFeed+'scorecards.json?entry=1&v='+Math.floor(Date.now()/300000))
+ scoreIndexRequest=loadUpdateJSON(signalFeed+'scorecards.json?entry=1&v='+(force?Date.now():Math.floor(Date.now()/300000)))
    .then(scores=>{
      publishedScores=scores;
      scoreIndexLoaded=true;
@@ -798,6 +798,67 @@ function datasetHealth(label,stamp,stamps){
  if(coverage?.total&&coverage.fresh<coverage.total*.9&&health.label==='Current')health={label:'Partial coverage',color:'#b7791f'};
  return health;
 }
+let refreshAllState={running:false,message:'Refresh every ranked stock, built-in ETF, saved ETF and futures quote, plus the latest published datasets.'};
+function renderRefreshAll(){
+ return '<div class="monitorActions"><button type="button" id="refreshAllButton" '+(refreshAllState.running?'disabled':'')+'>↻ '+(refreshAllState.running?'Refreshing all data…':'Refresh All')+'</button></div>'+
+   '<p id="refreshAllStatus" role="status" aria-live="polite">'+esc(refreshAllState.message)+'</p>'+
+   '<progress id="refreshAllProgress" max="'+(refreshAllState.total||1)+'" value="'+(refreshAllState.checked||0)+'" '+(refreshAllState.running&&refreshAllState.total?'':'hidden')+'></progress>'+
+   '<p class="small">Read-only. Refreshes available Schwab prices, changes and fundamentals; reloads published rankings, calendars, analyst data and technical grades. It does not run the trading scanner or place orders.</p>';
+}
+function showRefreshAll(state){
+ refreshAllState={...refreshAllState,...state};
+ const button=settingsPanel.querySelector('#refreshAllButton'),status=settingsPanel.querySelector('#refreshAllStatus'),bar=settingsPanel.querySelector('#refreshAllProgress');
+ if(button){button.disabled=refreshAllState.running;button.textContent=refreshAllState.running?'↻ Refreshing all data…':'↻ Refresh All';}
+ if(status)status.textContent=refreshAllState.message;
+ if(bar){bar.max=refreshAllState.total||1;bar.value=refreshAllState.checked||0;bar.hidden=!(refreshAllState.running&&refreshAllState.total);}
+}
+function quoteRefreshSummary(r){
+ return r.checked+'/'+r.total+' checked · '+r.received+' returned by Schwab · '+r.retained+' retained · '+r.unavailable+' unavailable'+
+    (r.checked<r.total?' · '+(r.total-r.checked)+' not checked':'')+(r.error?' · '+r.error:'');
+}
+async function reloadMarketSnapshot(){
+ const next=await loadUpdateJSON('market.json?v='+Date.now());
+ if(!next?.stocks||!Object.keys(next.stocks).length||!next.funds||!next.futures||!Array.isArray(next.groups)||!Array.isArray(next.dates))throw Error('Invalid market snapshot');
+ // Do not discard previously loaded catalogue ETFs, live quotes or recent futures.
+ const oldStamp=Date.parse(data?.dataUpdates?.snapshot),newStamp=Date.parse(next.dataUpdates?.snapshot);
+ if(Number.isFinite(oldStamp)&&(!Number.isFinite(newStamp)||newStamp<oldStamp))throw Error('Older market snapshot rejected');
+ for(const [symbol,fund] of Object.entries(data.funds||{}))if(fund.fromCatalog&&!next.stocks[symbol]&&!next.funds[symbol])next.funds[symbol]=fund;
+ for(const [root,old] of Object.entries(data.futures||{}))if(next.futures[root]&&old.time>next.futures[root].time)next.futures[root]=old;
+ data={...data,...next};
+ if(selected&&!instrument(selected)&&!futuresDetailActive())selected=Object.keys(data.stocks)[0]||'';
+}
+async function refreshAllMarketData(){
+ if(refreshAllState.running||!data)return;
+ showRefreshAll({running:true,checked:0,total:0,message:'Loading the latest published market datasets…'});
+ const failures=[];
+ let report=null;
+ try{
+   try{await reloadMarketSnapshot();}catch{failures.push('market snapshot');}
+   const symbols=allQuoteSymbols(data,saved);
+   showRefreshAll({total:symbols.length,message:'Refreshing '+symbols.length+' instruments directly from Schwab…'});
+   report=await refreshAllSchwabQuotes(symbols,r=>showRefreshAll({checked:r.checked,total:r.total,message:quoteRefreshSummary(r)}));
+   showRefreshAll({message:quoteRefreshSummary(report)+' · Reloading published grades and reference data…'});
+   // These functions only read existing published data. No scanner invocation.
+   const checks=await Promise.allSettled([refreshMonitor(true),refreshScoreIndex(true),loadGradeHistory(true),loadEntryPerformance()]);
+   if(checks[0].status==='rejected'||pushStatus===false)failures.push('monitor status');
+   if(checks[1].status==='rejected'||scoreIndexError)failures.push('technical grades');
+   if(checks[2].status==='rejected'||gradeHistoryError)failures.push('grade history');
+   if(checks[3].status==='rejected'||entryPerformanceError)failures.push('scorecard');
+   if(dataCheckPending)await dataCheckPending;
+   if(report.received){
+     for(const [key,group] of [['stock',Object.keys(data.stocks)],['etf',Object.keys(data.funds)],['future',Object.keys(data.futures).map(s=>'/'+s)]]){
+       const values=group.map(s=>schwabCardPrices.get(s)?.value).filter(q=>validQuoteValue(q));
+       if(values.length){checkedQuotes[key]=Math.max(...values.map(q=>q.at))/1000;checkedQuoteSources[key]='Schwab · full refresh checked '+group.filter(s=>symbols.includes(s)).length+' instruments';}
+     }
+   }
+ }catch(e){failures.push(e.message||'refresh');}
+ finally{
+   const summary=report?quoteRefreshSummary(report):'Quote refresh did not complete.';
+   showRefreshAll({running:false,message:summary+' · '+(failures.length?'Could not reload: '+failures.join(', '):'Latest published datasets reloaded')+'. Last valid values preserved. Provider timestamps may be unchanged outside market hours.'});
+   if(settingsOpen)renderMonitor();else update();
+ }
+}
+
 function renderDataUpdates(){
  const stamps=publishedUpdates||data.dataUpdates||{};
  const stocks=Object.entries(data.stocks), funds=Object.entries(data.funds);
@@ -1156,9 +1217,9 @@ settingsPanel.addEventListener('change',event=>{
  gradeHistorySort=event.target.value;
  renderGradeHistoryResults();
 });
-function loadGradeHistory(){
+function loadGradeHistory(force=false){
  if(gradeHistoryRequest)return gradeHistoryRequest;
- const version='?v='+Math.floor(Date.now()/60000);
+ const version='?v='+(force?Date.now():Math.floor(Date.now()/60000));
  gradeHistoryRequest=Promise.allSettled([
    loadUpdateJSON(signalFeed+'recent.json'+version),
    loadUpdateJSON(signalFeed+'status.json'+version),
@@ -1740,7 +1801,7 @@ function renderMonitor(){
  const tile=(label,value,tone='')=>'<div class="tile '+tone+'"><span>'+label+'</span><strong>'+esc(value??'—')+'</strong></div>';
  const signalTile=(side,tone)=>'<button type="button" class="tile '+tone+'" data-daily-signal="'+side+'" aria-haspopup="dialog"><span>'+
    side+' signals today</span><strong>'+esc(scan?(today?(side==='BUY'?(scan.dailySignals?.BUY||[]).filter(event=>allowBuySignal(event.symbol,{...event,side})).length:scan.signals?.[side]??0):0):'—')+'</strong></button>';
- settingsPanel.innerHTML=settingsTabs()+
+ settingsPanel.innerHTML=settingsTabs()+renderRefreshAll()+
    '<label class="rankfolioAppearance">Appearance <select id="rankfolioTheme"><option value="light"'+
    (document.documentElement.dataset.theme!=='dark'?' selected':'')+'>Light</option><option value="dark"'+
    (document.documentElement.dataset.theme==='dark'?' selected':'')+'>Dark</option></select></label>'+scoreSettings()+alertFrequencySettings()+'<h2>Signal Engine Monitor</h2><div class="monitorTiles">'+tile('Engine status',state)+tile('Stocks monitored',scan?count+' / '+scan.universe:'—')+signalTile('BUY','gain')+signalTile('SELL','loss')+tile('Last successful scan',stamp(scan?.lastSuccess||(count?scan.finished:null)))+tile('Next scheduled scan',stamp(next))+'</div><p class="small">Scans scheduled 7 minutes after each 15-minute candle closes during market hours. Automatic runs can arrive late.</p><dl class="monitorChecks"><dt>Market data, last scan</dt><dd>'+(!scan?'Awaiting scan':scan.rateLimited?'Rate limited':count===scan.universe&&scan.complete===scan.universe?'Connected':count?'Partial coverage':'Unavailable')+'</dd><dt>Notification service</dt><dd>'+(pushStatus?.configured?'Configured':pushStatus===false?'Unavailable':'Checking')+'</dd><dt>Failed notifications</dt><dd>'+esc(pushStatus?.failed??'—')+'</dd></dl><p class="small">Delivery failures in the last 24 hours recorded by the current service instance.</p><div class="monitorActions"><button id="alertToggle" aria-pressed="'+alertsEnabled+'">'+(alertsEnabled?'Disable':'Enable')+' device notifications</button><button id="testSignal">Send test notification</button><a class="monitorRun" href="https://github.com/pbraza07/Stock_ETF-Tracker/actions/workflows/rankfolio_monitor.yml" target="_blank" rel="noopener">Run scanner now ↗</a><button id="refreshMonitor">Refresh</button></div><p class="small">On GitHub, select Run workflow while signed into an account with repository access.</p><p role="status">'+esc(pushMessage)+'</p>'+renderDataUpdates();
@@ -1945,6 +2006,7 @@ document.addEventListener('click',async e=>{
    try{await refreshEntryTracker()}finally{b.disabled=false}
  }
  if(b.id==='refreshMonitor')refreshMonitor(true);
+ if(b.id==='refreshAllButton')await refreshAllMarketData();
  if(b.dataset.frame){signalFrame=b.dataset.frame;signalPriceFrame='';drawSignalDetail()}
  if(b.id==='alertToggle'||b.id==='testSignal'){
    const test=b.id==='testSignal';
