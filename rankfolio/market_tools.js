@@ -1760,9 +1760,9 @@ function refreshDataUpdates(force){
    if(schwabCardSession)await refreshSchwabCards(new Set(Object.values(schwabCheckSymbols)));
    await Promise.allSettled(Object.entries(quoteChecks).map(async ([key,[path]])=>{
      const q=schwabCard(schwabCheckSymbols[key]);
-     if(Number.isFinite(q?.price)&&Number.isFinite(q?.at)&&q.at>0&&!schwabCardProblem){
+     if(Number.isFinite(q?.price)&&Number.isFinite(q?.at)&&q.at>0){
        checkedQuotes[key]=q.at/1000;
-       checkedQuoteSources[key]=q.realtime===true?'Schwab real-time':q.realtime===false?'Schwab delayed':'Schwab entitlement unverified';
+       checkedQuoteSources[key]=q.retained||schwabCardProblem?'Schwab last known quote':q.realtime===true?'Schwab real-time':q.realtime===false?'Schwab delayed':'Schwab entitlement unverified';
        return;
      }
      const publicQuote=await loadUpdateJSON(data.api+path);

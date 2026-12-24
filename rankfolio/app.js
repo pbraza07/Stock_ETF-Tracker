@@ -196,7 +196,7 @@ function futureQuoteStamp(q){
  if(q.error)return q.error;
  if(!Number.isFinite(q.price))return schwabCardProblem||'Waiting for Schwab futures quote';
  const source=q.realtime===true?(q.stream?'Schwab stream · Real-time trade':'Schwab · Real-time entitlement'):q.realtime===false?'Schwab · Delayed quote':'Schwab · Entitlement unverified';
- return source+' · '+(Number.isFinite(q.at)?changeTime.format(q.at)+(Date.now()-q.at>120000?' · Quote older than 2 min':''):'Quote timestamp unavailable')+(schwabCardProblem?' · '+schwabCardProblem:'');
+ return source+' · '+(Number.isFinite(q.at)?changeTime.format(q.at)+(Date.now()-q.at>120000?' · Quote older than 2 min':''):'Quote timestamp unavailable')+(q.retained?' · Last known Schwab quote':'')+(schwabCardProblem?' · '+schwabCardProblem:'');
 }
 function futureCard(root){
  const q=futureDisplayQuote(root),h=q.history,change=q.previous>0&&Number.isFinite(q.price)?100*(q.price/q.previous-1):null;
@@ -357,6 +357,59 @@ const schwabCardSessionKey='rankfolio-schwab-card-quotes';
 const schwabProbeKey='rankfolio-schwab-auto-probe';
 const schwabReturnKey='rankfolio-schwab-return-hash';
 const schwabCardPrices=new Map();
+const schwabQuoteCacheKey='rankfolio-schwab-last-quotes-v1';
+const positiveQuoteValue=v=>Number.isFinite(v)&&v>0;
+function quoteDay(at){
+ return new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(at);
+}
+function validQuoteValue(q,now=Date.now()){
+ return positiveQuoteValue(q?.price)&&Number.isFinite(q.at)&&q.at>0&&q.at<=now+5000;
+}
+function retainQuote(q){
+ return validQuoteValue(q)?{...q,retained:true}:q;
+}
+// Keep the price, change and reference close together. Never replace a valid
+// snapshot with a missing symbol, empty response, or out-of-order observation.
+function mergeRestQuote(prior,rest,now=Date.now()){
+ if(!validQuoteValue(rest,now))return retainQuote(prior);
+ const previous=[rest.previous,rest.market?.previous].find(positiveQuoteValue);
+ const change=Number.isFinite(rest.change)?rest.change:previous?100*(rest.price/previous-1):null;
+ if(validQuoteValue(prior,now)&&(!Number.isFinite(change)&&Number.isFinite(prior.change)||rest.at<prior.at)){
+   // A stream tick may be newer than REST. Keep its original quote timestamp.
+   return rest.at<prior.at&&prior.stream?prior:retainQuote(prior);
+ }
+ const sameContract=!prior?.contract||!rest.contract||prior.contract===rest.contract;
+ const sameDay=validQuoteValue(prior,now)&&sameContract&&quoteDay(prior.at)===quoteDay(rest.at);
+ const market={...(sameDay?prior.market:{}),...Object.fromEntries(Object.entries(rest.market||{}).filter(([,v])=>v!==null&&v!==undefined))};
+ // A missing reference close can only be retained if it agrees with the
+ // new price/change to within the provider's rounding precision.
+ const oldClose=prior?.previous??prior?.market?.previous;
+ const compatible=sameDay&&positiveQuoteValue(oldClose)&&Number.isFinite(change)&&Math.abs(100*(rest.price/oldClose-1)-change)<.015;
+ if(!previous&&!compatible){
+   if(validQuoteValue(prior,now)&&positiveQuoteValue(oldClose))return retainQuote(prior);
+   delete market.previous;
+ }
+ const next={...rest,change,market,fundamentals:{...prior?.fundamentals,...Object.fromEntries(Object.entries(rest.fundamentals||{}).filter(([,v])=>v!=null))},
+   retained:false,stream:false,liquidityAt:positiveQuoteValue(rest.market?.bid)&&rest.market?.ask>=rest.market.bid?rest.at:null};
+ if(previous||compatible){market.previous=previous||oldClose;if(rest.contract)next.previous=market.previous;}
+ // Preserve a same-session market range if the provider omits it.
+ if(sameDay)for(const key of ['low','high'])if(!positiveQuoteValue(next[key])&&positiveQuoteValue(prior[key]))next[key]=prior[key];
+ return next;
+}
+function loadSchwabQuoteCache(device){
+ try{
+  const saved=JSON.parse(localStorage.getItem(schwabQuoteCacheKey)||'null');
+  if(saved?.device!==device||!Array.isArray(saved.entries))return;
+  for(const [symbol,value] of saved.entries.slice(0,250))if(typeof symbol==='string'&&/^(?:[A-Z][A-Z0-9.-]{0,14}|\/(?:ES|YM|NQ))$/.test(symbol)&&validQuoteValue(value))schwabCardPrices.set(symbol,{value:retainQuote(value),checked:0});
+ }catch{}
+}
+function saveSchwabQuoteCache(){
+ if(!validSchwabSession(schwabCardSession))return;
+ try{
+  const entries=[...schwabCardPrices].filter(([,e])=>validQuoteValue(e.value)).sort((a,b)=>b[1].value.at-a[1].value.at).slice(0,250).map(([s,e])=>[s,e.value]);
+  localStorage.setItem(schwabQuoteCacheKey,JSON.stringify({device:schwabCardSession.split('.')[0],entries}));
+ }catch{}
+}
 let schwabCardSession='', schwabCardRequest=false, schwabCardProblem='',schwabRetryAt=0;
 const schwabCardToken=/^[a-f0-9]{64}\.[0-9]{1,12}\.[a-f0-9]{64}$/;
 function validSchwabSession(value){
@@ -364,6 +417,8 @@ function validSchwabSession(value){
 }
 function rememberSchwabSession(value){
  if(!validSchwabSession(value))return;
+ const device=value.split('.')[0];
+ if(schwabCardSession.split('.')[0]!==device){schwabCardPrices.clear();loadSchwabQuoteCache(device);}
  schwabCardSession=value;
  try{localStorage.setItem(schwabCardSessionKey,value)}catch{}
  try{sessionStorage.setItem(schwabCardSessionKey,value)}catch{}
@@ -372,7 +427,7 @@ function forgetSchwabSession(){
  schwabCardSession='';
  schwabCardPrices.clear();
  rfPrivateHistory.clear();candleCache.clear();
- try{localStorage.removeItem(schwabCardSessionKey)}catch{}
+ try{localStorage.removeItem(schwabCardSessionKey);localStorage.removeItem(schwabQuoteCacheKey)}catch{}
  try{sessionStorage.removeItem(schwabCardSessionKey)}catch{}
 }
 function autoConnectSchwab(){
@@ -420,7 +475,7 @@ function schwabCardStamp(quote){
  if(!Number.isFinite(quote.at))return 'Schwab · Quote timestamp unavailable';
  const basis=quote.realtime===true?(quote.stream?'Schwab stream · Real-time trade':'Schwab · Real-time entitlement'):quote.realtime===false?'Schwab · Delayed quote':'Schwab · Entitlement unverified';
  return basis+' · '+changeTime.format(quote.at)+(Date.now()-quote.at>120000?' · Quote older than 2 min':'')+
-   (schwabCardProblem?' · '+schwabCardProblem:'');
+   (quote.retained?' · Last known Schwab quote':'')+(schwabCardProblem?' · '+schwabCardProblem:'');
 }
 function fundamentalResearch(f,symbol){
  const d=data.stocks?.[symbol];if(!d||/financ|real estate/i.test(d.sector||''))return '';
@@ -438,8 +493,8 @@ function schwabMetrics(quote,currency='USD',symbol=''){
  const fundamental=[['Market cap (provider units)',count(f.marketCap)],['P/E',count(f.peRatio)],['PEG',count(f.pegRatio)],['P/B',count(f.pbRatio)],['EPS',price(f.eps)],['Beta',count(f.beta)],['Dividend yield',Number.isFinite(f.dividendYield)?count(f.dividendYield)+'%':'—'],['Dividend amount',price(f.dividendAmount)],['Average volume (10 day)',count(f.avg10DaysVolume)],['Average volume (3 month)',count(f.avg3MonthsVolume)],['Gross margin TTM',count(f.grossMarginTTM)],['Net margin TTM',count(f.netProfitMarginTTM)],['Operating margin TTM',count(f.operatingMarginTTM)],['Current ratio',count(f.currentRatio)],['Debt/equity (provider units)',count(f.totalDebtToEquity??f.debtToEquity)],['Return on equity',count(f.returnOnEquity)],['Return on assets',count(f.returnOnAssets)]];
  const haveMarket=Object.values(m).some(v=>v!==null&&v!==undefined), haveFund=Object.values(f).some(v=>v!==null&&v!==undefined);
  return '<p class="small">'+esc(schwabCardStamp(quote||{}))+'</p>'+
- (haveMarket?'<dl class="rf-market-metrics">'+rows(market)+'</dl>':'<p class="small">Additional Schwab market fields unavailable.</p>')+
- (haveFund?'<h3>Fundamentals</h3><dl class="rf-market-metrics">'+rows(fundamental)+'</dl><p class="small">Reported fundamentals may be updated less frequently than quotes.</p>'+fundamentalResearch(f,symbol):'');
+ (haveMarket?'<dl class="rf-market-metrics">'+rows(market)+'</dl><p class="small">Missing same-session fields may show their last available values.</p>':'<p class="small">Additional Schwab market fields unavailable.</p>')+
+ (haveFund?'<h3>Fundamentals</h3><dl class="rf-market-metrics">'+rows(fundamental)+'</dl><p class="small">Missing fundamentals may show their last available values. Fundamentals may be updated less frequently than quotes.</p>'+fundamentalResearch(f,symbol):'');
 }
 // Research-only V3 composite. Never publishes signals or routes orders.
 function v3Research(symbol,quote,now=Date.now()){
@@ -459,8 +514,8 @@ function v3Research(symbol,quote,now=Date.now()){
  const range=fresh&&Number.isFinite(atr)&&atr>=0&&Number.isFinite(room)&&room>=0?50*clamp(100*atr)/100+50*clamp(100*room)/100:null;
  const bid=quote?.market?.bid,ask=quote?.market?.ask;
  const spread=Number.isFinite(bid)&&Number.isFinite(ask)&&bid>0&&ask>=bid?100*(ask-bid)/((ask+bid)/2):null;
- const live=quote?.realtime===true&&Number.isFinite(quote.at)&&now-quote.at>=-5000&&now-quote.at<=120000&&!schwabCardProblem;
- const liquidity=live&&(!quote.stream||Number.isFinite(quote.liquidityAt)&&now-quote.liquidityAt<=120000)&&spread!==null?clamp(100*(1-spread/.25)):null;
+ const live=!quote?.retained&&quote?.realtime===true&&Number.isFinite(quote.at)&&now-quote.at>=-5000&&now-quote.at<=120000&&!schwabCardProblem;
+ const liquidity=live&&(Number.isFinite(quote.liquidityAt)&&now-quote.liquidityAt<=120000)&&spread!==null?clamp(100*(1-spread/.25)):null;
  const rows=[['Multi-timeframe grade',40,technical],['Closed-bar volume',20,volume],['Market and sector direction',15,direction],['ATR and resistance distance',15,range],['Live bid-ask liquidity',10,liquidity]];
  return {rows,score:rows.every(([, ,value])=>validScore(value))?Math.round(rows.reduce((sum,[,weight,value])=>sum+weight*value/100,0)):null};
 }
@@ -513,36 +568,42 @@ async function refreshSchwabCards(symbols){
  const requested=[...symbols].filter(symbol=>schwabCardEligible(symbol)&&
    Date.now()-(schwabCardPrices.get(symbol)?.checked||0)>=10000).slice(0,50);
  if(!requested.length)return;
+ const token=schwabCardSession;
  schwabCardRequest=true;
  for(const symbol of requested)schwabCardPrices.set(symbol,{value:schwabCardPrices.get(symbol)?.value||{},checked:Date.now()});
  try{
    const response=await fetch(schwabCardsOrigin+'/api/schwab/card-quotes',{
-     method:'POST',headers:{Authorization:'Bearer '+schwabCardSession,'Content-Type':'application/json'},
+     method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
      body:JSON.stringify(requested),signal:AbortSignal.timeout(16000)
    });
+   if(!schwabCardSession||schwabCardSession.split('.')[0]!==token.split('.')[0])return;
    if(response.status===401){
      forgetSchwabSession();
      schwabCardProblem='Schwab device authorization required';
      schwabRetryAt=Date.now()+60000;
      if(!autoConnectSchwab())update();
    }else if(response.status===409){
-     schwabCardPrices.clear();
      schwabCardProblem='Renew Schwab authorization';
      schwabRetryAt=Date.now()+60000;
    }else if(response.ok){
      const result=await response.json();
+     if(!schwabCardSession||schwabCardSession.split('.')[0]!==token.split('.')[0])return;
      const renewal=response.headers.get('X-RankFolio-Quote-Session');
      if(renewal)rememberSchwabSession(renewal);
      for(const symbol of requested){
-       const rest=result[symbol]||{}, prior=schwabCardPrices.get(symbol)?.value;
-       const value=prior?.stream&&rest.realtime===true&&prior.at>rest.at&&Date.now()-prior.at<=120000
-         ? {...rest,...prior,fundamentals:rest.fundamentals||prior.fundamentals,market:{...rest.market,...prior.market}} : rest;
+       const prior=schwabCardPrices.get(symbol)?.value;
+       const value=mergeRestQuote(prior,result?.[symbol]);
        schwabCardPrices.set(symbol,{value,checked:Date.now()});
      }
+     saveSchwabQuoteCache();
      schwabCardProblem='';
    }else {schwabCardProblem='Schwab quotes are unavailable';schwabRetryAt=Date.now()+10000;}
  }catch{schwabCardProblem='Schwab quotes are unavailable';schwabRetryAt=Date.now()+10000}
  finally{
+   if(schwabCardProblem&&schwabCardSession.split('.')[0]===token.split('.')[0]){
+     for(const symbol of requested){const entry=schwabCardPrices.get(symbol);if(entry)entry.value=retainQuote(entry.value);}
+     saveSchwabQuoteCache();
+   }
    renderSchwabCards([...symbols].filter(schwabCardEligible));
    schwabCardRequest=false;
  }
@@ -1360,7 +1421,7 @@ let rfOptionDialog,rfOptionSymbol='',rfOptionHorizon=30,rfOptionKind='PUT',rfOpt
 function optionReference(chain,symbol,now){
  const card=schwabCard(symbol);
  if(Number.isFinite(card?.price)&&card.price>0){
-  return {spot:card.price,at:card.at,fresh:card.realtime===true&&optionFresh(card.at,now),label:'Current Schwab stock card'};
+  return {spot:card.price,at:card.at,fresh:!card.retained&&!schwabCardProblem&&card.realtime===true&&optionFresh(card.at,now),label:'Current Schwab stock card'};
  }
  return {spot:chain?.underlying,at:chain?.underlyingAt,fresh:chain?.realtime===true&&optionFresh(chain?.underlyingAt,now),label:'Schwab option-chain underlying (card unavailable)'};
 }
@@ -1414,12 +1475,14 @@ let rfStreamBusy=false,rfStreamStatus='',rfStreamRetry=0;
 function mergeStreamQuote(previous,row,now=Date.now()){
  if(!row||row.realtime!==true||!Number.isFinite(row.price)||row.price<=0||!Number.isFinite(row.at)||row.at>now+5000||now-row.at>120000||previous?.realtime===false)return null;
  if(Number.isFinite(previous?.at)&&row.at<=previous.at)return null;
- const result={...previous,price:row.price,at:row.at,realtime:true,stream:true};
  const close=previous?.previous??previous?.market?.previous;
+ // A new session needs its own REST reference close before calculating a return.
+ if(validQuoteValue(previous,now)&&(!positiveQuoteValue(close)||quoteDay(previous.at)!==quoteDay(row.at)))return null;
+ const result={...previous,price:row.price,at:row.at,realtime:true,stream:true,retained:false};
  result.change=Number.isFinite(close)&&close>0?100*(row.price/close-1):null;
  if(Number.isFinite(row.quoteAt)&&row.quoteAt<=now+5000&&now-row.quoteAt<=120000&&row.bid>0&&row.ask>=row.bid){
   result.market={...previous?.market,bid:row.bid,ask:row.ask};result.liquidityAt=row.quoteAt;
- }else{result.market={...previous?.market,bid:null,ask:null};result.liquidityAt=null;}
+ }else{result.liquidityAt=null;}
  return result;
 }
 async function refreshSchwabStream(){
@@ -1446,7 +1509,7 @@ async function refreshSchwabStream(){
    const value=mergeStreamQuote(entry?.value,row);
    if(value){schwabCardPrices.set(symbol,{value,checked:entry?.checked||0});changed.push(symbol);}
   }
-  if(changed.length)renderSchwabCards(changed);
+  if(changed.length){saveSchwabQuoteCache();renderSchwabCards(changed);}
   else{const link=$('detail').querySelector('[data-schwab-connection]');if(link)link.innerHTML=schwabConnectionLink()}
  }catch{rfStreamStatus='REST fallback';rfStreamRetry=Date.now()+15000}
  finally{rfStreamBusy=false;}
@@ -1524,3 +1587,4 @@ setInterval(()=>{
  rfMigrationKick=true;
  researchRequest({action:'migration-start'}).catch(()=>{rfMigrationKick=false});
 },60000);
+
