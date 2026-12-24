@@ -177,3 +177,20 @@ CREATE TABLE IF NOT EXISTS rankfolio.schwab_fundamental_cache (
     symbol text NOT NULL, fields jsonb NOT NULL, field_times jsonb NOT NULL,
     checked_ms bigint NOT NULL, PRIMARY KEY(owner_id,symbol)
 );
+
+-- Owner-scoped, research-only score history. No order tables are changed.
+CREATE TABLE IF NOT EXISTS rankfolio.fundamental_grade_book (
+    owner_id text PRIMARY KEY REFERENCES rankfolio.broker_connection(owner_id) ON DELETE CASCADE,
+    updated_ms bigint NOT NULL, payload jsonb NOT NULL
+);
+CREATE TABLE IF NOT EXISTS rankfolio.fundamental_grade_history (
+    owner_id text NOT NULL REFERENCES rankfolio.broker_connection(owner_id) ON DELETE CASCADE,
+    symbol text NOT NULL, bucket bigint NOT NULL, observed_ms bigint NOT NULL,
+    score integer NOT NULL, coverage integer NOT NULL, reference_price numeric, price_ms bigint,
+    PRIMARY KEY(owner_id,symbol,bucket)
+);
+CREATE INDEX IF NOT EXISTS fundamental_grade_history_marks ON rankfolio.fundamental_grade_history(owner_id,symbol,price_ms);
+CREATE TABLE IF NOT EXISTS rankfolio.fundamental_grade_alert_device (
+    owner_id text NOT NULL REFERENCES rankfolio.broker_connection(owner_id) ON DELETE CASCADE,
+    device_id text PRIMARY KEY, enabled boolean NOT NULL, bound_ms bigint NOT NULL
+);

@@ -127,7 +127,12 @@ def run():
                 previous=read_cache(owner,symbols)
                 now=int(time.time()*1000)
                 due=[s for s in symbols if now-previous.get(s,{}).get('checkedAt',0)>=INTERVAL_MS]
-                if not due:continue
+                if not due:
+                    from fundamental_intelligence import read_book,rebuild,try_grade_alerts
+                    book=read_book(owner)
+                    if not book or now-book.get('updatedAt',0)>=INTERVAL_MS:rebuild(owner,catalog)
+                    else:try_grade_alerts(owner,book)
+                    continue
                 _,token=quote_grant(owner)
                 get=provider(token)
                 received=0
@@ -137,6 +142,10 @@ def run():
                     finally:LIMIT.release()
                     time.sleep(.5)
                 print(f'Schwab instrument fundamentals validated {received}/{len(due)} stocks',flush=True)
+                from fundamental_intelligence import rebuild
+                book=rebuild(owner,catalog)
+                if book:
+                    print(f'RankFolio FIG graded {sum(r["score"] is not None for r in book["grades"].values())}/{len(book["grades"])} definitive stocks',flush=True)
         except Exception as error:
             print('Schwab instrument fundamentals retry:',type(error).__name__,flush=True)
         time.sleep(900)

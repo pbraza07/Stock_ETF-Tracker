@@ -166,7 +166,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_OPTIONS(self):
-        if self.path in ('/api/schwab/card-quotes','/api/schwab/card-cache','/api/schwab/fundamentals','/api/schwab/option-research','/api/schwab/stream-live','/api/schwab/history-research','/api/schwab/v3-scorecard','/api/schwab/saved-settings'):
+        if self.path in ('/api/schwab/card-quotes','/api/schwab/card-cache','/api/schwab/fundamentals','/api/schwab/fundamental-grades','/api/schwab/option-research','/api/schwab/stream-live','/api/schwab/history-research','/api/schwab/v3-scorecard','/api/schwab/saved-settings'):
             from schwab_card_quotes import ORIGIN, reply
             return reply(self,204 if self.headers.get('Origin')==ORIGIN else 403)
         self.send_response(204)
@@ -187,6 +187,9 @@ class Handler(BaseHTTPRequestHandler):
             return request(self)
         if self.path == '/api/schwab/history-research':
             from schwab_history_research import request
+            return request(self)
+        if self.path == '/api/schwab/fundamental-grades':
+            from fundamental_intelligence import request
             return request(self)
         if self.path == '/api/schwab/fundamentals':
             from schwab_fundamentals import request
