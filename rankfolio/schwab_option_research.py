@@ -107,6 +107,8 @@ def request_options(handler):
         req=json.loads(handler.rfile.read(length))
         if not isinstance(req,dict):return reply(handler,400,{'error':'Invalid options request'})
         symbol,horizon=req.get('symbol'),req.get('horizon')
+        refresh=req.get('refresh',False)
+        if type(refresh) is not bool:return reply(handler,400,{'error':'Invalid refresh request'})
         if not isinstance(symbol,str) or not STOCK.fullmatch(symbol) or type(horizon) is not int or horizon not in HORIZONS:
             return reply(handler,400,{'error':'Invalid symbol or expiration window'})
         key=(owner,symbol,horizon)
@@ -114,7 +116,7 @@ def request_options(handler):
         with LOCK:
             cached=CACHE.get(key)
             blocked=False
-            if cached and now-cached[0]<TTL:
+            if cached and now-cached[0]<TTL and not refresh:
                 result=cached[1]
             else:
                 result=None
