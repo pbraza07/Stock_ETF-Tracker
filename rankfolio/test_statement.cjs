@@ -7,7 +7,7 @@ class El{
  replaceChildren(...kids){this.children=kids;this.firstChild=kids[0]}
  closest(){return this}
  querySelectorAll(){return cols}
- setAttribute(){} removeAttribute(){} addEventListener(){} add(){}
+ click(){this.clicked=true} setAttribute(){} removeAttribute(){} addEventListener(){} add(){}
 }
 const cols=Array.from({length:12},()=>new El()),dom={},element=k=>dom[k]??=new El(),document={createElement:()=>new El()},refresh=new El(),window={print(){window.printed=true}};
 const Option=class{},dollars=String,tradeTime=String,profit=r=>r.net;
@@ -36,6 +36,10 @@ assert.equal(returnLabel({net:null,grossPct:-1.25}),'-1.25% gross');
 assert.equal(returnLabel({net:0,netPct:0}),'0% net');assert.equal(pnlClass(0),'');
 assert.equal(returnLabel({net:1}), '—');
 yearPick.value='2026';monthPick.value='01';statement();assert.equal(list.length,2);
-element('export').onclick();assert(window.printed);
+const pdf=makeStatementPDF(items,'net','All years / all months','week','Complete history');
+assert.equal(Buffer.from(pdf).subarray(0,8).toString(),'%PDF-1.4');
+fs.writeFileSync('/tmp/rankfolio-statement-test.pdf',pdf);
+element('export').onclick();assert(element('pdf-link').href.startsWith('blob:'));assert.equal(element('pdf-link').hidden,false);
 console.log('Statement controls passed');`);
+
 

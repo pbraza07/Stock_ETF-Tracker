@@ -143,7 +143,7 @@ function renderActivity(activity) {
       [fill.quantity??'—',dollars(fill.price),tradeTime(fill.at)].join(' · ')).join(' / ')||'—',
     tradeTime(row.closedAt)
   ]),activity?'No recent orders.':'Orders unavailable.',14);
-  if(activity)recent=activity.completed||[];
+  if(activity){recent=activity.completed||[];recentPending=activity.pending||[];}
   statement();
   if(activity&&(!firstMonth||Date.now()-lastCheck>300000))historyReport(true,false);
 }
@@ -152,7 +152,8 @@ const yearPick=element('sy'),monthPick=element('sm'),groupPick=element('sg');
 const fmtUSD=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
 const dayFmt=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'});
 const exitDay=r=>dayFmt.format(new Date(r.exitFill));
-const cache=new Map(),limited=new Set();
+const cache=new Map(),pendingCache=new Map(),limited=new Set();
+let recentPending=[],exportRows=[],exportBasis='gross',exportURL=null;
 let firstMonth='',lastMonth='',recent=[],orderIndex=5,direction=-1,loading=false,lastCheck=0;
 const headers=[...element('completed').closest('table').querySelectorAll('th')];
 const collator=new Intl.Collator('en',{numeric:true});
@@ -218,7 +219,9 @@ function statement(){
    rows.set(r.buyIds.join(','),r);
  }
  const done=[...rows.values()].sort(sortTrades);
+ exportRows=done;
  const basis=done.every(r=>Number.isFinite(r.net))?'net':'gross';
+ exportBasis=basis;
  const cents=done.map(r=>Math.round(100*r[basis]));
  const total=cents.reduce((a,b)=>a+b,0)/100;
  const issues=periods.filter(k=>!cache.has(k)||limited.has(k));
@@ -226,6 +229,12 @@ function statement(){
  element('coverage').textContent=(loading?'Loading brokerage history… ':!firstMonth?'Recent orders only. History unavailable. ':issues.length?'Incomplete history for '+issues.join(', ')+'. ':'')+
     (firstMonth?'Available history from '+firstMonth+' through '+lastMonth+'. ':'')+'Only periods with matched trades are charted.';
  element('export').disabled=loading||!done.length;
+ const pending=new Map(),closedIds=new Set(done.flatMap(r=>r.buyIds));
+ for(const p of [...recentPending,...periods.flatMap(k=>pendingCache.get(k)||[])]){
+   if(!closedIds.has(p.entryOrderId))pending.set(p.entryOrderId,p);
+ }
+ element('reconcile').textContent=pending.size?Array.from(pending.values()).map(p=>p.symbol+': '+p.reason).join(' | '):'No unmatched linked entries reported for this view.';
+
  const box=element('metrics');box.replaceChildren();
  for(const [title,val] of [['Completed',done.length],['Winning trades',cents.filter(c=>c>0).length],['Losing trades',cents.filter(c=>c<0).length],['Realized '+basis,fmtUSD.format(total)]]){
    const item=document.createElement('div'),big=document.createElement('strong');
@@ -237,13 +246,13 @@ function statement(){
    h.firstChild.textContent=h.dataset.label+(i===orderIndex?(direction===1?' ↑':' ↓'):' ↕');
  });
  drawBars(done,basis);
- fill('completed',done.map(r=>[r.symbol+' · '+(r.strategy||'Unknown'),profit(r),returnLabel(r),tradeTime(r.entryFill),
+ fill('completed',done.map(r=>[r.symbol+' · '+(r.strategy||'Unknown')+(r.reconciledManual?' · Reconciled':''),profit(r),returnLabel(r),tradeTime(r.entryFill),
     tradeTime(r.targetFill),tradeTime(r.exitFill),r.shares,dollars(r.entryPrice),dollars(r.exitPrice),
     dollars(r.gross),r.buyIds.join(', '),r.sellIds.join(', ')]),'No matched trades for this selection.',12,
     (i,j)=>j===1?pnlClass(done[i].net??done[i].gross):j===2?pnlClass(returnPct(done[i])):j===9?pnlClass(done[i].gross):'');
 }
 async function requestMonth(key){
- const res=await fetch('/api/schwab/live-data/statement?month='+key,{cache:'no-store',signal:AbortSignal.timeout(30000)});
+ const res=await fetch('/api/schwab/live-data/statement?month='+key,{cache:'no-store',signal:AbortSignal.timeout(90000)});
  if(!res.ok)throw Error('History unavailable');
  const r=await res.json();
  if(!firstMonth||lastMonth!==r.current||firstMonth!==r.first){
@@ -253,7 +262,7 @@ async function requestMonth(key){
    for(let y=Number(lastMonth.slice(0,4));y>=Number(firstMonth.slice(0,4));y--)yearPick.add(new Option(String(y),String(y)));
    yearPick.value=saved;
  }
- cache.set(r.month,r.completed);
+ cache.set(r.month,r.completed);pendingCache.set(r.month,r.pending||[]);
  if(r.limited)limited.add(r.month);else limited.delete(r.month);
 }
 async function historyReport(force=false,all=true){
@@ -279,11 +288,79 @@ for(let i=0;i<12;i++)monthPick.add(new Option(new Date(2020,i,1).toLocaleString(
 for(const pick of [yearPick,monthPick,groupPick])pick.onchange=()=>{
  element('bucket').textContent='';statement();if(!loading)historyReport();
 };
+function makeStatementPDF(rows,basis,range,period,coverage){
+ const W=792,H=612,pages=[];
+ const clean=v=>String(v??'').normalize('NFKD').replace(/[^\x20-\x7E]/g,' ').replace(/[\\()]/g,c=>'\\'+c);
+ const fmt=v=>Number.isFinite(v)?fmtUSD.format(v):'n/a';
+ const dt=v=>v?new Intl.DateTimeFormat('sv-SE',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(v)):'-';
+ let cmd=[],y=0;
+ const text=(x,y,v,size=9,bold=false,color='0.12 0.19 0.23')=>cmd.push(color+' rg BT /'+(bold?'F2':'F1')+' '+size+' Tf '+x+' '+y+' Td ('+clean(v)+') Tj ET');
+ const rect=(x,y,w,h,c)=>cmd.push(c+' rg '+x+' '+y+' '+w+' '+h+' re f');
+ function page(){
+   if(cmd.length)pages.push(cmd.join('\n'));
+   cmd=[];rect(0,554,W,58,'0.07 0.25 0.27');
+   text(28,580,'RANKFOLIO / TRADING ACTIVITY',17,true,'1 1 1');
+   text(28,562,range+' | '+new Date().toISOString().slice(0,10),10,false,'1 1 1');
+   text(28,534,'Completed trade statement',14,true);y=513;
+ }
+ function line(v){text(28,y,v,9);y-=15}
+ function footer(){text(28,17,'RankFolio activity report - not an official brokerage or tax statement. Times Eastern.',8);text(704,17,'Page '+(pages.length+1),8);}
+ const total=rows.reduce((a,r)=>a+Math.round(100*r[basis]),0)/100;
+ page();line(rows.length+' completed | '+rows.filter(r=>r[basis]>0).length+' wins | '+rows.filter(r=>r[basis]<0).length+' losses | Realized '+basis+' P/L: '+fmt(total));
+ line(coverage.slice(0,120));if(coverage.length>120)line(coverage.slice(120,240));
+ line('Net uses verified Schwab transactions; gross excludes fees. Manual reconciliation is labeled.');
+ const amounts=new Map();
+ for(const r of rows){const k=bucketKey(exitDay(r),period);amounts.set(k,(amounts.get(k)||0)+Math.round(100*r[basis]));}
+ const entries=[...amounts].sort(([a],[b])=>a.localeCompare(b));
+ const max=Math.max(1,...entries.map(([,v])=>Math.abs(v)));
+ for(let off=0;off<entries.length;off+=12){
+   if(y<165){footer();page();}
+   text(28,y,period.toUpperCase()+' REALIZED '+basis.toUpperCase()+' P/L',10,true);y-=22;
+   const baseline=y-44;
+   rect(28,baseline,736,1,'0.65 0.72 0.75');
+   entries.slice(off,off+12).forEach(([k,v],i)=>{
+    const x=34+i*61,height=Math.max(1,Math.abs(v)/max*36);
+    rect(x+12,v<0?baseline-height:baseline,27,height,v<0?'0.75 0.19 0.24':'0.05 0.56 0.38');
+    text(x,baseline+44,fmt(v/100),7,true);text(x,baseline-49,k,6.5);
+   });y=baseline-70;
+ }
+ function headers(){rect(28,y-6,736,20,'0.87 0.93 0.93');['Stock / strategy','Entry ET','Target ET','Exit ET','Qty','Buy / sell avg','P/L ('+basis+')','P/L %'].forEach((v,i)=>text([32,125,235,345,455,500,624,704][i],y,v,8,true));y-=23;}
+ if(y<80){footer();page();}headers();
+ rows.forEach((r,i)=>{
+   if(y<54){footer();page();headers();}
+   if(i%2===0)rect(28,y-8,736,29,'0.96 0.97 0.97');
+   const pct=basis==='net'?r.netPct:r.grossPct;
+   const v=[r.symbol+' / '+(r.strategy||'?')+(r.reconciledManual?' *':''),dt(r.entryFill),dt(r.targetFill),dt(r.exitFill),r.shares,fmt(r.entryPrice)+' / '+fmt(r.exitPrice),fmt(r[basis]),Number.isFinite(pct)?pct.toFixed(2)+'%':'n/a'];
+   v.forEach((item,j)=>text([32,125,235,345,455,500,624,704][j],y,item,8,j>=6,j>=6?(r[basis]<0?'0.72 0.12 0.16':'0.03 0.45 0.26'):undefined));
+   text(32,y-12,'Buy: '+r.buyIds.join(', ')+'   Sell: '+r.sellIds.join(', ')+(r.reconciledManual?'  * Reconciled manual exit':''),7);y-=31;
+ });
+ footer();pages.push(cmd.join('\n'));
+ const objects=['<< /Type /Catalog /Pages 2 0 R >>','', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>'],kids=[];
+ for(const stream of pages){
+   const pid=objects.length+1,cid=pid+1;kids.push(pid+' 0 R');
+   objects.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+W+' '+H+'] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents '+cid+' 0 R >>','<< /Length '+stream.length+' >>\nstream\n'+stream+'\nendstream');
+ }
+ objects[1]='<< /Type /Pages /Kids ['+kids.join(' ')+'] /Count '+kids.length+' >>';
+ let pdf='%PDF-1.4\n',offsets=[0];
+ objects.forEach((o,i)=>{offsets.push(pdf.length);pdf+=(i+1)+' 0 obj\n'+o+'\nendobj\n';});
+ const xref=pdf.length;pdf+='xref\n0 '+offsets.length+'\n0000000000 65535 f \n'+offsets.slice(1).map(x=>String(x).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size '+offsets.length+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n';
+ return new TextEncoder().encode(pdf);
+}
+
 element('export').onclick=()=>{
- element('printed').textContent='Prepared '+tradeTime(new Date().toISOString());
- const original=document.title;
- document.title='RankFolio Statement '+(yearPick.value||'All years')+' '+monthPick.selectedOptions[0].text;
- window.print();document.title=original;
+ const name='RankFolio-Statement-'+(yearPick.value||'all-years')+'-'+(monthPick.value||'all-months')+'.pdf';
+ try{
+  const bytes=makeStatementPDF(exportRows,exportBasis,element('range').textContent,groupPick.value,element('coverage').textContent);
+  const blob=new Blob([bytes],{type:'application/pdf'});
+  if(exportURL)URL.revokeObjectURL(exportURL);
+  exportURL=URL.createObjectURL(blob);
+  const link=element('pdf-link');link.href=exportURL;link.download=name;link.hidden=false;
+  element('pdf-status').textContent='PDF ready. Tap Download PDF or share it to Files.';
+  const file=typeof File==='function'?new File([blob],name,{type:'application/pdf'}):null;
+  if(file&&typeof navigator.share==='function'&&navigator.canShare?.({files:[file]})){
+   navigator.share({files:[file],title:'RankFolio statement'}).catch(()=>{});
+  }else{link.click();}
+ }catch(error){element('pdf-status').textContent='PDF creation failed. Please refresh and try again.';}
 };
 refresh.addEventListener('click',()=>historyReport(true));
 
@@ -295,7 +372,7 @@ async function load() {
     const response = await fetch('/api/schwab/live-data/snapshot',{cache:'no-store',signal:AbortSignal.timeout(50000)});
     const data = await response.json();
     if(response.status===401){
-      snapshot=null;recent=[];cache.clear();renderActivity(null);fill('quotes',[],'Reconnect Schwab.',5);
+      snapshot=null;recent=[];recentPending=[];cache.clear();pendingCache.clear();renderActivity(null);fill('quotes',[],'Reconnect Schwab.',5);
       element('selectedPrice').textContent='—';element('selectedStamp').textContent='Reconnect Schwab.';
     }
     if (!response.ok) throw Error(data.error || 'Schwab did not return data.');
@@ -326,5 +403,6 @@ setInterval(load,30000);
 load();
 
 if(location.hash==='#recent-orders')element('recent-orders').open=true;
+
 
 

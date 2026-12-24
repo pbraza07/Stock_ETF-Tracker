@@ -83,7 +83,7 @@ def summarize(group,tx):
             if not o['orderId'] or o['status'] not in ('FILLED','CANCELED','REPLACED','EXPIRED'):return
             active.append(o)
     sells=[o for o in active if o['legs'][0]['side']=='SELL']
-    targets=[f['at'] for o in sells for f in o['fills'] if o['type']=='LIMIT'
+    targets=[f['at'] for o in sells for f in o['fills'] if o['type']=='LIMIT' and not o.get('inferredExit')
              and o.get('limit') and dec(f['price'])>=dec(o['limit'])>0]
     if targets:
         for o in active:o['targetFill']=min(targets,key=stamp)
@@ -107,8 +107,66 @@ def summarize(group,tx):
                  netPct=float(100*net/net_cost) if net_cost is not None and net_cost>0 else None)
     for o in active:o.update(details)
     return dict(**details,symbol=buys[0]['legs'][0]['symbol'],strategy=buys[0]['strategy'],
-                shares=float(qty),entryPrice=float(cost/qty),exitPrice=float(proceeds/qty),
+                reconciledManual=any(o.get('inferredExit') for o in sells),shares=float(qty),entryPrice=float(cost/qty),exitPrice=float(proceeds/qty),
                 buyIds=[o['orderId'] for o in buys],sellIds=[o['orderId'] for o in sells])
+
+
+def reconcile_history(history,tx):
+    """Report-only attribution: never write routing state or submit orders.
+
+    Recover missing manual exits only when the complete observed symbol history
+    has one outstanding linked entry, exact quantities, and verified Schwab
+    cash transactions. Ambiguous or partial positions remain visible as pending.
+    """
+    groups={}
+    for o in history:
+        if len(o.get('legs',[]))!=1 or not o.get('entryOrderId'):continue
+        groups.setdefault((o['entryOrderId'],o['legs'][0]['symbol']),[]).append(o)
+    pending=[]
+    final=('FILLED','CANCELED','REPLACED','EXPIRED','REJECTED')
+    for (entry,symbol),group in groups.items():
+        buys=[o for o in group if o['legs'][0]['side']=='BUY' and o.get('fills')]
+        if not buys:continue
+        try:
+            if any(o.get('status') not in final or dec(o['filled'])!=sum(dec(f['quantity']) for f in o['fills']) for o in buys):
+                raise ValueError('Entry fills incomplete')
+            quantity=sum(dec(o['filled']) for o in buys)
+            linked=[o for o in group if o['legs'][0]['side']=='SELL' and o.get('fills')]
+            remaining=quantity-sum(dec(o['filled']) for o in linked)
+            if remaining==0:
+                if not summarize(group,tx):
+                    pending.append(dict(symbol=symbol,entryOrderId=entry,reason='Closing fills need verification'))
+                continue
+            if remaining<0:
+                pending.append(dict(symbol=symbol,entryOrderId=entry,reason='Sell quantity exceeds linked entry'))
+                continue
+            latest=max(stamp(f['at']) for o in buys for f in o['fills'])
+            # Other executed purchases make a manual sale's lot ambiguous.
+            other_buys=[o for o in history if len(o.get('legs',[]))==1 and
+                o['legs'][0]['symbol']==symbol and o['legs'][0]['side']=='BUY' and
+                o.get('fills') and o not in buys]
+            candidates=[o for o in history if len(o.get('legs',[]))==1 and
+                o['legs'][0]['symbol']==symbol and o['legs'][0]['side']=='SELL' and
+                not o.get('entryOrderId') and o.get('fills') and
+                min(stamp(f['at']) for f in o['fills'])>=latest]
+            if candidates and not other_buys and all(o.get('status') in final for o in candidates):
+                if sum(dec(o['filled']) for o in candidates)==remaining and all(
+                    dec(o['filled'])==sum(dec(f['quantity']) for f in o['fills']) for o in candidates):
+                    entire=buys+linked+candidates
+                    if cash(entire,tx) is not None:
+                        for o in candidates:
+                            o.update(entryOrderId=entry,strategy=buys[0]['strategy'],rankfolio=True,
+                                inferredExit=True,description=f"{buys[0]['strategy'] or 'Unknown'} · Reconciled manual exit · {symbol}")
+                        continue
+            if candidates:
+                pending.append(dict(symbol=symbol,entryOrderId=entry,reason='Unlinked sell execution; attribution or quantity needs verification'))
+            elif linked:
+                pending.append(dict(symbol=symbol,entryOrderId=entry,reason='Partial close or missing sell execution'))
+            else:
+                pending.append(dict(symbol=symbol,entryOrderId=entry,reason='Open or closing execution not yet matched'))
+        except (ValueError,InvalidOperation,KeyError,TypeError,AttributeError):
+            pending.append(dict(symbol=symbol,entryOrderId=entry,reason='Execution details need verification'))
+    return pending
 
 
 def completed(history,tx):
@@ -125,4 +183,5 @@ def completed(history,tx):
         except (ValueError,InvalidOperation,KeyError,TypeError,AttributeError):continue
         if row:results.append(row)
     return sorted(results,key=lambda r:stamp(r['exitFill']),reverse=True)
+
 

@@ -1,6 +1,6 @@
 """Private Schwab quotes and price-bar replay for published modeled trades."""
 import json
-from order_results import executions,completed,transactions
+from order_results import executions,completed,transactions,reconcile_history
 import re
 import subprocess
 import threading
@@ -211,7 +211,7 @@ STRATEGIES={'three-frame-v1':'V1','six-frame-v1':'V2','six-frame-v2':'V2',
 def order_sources(owner):
     # Both sides share the original reservation's owner, symbol and signal.
     raw=sql(f"""SELECT coalesce(json_agg(r),'[]') FROM (
-        SELECT i.broker_order_id AS oid, b.broker_order_id AS entry_id, i.side, i.symbol,
+        SELECT i.broker_order_id AS oid, b.broker_order_id AS entry_id, i.side, i.symbol, i.reserved_at AS reserved,
             coalesce(b.exit_signal->>'entryRules', b.exit_signal->>'rule',
                      b.exit_signal->>'strategyVersion', b.exit_signal->>'cohort',
                      (SELECT min(r.cohort) FROM rankfolio.routing_signal r
@@ -230,8 +230,8 @@ def order_sources(owner):
         origin=r.get('origin')
         version=STRATEGIES.get(origin) or legacy.get(origin) or (origin if origin in STRATEGIES.values() else None)
         entry=str(r.get('entry_id') or (r['oid'] if r['side']=='BUY' else ''))
-        sources[str(r['oid'])]=(version,r['side'],r['symbol'],entry)
-        if r.get('closing'):sources[str(r['closing'])]=(version,'SELL',r['symbol'],entry)
+        sources[str(r['oid'])]=(version,r['side'],r['symbol'],entry,r.get('reserved'))
+        if r.get('closing'):sources[str(r['closing'])]=(version,'SELL',r['symbol'],entry,r.get('reserved'))
     return sources
 
 def described_orders(orders,sources):
@@ -303,25 +303,53 @@ def statement(owner,path):
     orders=get(base,dict(fromEnteredTime=fmt(since),toEnteredTime=fmt(until),maxResults=1000))
     if not isinstance(orders,list):raise ValueError('Order history unavailable')
     limited=len(orders)>=1000
-    known={str(o.get('orderId')) for o in orders}
     history=history_rows(orders,sources)
+    known={o['orderId'] for o in history if o['orderId']}
+    # Retrieve exact known broker IDs missing from Schwab's list response, including
+    # older entries whose corresponding exit was returned in this period.
     missing={o['entryOrderId'] for o in history if o.get('entryOrderId') and o['fills']
-             and o['entryOrderId'] not in known and any(start<=datetime.fromisoformat(f['at'].replace('Z','+00:00'))<until for f in o['fills'])}
-    for oid in sorted(missing)[:8]:
-        if not oid.isdigit():continue
+             and o['entryOrderId'] not in known}
+    for oid,src in sources.items():
+        if oid in known:continue
+        try:
+            reserved=datetime.fromisoformat(src[4].replace('Z','+00:00'))
+            if since<=reserved<until:missing.add(oid)
+        except (IndexError,AttributeError,ValueError,TypeError):
+            pass
+    tx={}
+    try:tx=transactions(get,account_hash,since,until)
+    except ERRORS:limited=True
+    # Transactions can reveal an order not returned in the list. Only read orders
+    # for symbols with a linked RankFolio entry, never submit or modify orders.
+    symbols={src[2] for src in sources.values()}
+    for oid,items in tx.items():
+        if oid in known:continue
+        if any(i.get('instrument',{}).get('symbol') in symbols
+               for t in items for i in t.get('transferItems',[])):missing.add(oid)
+    # An unlinked sale may close an older entry not in the list window. Retrieve
+    # the exact original entry IDs from RankFolio's account-scoped reservations.
+    unlinked_symbols={o['legs'][0]['symbol'] for o in history if len(o['legs'])==1
+        and o['legs'][0]['side']=='SELL' and o['fills'] and not o.get('entryOrderId')}
+    for oid,src in sources.items():
+        if oid not in known and src[1]=='BUY' and src[2] in unlinked_symbols:
+            missing.add(oid)
+    ids=sorted(oid for oid in missing if oid.isdigit())
+    if len(ids)>40:limited=True
+    # Limit direct reads and parallelism; the normal router has its own worker.
+    def fetch_order(oid):
         try:
             older=get(base+'/'+oid,{})
-            if str(older.get('orderId'))==oid:orders.append(older)
+            return older if str(older.get('orderId'))==oid else None
+        except ERRORS:return None
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        for older in pool.map(fetch_order,ids[:40]):
+            if older:orders.append(older)
             else:limited=True
-        except ERRORS:limited=True
     if missing:history=history_rows(orders,sources)
-    tx={}
-    if any(o.get('entryOrderId') and o['fills'] for o in history):
-        try:tx=transactions(get,account_hash,since,until)
-        except ERRORS:pass
+    pending=reconcile_history(history,tx)
     done=[r for r in completed(history,tx)
           if start<=datetime.fromisoformat(r['exitFill'].replace('Z','+00:00'))<until]
-    return dict(first=first,current=current,month=month,completed=done,limited=limited or len(missing)>8)
+    return dict(first=first,current=current,month=month,completed=done,pending=pending,limited=limited)
 
 
 def broker_activity(get, account_hash, token, owner):
@@ -345,10 +373,11 @@ def broker_activity(get, account_hash, token, owner):
             sources_by_id={}
         history = history_rows(orders,sources_by_id)
         tx={}
-        if any(o['entryOrderId'] and o['fills'] and any(l['side']=='SELL' for l in o['legs']) for o in history):
+        if any(o['entryOrderId'] and o['fills'] for o in history):
             try:tx=transactions(get,account_hash)
             except ERRORS:pass
-        return dict(positions=positions, orders=history, completed=completed(history,tx), balances=balances)
+        pending=reconcile_history(history,tx)
+        return dict(positions=positions, orders=history, completed=completed(history,tx), pending=pending, balances=balances)
     except ERRORS:
         return None
 
@@ -416,3 +445,4 @@ def handle(handler):
         return send_json(handler,503,{'error':'Schwab data is unavailable. Check your connection in Trading settings.'})
     finally:
         POLL_LIMIT.release()
+

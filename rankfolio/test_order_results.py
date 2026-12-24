@@ -56,3 +56,17 @@ class Results(unittest.TestCase):
         self.assertEqual(d['grossPct'],-5)
         self.assertEqual(run([raw(1,'BUY',[100]),raw(2,'SELL',[100])])['completed'][0]['grossPct'],0)
 
+
+
+    def test_manual_exit_is_verified_and_not_target(self):
+        buy=raw(1,'BUY',[100]);sell=raw(12,'SELL',[102])
+        tx=[dict(type='TRADE',status='VALID',orderId=i,activityId=i,netAmount=amount,
+             transferItems=[dict(instrument=dict(assetType='EQUITY',symbol='ABC'),amount=1,price=p)])
+             for i,p,amount in [(1,100,-100),(12,102,101.98)]]
+        result=run([buy,sell],tx)
+        self.assertEqual(result['completed'][0]['net'],1.98)
+        self.assertTrue(result['completed'][0]['reconciledManual'])
+        self.assertIsNone(result['completed'][0]['targetFill'])
+        self.assertFalse(result['pending'])
+        self.assertFalse(run([buy,sell,raw(77,'BUY',[100])],tx)['completed'])
+        self.assertTrue(run([buy,sell],[])['pending'])
