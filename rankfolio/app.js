@@ -1533,16 +1533,44 @@ function optionMetrics(c,spot,chain,now=Date.now()){
  const probability=Number.isFinite(c.iv)&&iv>0&&Number.isFinite(chain.interestRate)?100*optionNormal((Math.log(spot/breakeven)+(r-iv*iv/2)*T)/(iv*Math.sqrt(T))):null;
  const spread=100*(c.ask-b)/((c.ask+b)/2);
  const clamp=x=>Math.min(1,Math.max(0,x));
- const issues=[];
+ const issues=[],missing=[];
  if(chain.realtime!==true)issues.push(chain.realtime===false?'Delayed option quotes':'Real-time entitlement unverified');
  if(!chain.referenceFresh)issues.push('Underlying stock quote is not verified fresh');
  if(!optionFresh(chain.retrievedAt,now))issues.push('Option chain older than 2 minutes');
  if(!optionFresh(c.at,now))issues.push('Contract quote older than 2 minutes or timestamp missing');
- if(!Number.isFinite(probability))issues.push('Implied volatility or interest rate unavailable');
- if(!Number.isFinite(c.volume)||!Number.isFinite(c.openInterest))issues.push('Volume or open interest unavailable');
- const rankable=issues.length===0;
+ if(!Number.isFinite(probability))missing.push('Implied volatility or interest rate unavailable');
+ if(!Number.isFinite(c.volume)||c.volume<0||!Number.isFinite(c.openInterest)||c.openInterest<0)missing.push('Volume or open interest unavailable');
+ if(chain.refreshFailed)issues.push('Latest refresh failed; using retained data');
+ const rankable=missing.length===0;
+ const rankState=!rankable?'unranked':issues.length?'indicative':'live';
  const parts=rankable?[30*clamp(annual/30),35*(.5*clamp(1-spread/30)+.25*clamp(c.volume/100)+.25*clamp(c.openInterest/500)),35*(.5*clamp(buffer/10)+.5*clamp(probability/100))]:null;
- return {premium,collateral,breakeven,yieldPct,annual,buffer,probability,spread,maxLoss:breakeven*100,maxGain:put?premium:(k-spot+b)*100,score:parts?Math.round(parts.reduce((a,b)=>a+b,0)):null,parts,issues};
+ return {premium,collateral,breakeven,yieldPct,annual,buffer,probability,spread,maxLoss:breakeven*100,maxGain:put?premium:(k-spot+b)*100,score:parts?Math.round(parts.reduce((a,b)=>a+b,0)):null,parts,rankState,issues:[...missing,...issues]};
+}
+// Research-only cache: contract score and source timestamp, never brokerage positions or tokens.
+const OPTION_RANK_CACHE_KEY='rfOptionVerifiedRanksV1',OPTION_RANK_LIMIT=600,OPTION_RANK_TTL=14*86400000;
+let optionRankMemory={};
+function optionRankHistory(raw,now){
+ const entries=raw&&typeof raw==='object'&&!Array.isArray(raw)?Object.entries(raw):[];
+ return Object.fromEntries(entries.filter(([key,v])=>key.length>0&&key.length<=40&&v&&Number.isInteger(v.score)&&v.score>=0&&v.score<=100&&Number.isFinite(v.at)&&v.at<=now+5000&&now-v.at<=OPTION_RANK_TTL).sort((a,b)=>b[1].at-a[1].at).slice(0,OPTION_RANK_LIMIT));
+}
+function readOptionRankHistory(now){
+ try{return optionRankHistory({...optionRankMemory,...JSON.parse(localStorage.getItem(OPTION_RANK_CACHE_KEY)||'{}')},now)}catch{return optionRankHistory(optionRankMemory,now)}
+}
+function rememberOptionRank(history,c,m,ref,chain,now){
+ if(m.rankState!=='live'||!c.symbol||c.symbol.length>40)return false;
+ // Oldest input timestamp represents the freshness of the whole calculation.
+ const at=Math.min(c.at,ref.at,chain.retrievedAt);
+ if(!optionFresh(at,now))return false;
+ const old=Object.hasOwn(history,c.symbol)?history[c.symbol]:null;
+ if(old&&old.at>=at)return false;
+ Object.defineProperty(history,c.symbol,{value:{score:m.score,at},writable:true,enumerable:true,configurable:true});return true;
+}
+function saveOptionRankHistory(history,now){
+ optionRankMemory=optionRankHistory(history,now);
+ try{localStorage.setItem(OPTION_RANK_CACHE_KEY,JSON.stringify(optionRankMemory))}catch{}
+}
+function optionRankLabel(m){
+ return m.rankState==='live'?'Live rank':m.rankState==='indicative'?'Indicative rank':'Unranked';
 }
 let rfOptionDialog,rfOptionSymbol='',rfOptionHorizon=30,rfOptionKind='PUT',rfOptionChain=null,rfOptionError='',rfOptionBusy=false,rfOptionGeneration=0,rfOptionTimer=null;
 function optionReference(chain,symbol,now){
@@ -1572,7 +1600,7 @@ function showOptionResearch(symbol){
 }
 async function loadOptionResearch(force=false,manual=false){
  if(rfOptionBusy&&!force)return;
- const generation=++rfOptionGeneration;rfOptionBusy=true;rfOptionError='';renderOptionResearch();
+ const generation=++rfOptionGeneration;rfOptionBusy=true;renderOptionResearch();
  try{
   if(!validSchwabSession(schwabCardSession))throw Error('Connect Schwab to view private option quotes.');
   const device=schwabCardSession.split('.')[0];
@@ -1582,7 +1610,7 @@ async function loadOptionResearch(force=false,manual=false){
   if(!response.ok)throw Error(payload.error||'Schwab option chain unavailable.');
   const renewal=response.headers.get('X-RankFolio-Quote-Session');if(renewal)rememberSchwabSession(renewal);
   if(payload.symbol!==rfOptionSymbol||payload.horizon!==rfOptionHorizon||!Array.isArray(payload.contracts))throw Error('Option chain response invalid.');
-  rfOptionChain=payload;
+  rfOptionChain=payload;rfOptionError='';
  }catch(e){if(generation===rfOptionGeneration){rfOptionError=e.message||'Option chain unavailable.';}}
  finally{if(generation===rfOptionGeneration){rfOptionBusy=false;renderOptionResearch()}}
 }
@@ -1590,14 +1618,21 @@ function renderOptionResearch(){
  if(!rfOptionDialog?.open)return;
  const now=Date.now(),chain=rfOptionChain,ref=optionReference(chain,rfOptionSymbol,now),fmt=n=>Number.isFinite(n)?n.toFixed(2)+'%':'—',val=n=>Number.isFinite(n)?money(n,'USD'):'—';
  const tile=(label,value)=>'<div><small>'+esc(label)+'</small><strong>'+esc(value)+'</strong></div>';
- const candidates=(chain?.contracts||[]).filter(c=>c.kind===rfOptionKind).map(c=>({c,m:optionMetrics(c,ref.spot,{...chain,referenceFresh:ref.fresh&&!rfOptionError},now)})).filter(x=>x.m).sort((a,b)=>(b.m.score??-1)-(a.m.score??-1)||a.c.dte-b.c.dte||Math.abs(a.c.strike-ref.spot)-Math.abs(b.c.strike-ref.spot));
- const ranked=candidates.some(x=>x.m.score!==null);
- const cards=candidates.slice(0,12).map(({c,m},i)=>'<article class="rf-option-card"><div class="rf-option-head"><strong>'+((i===0&&m.score!==null)?'Highest-ranked · ':'')+esc(rfOptionKind==='PUT'?'Cash-secured put':'Covered call')+'</strong><b>'+esc(m.score===null?'Unranked':m.score+'/100')+'</b></div><p class="small">'+esc(c.symbol)+' · '+esc(c.expiry)+' · '+c.dte+' days</p><div class="rf-option-grid">'+
+ const candidates=(chain?.contracts||[]).filter(c=>c.kind===rfOptionKind).map(c=>({c,m:optionMetrics(c,ref.spot,{...chain,referenceFresh:ref.fresh,refreshFailed:!!rfOptionError},now)})).filter(x=>x.m);
+ const liveCount=candidates.filter(x=>x.m.rankState==='live').length,indicativeCount=candidates.filter(x=>x.m.rankState==='indicative').length,unrankedCount=candidates.length-liveCount-indicativeCount;
+ const history=readOptionRankHistory(now);
+ let historyChanged=false;
+ for(const {c,m} of candidates){if(rememberOptionRank(history,c,m,ref,chain,now))historyChanged=true}
+ if(historyChanged)saveOptionRankHistory(history,now);
+ const lastVerified=c=>Object.hasOwn(history,c.symbol)?history[c.symbol]:null;
+ const rankPriority={live:2,indicative:1,unranked:0};
+ candidates.sort((a,b)=>rankPriority[b.m.rankState]-rankPriority[a.m.rankState]||(b.m.score??-1)-(a.m.score??-1)||a.c.dte-b.c.dte||Math.abs(a.c.strike-ref.spot)-Math.abs(b.c.strike-ref.spot));
+ const cards=candidates.slice(0,12).map(({c,m},i)=>'<article class="rf-option-card"><div class="rf-option-head"><strong>'+((i===0&&m.rankState==='live')?'Highest live rank · ':'')+esc(rfOptionKind==='PUT'?'Cash-secured put':'Covered call')+'</strong><div class="rf-option-rank rf-option-rank-'+m.rankState+'"><span>'+esc(optionRankLabel(m))+'</span>'+(m.score!==null?'<b>'+m.score+'/100</b>':'')+'</div></div><p class="small">'+esc(c.symbol)+' · '+esc(c.expiry)+' · '+c.dte+' days</p><div class="rf-option-grid">'+
   tile('Strike',val(c.strike))+tile('Gross premium / contract',val(m.premium))+tile(rfOptionKind==='PUT'?'Gross cash collateral':'100 shares · current value',val(m.collateral))+tile('Breakeven at expiration',val(m.breakeven))+tile('Premium yield',fmt(m.yieldPct))+tile('Simple annualized yield',fmt(m.annual))+tile('Downside buffer',fmt(m.buffer))+tile('Model chance above breakeven',fmt(m.probability))+tile('Max gain at expiration',val(m.maxGain))+tile('Max loss if stock goes to zero',val(m.maxLoss))+tile('Bid / ask',val(c.bid)+' / '+val(c.ask))+tile('Bid-ask spread',fmt(m.spread))+tile('Volume / open interest',(c.volume??'—')+' / '+(c.openInterest??'—'))+tile('Implied volatility',fmt(c.iv))+tile('Delta / theta',(c.delta??'—')+' / '+(c.theta??'—'))+tile('Gamma / vega',(c.gamma??'—')+' / '+(c.vega??'—'))+
-  '</div><p class="small">Quote: '+esc(Number.isFinite(c.at)?changeTime.format(c.at):'timestamp unavailable')+'</p>'+(m.parts?'<p class="small">Score: premium '+m.parts[0].toFixed(0)+'/30 · liquidity '+m.parts[1].toFixed(0)+'/35 · risk '+m.parts[2].toFixed(0)+'/35</p>':'<p class="small rf-option-reason"><b>Why unranked:</b> '+esc(m.issues.join(' · '))+'</p>')+'</article>').join('');
- rfOptionDialog.innerHTML='<div class="rf-option-toolbar"><div class="rf-option-head"><h2>'+esc(rfOptionSymbol)+' · Options research</h2><div class="rf-option-actions"><button data-option-refresh '+(rfOptionBusy?'disabled':'')+' aria-label="Refresh options ranks">'+(rfOptionBusy?'Refreshing…':'↻ Refresh ranks')+'</button><button data-option-close aria-label="Close options research">×</button></div></div><p class="small" role="status">'+(rfOptionBusy?'Requesting Schwab quotes…':rfOptionError?'Refresh failed · last available data':chain?'Chain retrieved '+esc(changeTime.format(chain.retrievedAt))+' · '+candidates.filter(x=>x.m.score!==null).length+' ranked':'Awaiting options')+'</p></div><p class="small">Schwab · Read-only · No orders</p><div class="rf-option-head"><label>Expiration within <select id="rfOptionHorizon">'+[7,14,30,45,60].map(n=>'<option value="'+n+'"'+(n===rfOptionHorizon?' selected':'')+'>'+n+' days</option>').join('')+'</select></label></div><div class="companyTabs"><button data-option-kind="PUT" aria-pressed="'+(rfOptionKind==='PUT')+'">Cash-secured puts</button><button data-option-kind="CALL" aria-pressed="'+(rfOptionKind==='CALL')+'">Covered calls</button></div>'+
+  '</div><p class="small">Quote: '+esc(Number.isFinite(c.at)?changeTime.format(c.at):'timestamp unavailable')+'</p>'+(m.parts?'<p class="small">Score: premium '+m.parts[0].toFixed(0)+'/30 · liquidity '+m.parts[1].toFixed(0)+'/35 · risk '+m.parts[2].toFixed(0)+'/35</p>':'')+(m.rankState!=='live'?'<p class="small rf-option-reason"><b>'+(m.rankState==='indicative'?'Not live:':'Why unranked:')+'</b> '+esc(m.issues.join(' · '))+'</p>':'')+(m.rankState!=='live'&&lastVerified(c)?'<p class="small rf-option-last">Last verified live rank: <b>'+lastVerified(c).score+'/100</b> · '+esc(changeTime.format(lastVerified(c).at))+'</p>':'')+'</article>').join('');
+ rfOptionDialog.innerHTML='<div class="rf-option-toolbar"><div class="rf-option-head"><h2>'+esc(rfOptionSymbol)+' · Options research</h2><div class="rf-option-actions"><button data-option-refresh '+(rfOptionBusy?'disabled':'')+' aria-label="Refresh options ranks">'+(rfOptionBusy?'Refreshing…':'↻ Refresh ranks')+'</button><button data-option-close aria-label="Close options research">×</button></div></div><p class="small" role="status">'+(rfOptionBusy?'Requesting Schwab quotes…':rfOptionError?'Refresh failed · last available data':chain?'Chain retrieved '+esc(changeTime.format(chain.retrievedAt))+' · '+liveCount+' live · '+indicativeCount+' indicative · '+unrankedCount+' unranked':'Awaiting options')+'</p></div><p class="small">Schwab · Read-only · No orders</p><div class="rf-option-head"><label>Expiration within <select id="rfOptionHorizon">'+[7,14,30,45,60].map(n=>'<option value="'+n+'"'+(n===rfOptionHorizon?' selected':'')+'>'+n+' days</option>').join('')+'</select></label></div><div class="companyTabs"><button data-option-kind="PUT" aria-pressed="'+(rfOptionKind==='PUT')+'">Cash-secured puts</button><button data-option-kind="CALL" aria-pressed="'+(rfOptionKind==='CALL')+'">Covered calls</button></div>'+
   (rfOptionBusy?'<p role="status">Refreshing Schwab option chain…</p>':'')+(rfOptionError?'<p role="status">'+esc(rfOptionError)+'</p>'+(!validSchwabSession(schwabCardSession)||rfOptionError.includes('Renew')?schwabConnectionLink():''):'')+
-  (chain?'<p><b>'+esc(ref.label)+': '+val(ref.spot)+'</b><br><small>'+esc(Number.isFinite(ref.at)?changeTime.format(ref.at):'Timestamp unavailable')+' · '+esc(chain.realtime===true?'Real-time entitlement':chain.realtime===false?'Delayed options':'Entitlement unknown')+' · '+(ref.fresh?'Fresh underlying':'Underlying not verified fresh')+'</small></p><p class="small">'+(ranked?'Ranked by premium (30), liquidity (35), and model risk (35).':'No verified fresh, complete contract rankings. Values are indicative only; quotes may remain unchanged outside options trading hours.')+' Showing up to 12 standard out-of-the-money contracts.</p>'+(cards||'<p>No eligible bid/ask contracts for this window.</p>'):'')+
+  (chain?'<p><b>'+esc(ref.label)+': '+val(ref.spot)+'</b><br><small>'+esc(Number.isFinite(ref.at)?changeTime.format(ref.at):'Timestamp unavailable')+' · '+esc(chain.realtime===true?'Real-time entitlement':chain.realtime===false?'Delayed options':'Entitlement unknown')+' · '+(ref.fresh?'Fresh underlying':'Underlying not verified fresh')+'</small></p><p class="small">'+'Live ranks use verified quotes within 2 minutes. Indicative ranks use latest available complete data, not live prices. Unranked means essential inputs are missing. Scores use premium (30), liquidity (35), and model risk (35).'+' Showing up to 12 standard out-of-the-money contracts.</p>'+(cards||'<p>No eligible bid/ask contracts for this window.</p>'):'')+
   '<details><summary>Calculation method &amp; risks</summary><p>Premium uses the quoted bid, before fees; fills are not guaranteed. Put collateral is strike × 100. Covered-call returns use the current stock price, not your cost basis; shares must already be owned for a covered position. Annualized yield is simple premium yield × 365 / days, not a forecast. Model probability uses a lognormal terminal price, Schwab implied volatility and interest rate, assuming no dividends; it is not assignment probability. Early assignment is possible. Covered calls cap stock upside; both strategies can incur substantial losses. Rankings are a heuristic, not backtested or personalized advice.</p></details>';
 }
 
