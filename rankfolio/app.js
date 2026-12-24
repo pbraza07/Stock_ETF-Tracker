@@ -650,13 +650,30 @@ function allQuoteSymbols(snapshot,bookmarks){
    ...Object.keys(snapshot.futures||{}).map(s=>'/'+s)])].filter(s=>schwabCardEligible(s)&&
      /^(?:[A-Z][A-Z0-9.-]{0,14}|\/(?:ES|YM|NQ))$/.test(s));
 }
-async function refreshAllSchwabQuotes(symbols,onProgress){
+async function refreshAllSchwabQuotes(symbols,onProgress,cacheOnly=false){
  if(allQuotesRefreshing)throw Error('A full quote refresh is already running.');
  allQuotesRefreshing=true;
- const stats={total:symbols.length,checked:0,received:0,retained:0,unavailable:0,error:''};
+ const stats={total:symbols.length,checked:0,received:0,cached:0,cacheOnly,retained:0,unavailable:0,error:''};
  const pause=ms=>new Promise(r=>setTimeout(r,ms));
  const classify=(symbol,incoming,cached)=>{
    const prior=schwabCardPrices.get(symbol)?.value;
+   if(cacheOnly){
+     // Scheduled refresh hydrates from the independent background worker. Do
+     // not downgrade a newer/equal direct or streaming quote to a cached one.
+     let value=prior,accepted=false;
+     if(validQuoteValue(cached)&&(!validQuoteValue(prior)||cached.at>prior.at)){
+       const merged=mergeRestQuote(prior,cached);
+       if(validQuoteValue(merged)&&merged.at===cached.at&&!merged.retained){
+         value={...merged,retained:true,serverCached:true};accepted=true;
+       }
+     }else if(validQuoteValue(cached)&&validQuoteValue(prior)&&cached.at===prior.at)accepted=true;
+     if(validQuoteValue(value))schwabCardPrices.set(symbol,{value,checked:schwabCardPrices.get(symbol)?.checked||0});
+     stats.checked++;
+     if(accepted)stats.cached++;
+     else if(validQuoteValue(value))stats.retained++;
+     else stats.unavailable++;
+     return;
+   }
    let value=mergeRestQuote(prior,incoming);
    if(!validQuoteValue(incoming)&&validQuoteValue(cached)&&(!validQuoteValue(value)||cached.at>value.at)){
      const recovered=mergeRestQuote(value,cached);
@@ -670,14 +687,29 @@ async function refreshAllSchwabQuotes(symbols,onProgress){
  };
  try{
    // Let the existing read-only quote request finish; never overlap bulk batches.
-   for(let waited=0;schwabCardRequest&&waited<18000;waited+=200)await pause(200);
-   if(schwabCardRequest)throw Error('Another quote request is still running. Please retry.');
+   for(let waited=0;(schwabCardRequest||serverQuoteBusy)&&waited<18000;waited+=200)await pause(200);
+   if(schwabCardRequest||serverQuoteBusy)throw Error('Another quote request is still running. Please retry.');
    if(!validSchwabSession(schwabCardSession))throw Error('Connect or renew Schwab to refresh all quotes.');
    const device=schwabCardSession.split('.')[0];
    for(let i=0;i<symbols.length;i+=50){
      const batch=symbols.slice(i,i+50),token=schwabCardSession;
      if(!validSchwabSession(token)||token.split('.')[0]!==device)throw Error('Schwab authorization changed. Connect again.');
      let incoming={};
+     if(cacheOnly){
+       let cached={};
+       try{
+         const response=await fetch(schwabCardsOrigin+'/api/schwab/card-cache',{
+           method:'POST',cache:'no-store',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+           body:JSON.stringify(batch),signal:AbortSignal.timeout(6000)});
+         if(response.status===401||response.status===409){stats.error='Schwab authorization needs renewal.';break;}
+         if(response.ok)cached=await response.json();else stats.error='Some server quote batches were unavailable.';
+       }catch{stats.error='Some server quote batches were unavailable.';}
+       if(schwabCardSession.split('.')[0]!==device)throw Error('Schwab device changed.');
+       for(const symbol of batch)classify(symbol,null,cached?.[symbol]);
+       saveSchwabQuoteCache();renderSchwabCards(batch);onProgress({...stats});
+       if(i+50<symbols.length)await pause(100);
+       continue;
+     }
      try{
        const response=await fetch(schwabCardsOrigin+'/api/schwab/card-quotes',{
          method:'POST',cache:'no-store',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
@@ -714,8 +746,10 @@ async function refreshAllSchwabQuotes(symbols,onProgress){
      onProgress({...stats});
      if(i+50<symbols.length)await pause(250);
    }
-   if(stats.checked===stats.total&&stats.received===stats.total)schwabCardProblem='';
-   else if(stats.error)schwabCardProblem=stats.error;
+   if(!cacheOnly){
+     if(stats.checked===stats.total&&stats.received===stats.total)schwabCardProblem='';
+     else if(stats.error)schwabCardProblem=stats.error;
+   }
  }catch(e){stats.error=e.message||'Refresh interrupted.';}
  finally{
    allQuotesRefreshing=false;
@@ -1511,7 +1545,7 @@ window.addEventListener('popstate',()=>{
  document.body.classList.toggle('detail-open',!!location.hash);detail();
 });
 for(const [id,event] of [['search','input'],['sector','change']])$(id).addEventListener(event,()=>{limit=18;update()});
-fetch('market.json').then(r=>{if(!r.ok)throw Error();return r.json()}).then(payload=>{data=payload;openSettingsLink();update();syncAlertFrames()}).catch(()=>{$('stamp').textContent='Rankings could not load. Reload to try again.'});
+fetch('market.json').then(r=>{if(!r.ok)throw Error();return r.json()}).then(payload=>{data=payload;openSettingsLink();update();syncAlertFrames();checkRefreshAllSchedule()}).catch(()=>{$('stamp').textContent='Rankings could not load. Reload to try again.'});
 
 document.addEventListener('rankfolio-language-change',()=>{if(data)update()});
 

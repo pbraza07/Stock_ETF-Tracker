@@ -799,11 +799,65 @@ function datasetHealth(label,stamp,stamps){
  return health;
 }
 let refreshAllState={running:false,message:'Refresh every ranked stock, built-in ETF, saved ETF and futures quote, plus the latest published datasets.'};
+const REFRESH_ALL_INTERVAL=30*60;
+let refreshAllCalendar=[],refreshAllCalendarChecked=0,refreshAllCalendarBusy=false,refreshAllLastSlot=null,refreshAllLastCompleted=null;
+// Sessions are UTC epoch seconds from the scanner's published exchange
+// calendar, including holidays, DST and shortened sessions. No order job.
+function refreshAllSlot(sessions,now){
+ for(const range of sessions||[]){
+   if(!Array.isArray(range)||range.length!==2)continue;
+   const [start,end]=range;
+   if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start)continue;
+   if(now>=start&&now<end)return start+Math.floor((now-start)/REFRESH_ALL_INTERVAL)*REFRESH_ALL_INTERVAL;
+ }
+ return null;
+}
+function nextRefreshAllSlot(sessions,now){
+ const candidates=[];
+ for(const range of sessions||[]){
+   if(!Array.isArray(range)||range.length!==2)continue;
+   const [start,end]=range;
+   if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start||end<=now)continue;
+   const next=now<start?start:start+(Math.floor((now-start)/REFRESH_ALL_INTERVAL)+1)*REFRESH_ALL_INTERVAL;
+   if(next<end)candidates.push(next);
+ }
+ return candidates.length?Math.min(...candidates):null;
+}
+function refreshAllScheduleText(now=Date.now()/1000){
+ const sessions=refreshAllCalendar.length?refreshAllCalendar:(monitorStatus?.sessions||[]);
+ const slot=refreshAllSlot(sessions,now),next=nextRefreshAllSlot(sessions,now);
+ const status=slot!==null?'Market open':next!==null?'Market closed':'Awaiting exchange calendar';
+ return 'Automatic: every 30 minutes during market hours · '+status+(next!==null?' · Next: '+changeTime.format(next*1000):'')+
+   (refreshAllLastCompleted?' · Last completed attempt: '+changeTime.format(refreshAllLastCompleted):'')+'. Times Eastern.';
+}
+async function checkRefreshAllSchedule(){
+ if(document.hidden||!data||refreshAllCalendarBusy)return;
+ // Load the calendar independently of Settings, so every app tab can refresh.
+ if(Date.now()-refreshAllCalendarChecked>=(refreshAllCalendar.length?15*60*1000:60*1000)||!refreshAllCalendarChecked){
+   refreshAllCalendarChecked=Date.now();refreshAllCalendarBusy=true;
+   try{
+     const scan=await loadUpdateJSON(signalFeed+'status.json?v='+Math.floor(Date.now()/60000));
+     if(Array.isArray(scan?.sessions)&&scan.sessions.some(r=>Array.isArray(r)&&r.length===2&&r.every(Number.isFinite)))refreshAllCalendar=scan.sessions;
+   }catch{}finally{refreshAllCalendarBusy=false;}
+ }
+ if(document.hidden||!data)return;
+ const slot=refreshAllSlot(refreshAllCalendar.length?refreshAllCalendar:(monitorStatus?.sessions||[]),Date.now()/1000);
+ const label=settingsPanel.querySelector('#refreshAllSchedule');if(label)label.textContent=refreshAllScheduleText();
+ if(slot===null||slot===refreshAllLastSlot||refreshAllState.running)return;
+ refreshAllLastSlot=slot;
+ await refreshAllMarketData(true);
+}
+// Thirty-second checks and immediate catch-up when a suspended iPhone app resumes;
+// the slot guard prevents repeats and avoids replaying missed slots.
+setInterval(checkRefreshAllSchedule,30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkRefreshAllSchedule()});
+window.addEventListener('pageshow',checkRefreshAllSchedule);
 function renderRefreshAll(){
  return '<div class="monitorActions"><button type="button" id="refreshAllButton" '+(refreshAllState.running?'disabled':'')+'>↻ '+(refreshAllState.running?'Refreshing all data…':'Refresh All')+'</button></div>'+
    '<p id="refreshAllStatus" role="status" aria-live="polite">'+esc(refreshAllState.message)+'</p>'+
+   '<p id="refreshAllSchedule" class="small">'+esc(refreshAllScheduleText())+'</p>'+
    '<progress id="refreshAllProgress" max="'+(refreshAllState.total||1)+'" value="'+(refreshAllState.checked||0)+'" '+(refreshAllState.running&&refreshAllState.total?'':'hidden')+'></progress>'+
-   '<p class="small">Read-only. Refreshes available Schwab prices, changes and fundamentals; reloads published rankings, calendars, analyst data and technical grades. It does not run the trading scanner or place orders.</p>';
+   '<p class="small">Read-only. Manual refresh requests Schwab directly. Automatic refresh uses the background Schwab quote cache and reloads the latest published rankings, calendars, analyst data and technical grades. The server keeps quotes updated while the app is closed; the app catches up on reopening during market hours. No scanner or orders.</p>';
 }
 function showRefreshAll(state){
  refreshAllState={...refreshAllState,...state};
@@ -813,7 +867,7 @@ function showRefreshAll(state){
  if(bar){bar.max=refreshAllState.total||1;bar.value=refreshAllState.checked||0;bar.hidden=!(refreshAllState.running&&refreshAllState.total);}
 }
 function quoteRefreshSummary(r){
- return r.checked+'/'+r.total+' checked · '+r.received+' returned by Schwab · '+r.retained+' retained · '+r.unavailable+' unavailable'+
+ return r.checked+'/'+r.total+' checked · '+(r.cacheOnly?r.cached+' from server Schwab cache':r.received+' returned by Schwab')+' · '+r.retained+' retained · '+r.unavailable+' unavailable'+
     (r.checked<r.total?' · '+(r.total-r.checked)+' not checked':'')+(r.error?' · '+r.error:'');
 }
 async function reloadMarketSnapshot(){
@@ -827,16 +881,16 @@ async function reloadMarketSnapshot(){
  data={...data,...next};
  if(selected&&!instrument(selected)&&!futuresDetailActive())selected=Object.keys(data.stocks)[0]||'';
 }
-async function refreshAllMarketData(){
+async function refreshAllMarketData(automatic=false){
  if(refreshAllState.running||!data)return;
- showRefreshAll({running:true,checked:0,total:0,message:'Loading the latest published market datasets…'});
+ showRefreshAll({running:true,checked:0,total:0,message:(automatic?'Automatic: ':'')+'Loading the latest published market datasets…'});
  const failures=[];
  let report=null;
  try{
    try{await reloadMarketSnapshot();}catch{failures.push('market snapshot');}
    const symbols=allQuoteSymbols(data,saved);
-   showRefreshAll({total:symbols.length,message:'Refreshing '+symbols.length+' instruments directly from Schwab…'});
-   report=await refreshAllSchwabQuotes(symbols,r=>showRefreshAll({checked:r.checked,total:r.total,message:quoteRefreshSummary(r)}));
+   showRefreshAll({total:symbols.length,message:'Refreshing '+symbols.length+' instruments '+(automatic?'from the Schwab server cache':'directly from Schwab')+'…'});
+   report=await refreshAllSchwabQuotes(symbols,r=>showRefreshAll({checked:r.checked,total:r.total,message:quoteRefreshSummary(r)}),automatic);
    showRefreshAll({message:quoteRefreshSummary(report)+' · Reloading published grades and reference data…'});
    // These functions only read existing published data. No scanner invocation.
    const checks=await Promise.allSettled([refreshMonitor(true),refreshScoreIndex(true),loadGradeHistory(true),loadEntryPerformance()]);
@@ -845,16 +899,17 @@ async function refreshAllMarketData(){
    if(checks[2].status==='rejected'||gradeHistoryError)failures.push('grade history');
    if(checks[3].status==='rejected'||entryPerformanceError)failures.push('scorecard');
    if(dataCheckPending)await dataCheckPending;
-   if(report.received){
+   if(report.received||report.cached){
      for(const [key,group] of [['stock',Object.keys(data.stocks)],['etf',Object.keys(data.funds)],['future',Object.keys(data.futures).map(s=>'/'+s)]]){
        const values=group.map(s=>schwabCardPrices.get(s)?.value).filter(q=>validQuoteValue(q));
-       if(values.length){checkedQuotes[key]=Math.max(...values.map(q=>q.at))/1000;checkedQuoteSources[key]='Schwab · full refresh checked '+group.filter(s=>symbols.includes(s)).length+' instruments';}
+       if(values.length){checkedQuotes[key]=Math.max(...values.map(q=>q.at))/1000;checkedQuoteSources[key]='Schwab · '+(automatic?'server cached':'full refresh')+' · '+group.filter(s=>symbols.includes(s)).length+' instruments';}
      }
    }
  }catch(e){failures.push(e.message||'refresh');}
  finally{
    const summary=report?quoteRefreshSummary(report):'Quote refresh did not complete.';
-   showRefreshAll({running:false,message:summary+' · '+(failures.length?'Could not reload: '+failures.join(', '):'Latest published datasets reloaded')+'. Last valid values preserved. Provider timestamps may be unchanged outside market hours.'});
+   refreshAllLastCompleted=Date.now();
+   showRefreshAll({running:false,message:(automatic?'Automatic refresh: ':'Manual refresh: ')+summary+' · '+(failures.length?'Could not reload: '+failures.join(', '):'Latest published datasets reloaded')+'. Last valid values preserved. Provider timestamps may be unchanged outside market hours.'});
    if(settingsOpen)renderMonitor();else update();
  }
 }
