@@ -1,47 +1,43 @@
 {
   "Yahoo Finance": {
-    "checked": "2026-12-25T14:56:20+00:00",
-    "status": "No readable headlines",
+    "checked": "2026-12-25T20:42:44+00:00",
+    "status": "Available",
     "rows": [
       {
-        "title": "‘Chalamet Is 100% Correct’: Chuck Schumer Vows To Make AI Guardrails a Legislative Priority After Dune Star’s SNL Warning",
-        "url": "https://www.yahoo.com/news/politics/articles/chalamet-100-correct-chuck-schumer-043004691.html"
+        "title": "‘Call Me Radical…’: Bernie Sanders Wants to Ban Superintelligent AI, Says Humanity Faces a ‘Scary Moment’",
+        "url": "https://www.yahoo.com/news/politics/articles/call-radical-bernie-sanders-wants-193004177.html"
       },
       {
-        "title": "Microsoft, Amazon, and Google Renting AI Power to China? Former Biden Official Chris McGuire Says ‘They Still Do’ (UPDATED)",
-        "url": "https://www.yahoo.com/news/politics/articles/microsoft-amazon-google-renting-ai-033004929.html"
-      },
-      {
-        "title": "'Well, Who Is Involved, Then?' Adam Schiff Grills Howard Lutnick Over Nvidia-China Chip Controversy",
-        "url": "https://www.yahoo.com/news/politics/articles/well-involved-then-adam-schiff-023004549.html"
-      },
-      {
-        "title": "Republican Critics Consigned To ‘Trump Graveyard’ ‘For All Of Eternity,’ Says President",
-        "url": "https://www.yahoo.com/news/politics/articles/republican-critics-consigned-trump-graveyard-213004910.html"
-      },
-      {
-        "title": "He Feeds His Entire Medical History to an AI Chatbot at 68 for Answers His Doctors Have No Time to Give. His Doctor Can Be Fined for Leaking It, and the Chatbot Made No Such Promise",
-        "url": "https://www.yahoo.com/news/us/articles/feeds-entire-medical-history-ai-210244899.html"
+        "title": "Sen. Patty Murray Blasts Republicans Over Social Security’s Future, Calls It a ‘Ticking Time Bomb’",
+        "url": "https://www.yahoo.com/news/politics/articles/sen-patty-murray-blasts-republicans-190004861.html"
       }
     ],
-    "collected": "2026-12-25T06:33:42+00:00"
+    "collected": "2026-12-25T20:42:44+00:00"
   },
   "MarketWatch": {
-    "checked": "2026-12-25T14:56:20+00:00",
+    "checked": "2026-12-25T20:42:44+00:00",
     "status": "HTTP 401",
     "rows": [],
     "collected": null
   },
   "Google Finance": {
-    "checked": "2026-12-25T14:56:20+00:00",
+    "checked": "2026-12-25T20:42:44+00:00",
     "status": "No readable headlines",
     "rows": [],
     "collected": null
   },
   "StockAnalysis.com": {
-    "checked": "2026-12-25T14:56:20+00:00",
+    "checked": "2026-12-25T20:42:44+00:00",
     "status": "Available",
     "rows": [
+      {
+        "title": "Coinbase says deposit bug let attacker take corporate cash as trackers estimate $80M loss",
+        "url": "https://stockanalysis.com/news/coinbase-bug-corporate-cash-theft/"
+      },
+      {
+        "title": "OpenAI says AI model proved $1M Millennium Prize version of Birch and Swinnerton-Dyer conjecture",
+        "url": "https://stockanalysis.com/news/openai-model-birch-swinnerton-dyer-proof/"
+      },
       {
         "title": "Trump rules out veto of chip export bill with billions in chipmakers' China sales at stake",
         "url": "https://stockanalysis.com/news/trump-will-sign-chip-export-bill/"
@@ -133,20 +129,12 @@
       {
         "title": "Congress clears first prediction market bill, banning war and death contracts but not sports",
         "url": "https://stockanalysis.com/news/death-bets-act-clears-congress-prediction-markets/"
-      },
-      {
-        "title": "Judge halts NYC limits on how Amazon, Uber and Instacart deactivate couriers",
-        "url": "https://stockanalysis.com/news/nyc-courier-deactivation-law-blocked/"
-      },
-      {
-        "title": "Largest US power grid faces record capacity shortfall as data centers drive up demand",
-        "url": "https://stockanalysis.com/news/pjm-capacity-auction-shortfall-2029-2030/"
       }
     ],
-    "collected": "2026-12-25T14:56:20+00:00"
+    "collected": "2026-12-25T20:42:44+00:00"
   },
   "MarketBeat": {
-    "checked": "2026-12-25T14:56:20+00:00",
+    "checked": "2026-12-25T20:42:44+00:00",
     "status": "HTTP 403",
     "rows": [
       {
@@ -253,108 +241,132 @@
     "collected": "2026-11-19T21:06:46+00:00"
   },
   "The Motley Fool": {
-    "checked": "2026-12-25T14:56:20+00:00",
+    "checked": "2026-12-25T20:42:44+00:00",
     "status": "Available",
     "rows": [
       {
-        "title": "Why I'm Bullish on Industrials in 2027",
-        "url": "https://www.fool.com/investing/2026/12/24/why-im-bullish-on-industrials-in-2027/"
-      },
-      {
-        "title": "Safran Signs $570 Million Aquisition For Engine-Parts Maker TGS specializes in gearbox and gearing equipment for airplane engines.",
+        "title": "Safran Signs $570 Million Aquisition For Engine-Parts Maker",
         "url": "https://www.fool.com/investing/2026/12/25/safran-signs-570-million-aquisition-for-engine-parts-maker/"
       },
       {
-        "title": "Invesco QQQ in 5 Years: What a $10,000 Stake Could Grow Into How much investors make on the fund over the next five years may depend in part on how well chipmakers hold on to their extraordinary profits.",
-        "url": "https://www.fool.com/investing/2026/12/25/invesco-qqq-in-5-years-what-a-usd10-000-stake-could-grow-into/"
+        "title": "Should You Buy Amazon Stock After U.S. Retailers' Fastest Holiday Sales Growth Since 2022? A great holiday shopping season may do surprisingly little to change the investment case for the e-commerce giant.",
+        "url": "https://www.fool.com/investing/2026/12/25/should-you-buy-amazon-stock-after-u-s-retailers-fastest-holiday-sales-growth-since-2022/"
       },
       {
-        "title": "Alphabet vs. Amazon: Which AI Giant Is the Better Buy for 2027? Both tech giants are expanding their AI businesses, but one has a big lead in AI models.",
-        "url": "https://www.fool.com/investing/2026/12/25/alphabet-vs-amazon-which-ai-giant-is-the-better-buy-for-2027/"
+        "title": "Prosper Junior Bakiny",
+        "url": "https://www.fool.com/author/20111/"
       },
       {
-        "title": "Is Berkshire Hathaway Stock a Buy Heading Into 2027? Contrary to the common adage, timing isn’t everything, but in some situations, it can certainly be something.",
-        "url": "https://www.fool.com/investing/2026/12/25/is-berkshire-hathaway-stock-a-buy-heading-into-2027/"
+        "title": "Forget Alphabet: Berkshire Hathaway's Biggest AI Opportunity Might Be Hiding in Plain Sight One of Berkshire’s core businesses could help it capitalize on the AI boom.",
+        "url": "https://www.fool.com/investing/2026/12/25/forget-alphabet-berkshire-hathaway-s-biggest-ai-opportunity-might-be-hiding-in-plain-sight/"
+      },
+      {
+        "title": "The Best 4 Stocks to Own for 2027 That Aren't Nvidia Netflix, Apple, Verizon, and American Express are all worth owning going into 2027, but I think one is the most attractive of the four.",
+        "url": "https://www.fool.com/investing/2026/12/25/the-best-4-stocks-to-own-for-2027-that-aren-t-nvidia/"
+      },
+      {
+        "title": "Prediction: Nvidia Stock Will Make This Move After Its Next Earnings Report, According to History Nvidia stock is about 40% off its high.",
+        "url": "https://www.fool.com/investing/2026/12/25/prediction-nvidia-stock-will-make-this-move-after-its-next-earnings-report-according-to-history/"
+      },
+      {
+        "title": "The $73,760 Case for Funding Your Roth IRA in January Instead of December One simple calendar change could be worth almost 10 extra years of contributions over a long career.",
+        "url": "https://www.fool.com/investing/2026/12/25/the-usd73-760-case-for-funding-your-roth-ira-in-january-instead-of-december/"
+      },
+      {
+        "title": "Protecting Yourself From Financial Scams This Holiday Season Busy schedules and an inundation of messages during the holiday season can make it harder to spot scams. Learn what to watch out for.",
+        "url": "https://www.fool.com/retirement/2026/12/25/protecting-yourself-from-financial-scams-this-holiday-season/"
+      },
+      {
+        "title": "3 Reasons to Buy Coca-Cola Stock Before 2027 The stalwart may be a slow mover, but what it lacks in speed it makes up for in dependability.",
+        "url": "https://www.fool.com/investing/2026/12/25/3-reasons-to-buy-coca-cola-stock-before-2027/"
+      },
+      {
+        "title": "Warren Buffett Said This Is the Best Investment for Most People, and It Could Turn $500 per Month Into $1.7 Million Buffett believed that most people shouldn’t pick stocks as he did. Instead, try a low-cost index fund like this one.",
+        "url": "https://www.fool.com/investing/2026/12/25/warren-buffett-said-this-is-the-best-investment-for-most-people-and-it-could-turn-usd500-per-month-into-usd1-7-million/"
+      },
+      {
+        "title": "Micron Is Up 225% in the Past Year. Has the Window to Buy the Stock Closed? The AI-driven memory boom is still going. Here's what Micron's latest results, customer deals, and low valuation could mean for long-term investors.",
+        "url": "https://www.fool.com/investing/2026/12/25/micron-is-up-225-in-the-past-year-has-the-window-to-buy-the-stock-closed/"
+      },
+      {
+        "title": "1 Bold Prediction for GE Vernova in 2027 GE Vernova's backlog could grow faster than expected.",
+        "url": "https://www.fool.com/investing/2026/12/25/1-bold-prediction-for-ge-vernova-in-2027/"
+      },
+      {
+        "title": "The 3 Best Stocks to Buy Before the New Year The AI trade should come roaring back in 2027.",
+        "url": "https://www.fool.com/investing/2026/12/25/the-3-best-stocks-to-buy-before-the-new-year/"
+      },
+      {
+        "title": "Why Cleveland-Cliffs Stock Surged This Week A cheaper credit line and a four-year labor deal calmed nerves, but the real test of this rally is still ahead.",
+        "url": "https://www.fool.com/coverage/market-movers/2026/12/25/why-cleveland-cliffs-stock-surged-this-week/"
+      },
+      {
+        "title": "Advisor Insights — Brought to You By The Motley Fool A year-end tax checklist, a Nasdaq-100 shake-up, and what the Twelve Days of Christmas cost",
+        "url": "https://www.fool.com/retirement/advisor/2026/12/25/advisor-insights-brought-to-you-by-the-motley-fool/"
+      },
+      {
+        "title": "3 ETFs I'm Buying in 2027 and Holding for the Next 20 Years Income, value, and a dash of small stocks are important starting points for long-term portfolio building in 2027.",
+        "url": "https://www.fool.com/investing/2026/12/25/3-etfs-im-buying-in-2027-and-holding-for-the-next-20-years/"
+      },
+      {
+        "title": "'Shark Tank' Star Kevin O'Leary Just Issued a Blunt Warning to the Bitcoin Bulls The prominent start-up and venture investor, who has long been bullish on Bitcoin, has begun to sour on the world's largest cryptocurrency.",
+        "url": "https://www.fool.com/investing/2026/12/25/shark-tank-star-kevin-o-leary-just-issued-a-blunt-warning-to-the-bitcoin-bulls/"
+      },
+      {
+        "title": "1 No-Brainer AI Memory Stock to Buy Hand Over Fist This Month Sandisk's stock has been sliding on fears that the memory boom is peaking, but I think its AI data center growth and long-term customer deals make this sell-off a chance to buy.",
+        "url": "https://www.fool.com/investing/2026/12/25/1-no-brainer-ai-memory-stock-to-buy-hand-over-fist-this-month/"
+      },
+      {
+        "title": "Did the Santa Rally Come Early? The S&P 500 Is Up 6.6% Since Dec. 15. Even for skeptics, this December S&P 500 surge is worth watching.",
+        "url": "https://www.fool.com/investing/2026/12/25/did-the-santa-rally-come-early-the-s-and-p-500-is-up-6-6-since-dec-15/"
       },
       {
         "title": "The Motley Fool Team",
         "url": "https://www.fool.com/author/20646/"
       },
       {
-        "title": "NIQ Q3: Google Partnership and a New Buyback NIQ raised its 2026 outlook, partnered with Google on agentic commerce, and cut net leverage to 2.9 times a quarter ahead of plan.",
-        "url": "https://www.fool.com/earnings/takeaways/2026/12/25/niq-3-key-takeaways-for-long-term-investors/"
+        "title": "3 Key Takeaways Investors Should Know About Alpha and Omega Semiconductor Stock Margin gains from the product mix shift give long-term holders a reason to watch whether the premium lineup keeps pulling weight.",
+        "url": "https://www.fool.com/earnings/takeaways/2026/12/25/3-key-takeaways-investors-should-know-about-alpha-and-omega-semiconductor-stock/"
       },
       {
-        "title": "Seanergy's Capesize Fleet Push: 3 Takeaways Seanergy earned $61.9 million in the first nine months and plans to fund most of its remaining fleet expansion costs with debt.",
-        "url": "https://www.fool.com/earnings/takeaways/2026/12/25/seanergy-3-key-takeaways-for-long-term-investors/"
+        "title": "Market Volatility Is Accelerating as the Year Nears a Close. 3 Consumer Stocks That Have What It Takes to Weather the Storm. The major market indexes have all dipped into correction territory over the last three months, hinting that caution is warranted.",
+        "url": "https://www.fool.com/investing/2026/12/25/market-volatility-is-accelerating-as-the-year-nears-a-close-3-consumer-stocks-that-have-what-it-takes-to-weather-the-storm/"
       },
       {
-        "title": "SpaceX Has Been Public for 6 Months. Here's What a $1,000 IPO Investment Is Worth Now -- and What Comes Next. SpaceX's post-IPO stock performance hasn't set the world on fire, but the company has big plans for 2027.",
-        "url": "https://www.fool.com/investing/2026/12/25/spacex-public-6-months-what-1000-ipo-investment-worth-now-what-comes-next/"
+        "title": "Lawrence Rothman, CFA",
+        "url": "https://www.fool.com/author/20204/"
       },
       {
-        "title": "Standard Nuclear Q3: Backlog Doubles, Losses Widen Standard Nuclear's total contract backlog more than doubled to $577.2 million, though most of it consists of customer purchase options.",
-        "url": "https://www.fool.com/earnings/takeaways/2026/12/25/standard-nuclear-3-key-takeaways-for-long-term-investors/"
-      },
-      {
-        "title": "SpaceX Is Reportedly Buying $250 Billion Worth of Artificial Intelligence (AI) Chips From Nvidia. Here's Why I Don't Like The Deal. Elon Musk's SpaceX could purchase $250 billion worth of Nvidia chips in 2027.",
-        "url": "https://www.fool.com/investing/2026/12/25/spacex-s-reported-usd250-billion-nvidia-chip-deal-has-a-hidden-risk-investors-shouldn-t-ignore/"
-      },
-      {
-        "title": "3 Things to Know About Ideal Power's Q3 Ideal Power's sales funnel grew to about $450 million, but third-quarter revenue was $7,000 as it works to complete JEDEC qualification by year-end.",
-        "url": "https://www.fool.com/earnings/takeaways/2026/12/25/ideal-power-3-key-takeaways-for-long-term-investors/"
-      },
-      {
-        "title": "Digimarc Q3: Gift Card Orders Grow as ARR Falls Digimarc now has more than 68 retailers engaged in its gift card security program, but its annual recurring revenue fell to $10.8 million after two contract changes.",
-        "url": "https://www.fool.com/earnings/takeaways/2026/12/25/digimarc-3-key-takeaways-for-long-term-investors/"
-      },
-      {
-        "title": "Gold Is Below $4,000 per Ounce Heading Into 2027. Should You Buy the SPDR Gold ETF Right Now? Gold is facing a series of challenges, but its long-term trend is absolutely clear.",
-        "url": "https://www.fool.com/investing/2026/12/25/gold-below-usd4-000-per-ounce-heading-2027-should-you-buy-spdr-gold-etf-now/"
-      },
-      {
-        "title": "TransAct Q3: Food Service Up, Casino Sales Down TransAct's food service sales rose 33%, but softer casino demand led it to trim full-year guidance as its board reviews strategic options.",
-        "url": "https://www.fool.com/earnings/takeaways/2026/12/25/transact-3-key-takeaways-for-long-term-investors/"
-      },
-      {
-        "title": "USA Rare Earth Stock Is Down 42% in 2026. Bargain or Trap? USA Rare Earth stock is a high-risk, potentially high-reward play on critical-minerals trends.",
-        "url": "https://www.fool.com/investing/2026/12/25/usa-rare-earth-is-down-42-in-2026-bargain-or-trap/"
-      },
-      {
-        "title": "Robinhood's Retail Investors Have Picked Their Favorite Stock for 2027: It's Historically Cheap, but Comes With an Enormous Catch Retail investors are wagering heavily on the infrastructure backbone of the artificial intelligence (AI) data center build-out.",
-        "url": "https://www.fool.com/investing/2026/12/25/robinhood-retail-investors-picked-favorite-stock-for-2027-its-historically-cheap-but-has-enormous-catch/"
-      },
-      {
-        "title": "Intrusion's Q3: 3 Takeaways on Growth and Cash Intrusion grew revenue 84% sequentially after adding VigilAigent, but it ended the third quarter with $0.4 million in cash and posted a $2.9 million net loss.",
-        "url": "https://www.fool.com/earnings/takeaways/2026/12/25/intrusion-3-key-takeaways-for-long-term-investors/"
-      },
-      {
-        "title": "Intellicheck Stays Profitable in Q3 Intellicheck posted its fifth straight profitable quarter, though revenue slipped 5% and its largest customer has cut scan volumes.",
-        "url": "https://www.fool.com/earnings/takeaways/2026/12/25/intellicheck-3-key-takeaways-for-long-term-investors/"
-      },
-      {
-        "title": "Home Depot vs. Lowe's: Which Dividend Stock Is the Better Buy for the Next Decade? Both home improvement giants boast long histories of success. However, being on a higher floor gives one of these two an edge moving forward.",
-        "url": "https://www.fool.com/investing/2026/12/25/home-depot-vs-lowes-which-dividend-stock-better-buy-for-next-decade/"
-      },
-      {
-        "title": "Bitcoin Is Down for 2026. Is It a Buy for 2027? Bitcoin's steep decline doesn't necessarily make it cheap.",
-        "url": "https://www.fool.com/investing/2026/12/25/bitcoin-is-down-for-2026-is-it-a-buy-for-2027/"
-      },
-      {
-        "title": "Xos Q3: Hub Demand Grows, Guidance Revised Xos said its Hub products are finding demand beyond EV charging, but it revised full-year revenue guidance to $25 million to $35 million as some orders shifted into future periods.",
-        "url": "https://www.fool.com/earnings/takeaways/2026/12/25/xos-3-key-takeaways-for-long-term-investors/"
-      },
-      {
-        "title": "Inuvo's Third Quarter: What Investors Should Know Inuvo said its IntentKey platform wasn't disrupted by Apple's latest privacy changes, as the company evaluates financing with $1 million in unrestricted cash.",
-        "url": "https://www.fool.com/earnings/takeaways/2026/12/25/inuvo-3-key-takeaways-for-long-term-investors/"
+        "title": "Dutch Bros vs. Chipotle Mexican Grill: Which Stock Is a Better Buy for 2027? Dutch Bros topped $2.0 billion in revenue over the 12 months ended Sept. 30, 2026, while Chipotle reported $12.7 billion for the same span.",
+        "url": "https://www.fool.com/coverage/better-buy/2026/12/25/dutch-bros-vs-chipotle-mexican-grill-which-stock-is-a-better-buy-for-2027/"
       }
     ],
-    "collected": "2026-12-25T14:56:20+00:00"
+    "collected": "2026-12-25T20:42:44+00:00"
   },
   "Finviz": {
-    "checked": "2026-12-25T14:56:20+00:00",
+    "checked": "2026-12-25T20:42:44+00:00",
     "status": "Available",
     "rows": [
+      {
+        "title": "SpaceX stock draws a firm Morgan Stanley verdict",
+        "url": "https://finance.yahoo.com/markets/stocks/articles/morgan-stanley-drops-strong-verdict-150700856.html"
+      },
+      {
+        "title": "Bradley Tusk calls for Huang to step aside, Mohamed El-Erian says he should stop talking",
+        "url": "https://finance.yahoo.com/markets/stocks/article/bradley-tusk-wants-jensen-huang-out-and-mohamed-el-erian-says-the-nvidia-ceo-should-stop-talking-150759489.html"
+      },
+      {
+        "title": "The Santa Claus rally: What it is and when it happens",
+        "url": "https://finance.yahoo.com/personal-finance/investing/article/santa-claus-rally-when-does-it-happen-and-should-investors-trade-on-it-141513715.html"
+      },
+      {
+        "title": "Iranian Drones and U.S. Politics Test the Gulf’s A.I. Ambitions",
+        "url": "https://www.nytimes.com/2026/12/25/business/persian-gulf-ai-export-controls.html"
+      },
+      {
+        "title": "The Premium Card War Is Coming With a Steep Price Tag for American Express",
+        "url": "https://www.wsj.com/finance/the-premium-card-war-is-coming-with-a-steep-price-tag-for-american-express-f94a3bf5?mod=rss_markets_main"
+      },
       {
         "title": "High Housing Costs Are Giving Rise to Multigenerational Living",
         "url": "https://www.nytimes.com/2026/12/25/business/multigenerational-houses-adu.html"
@@ -434,32 +446,12 @@
       {
         "title": "Sound smart at your holiday table with these MarketWatch conversation starters",
         "url": "https://www.marketwatch.com/bulletins/redirect/go?g=dceb2301-a661-4fbb-9871-9f290b3fa3b4&mod=mw_rss_bulletins"
-      },
-      {
-        "title": "A Year of Market Shocks Leaves Wall Street Split on 2027 Trades",
-        "url": "https://www.bloomberg.com/news/articles/2026-12-24/a-year-of-market-shocks-leaves-wall-street-split-on-2027-trades"
-      },
-      {
-        "title": "What's happening in AI is 'good for the long term,' economist says",
-        "url": "https://www.foxbusiness.com/video/6410176345112"
-      },
-      {
-        "title": "Why investors are suddenly obsessed with 2 century-old analog brands",
-        "url": "https://foxbusiness.com/technology/why-investors-suddenly-obsessed-2-century-old-analog-brands"
-      },
-      {
-        "title": "Bessent announces 6-month extension of US-China trade truce",
-        "url": "https://www.foxbusiness.com/video/6410108124112"
-      },
-      {
-        "title": "Trump says he'll sign sweeping AI chips export bill: Report",
-        "url": "https://finance.yahoo.com/markets/article/trump-says-he-will-sign-sweeping-ai-chips-export-bill-report-183342997.html"
       }
     ],
-    "collected": "2026-12-25T14:56:20+00:00"
+    "collected": "2026-12-25T20:42:44+00:00"
   },
   "Stocktwits": {
-    "checked": "2026-12-25T14:56:20+00:00",
+    "checked": "2026-12-25T20:42:44+00:00",
     "status": "Available",
     "rows": [
       {
@@ -563,6 +555,6 @@
         "url": "https://stocktwits.com/news-articles/markets/equity/space-x-anthropic-and-bending-spoons-how-2026-s-biggest-ip-os-are-performing-on-stocktwits/cNdkupoRaJ7"
       }
     ],
-    "collected": "2026-12-25T14:56:20+00:00"
+    "collected": "2026-12-25T20:42:44+00:00"
   }
 }
