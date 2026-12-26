@@ -5,7 +5,7 @@ on:
     paths: ['.github/workflows/rankfolio_static_audit.yml']
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: rankfolio-isolated-static-audit
   cancel-in-progress: false
@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          persist-credentials: false
+          persist-credentials: true
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -80,3 +80,30 @@ jobs:
               print(f"Copy-only seconds: {elapsed:.3f}", file=summary)
               print("No deployment, database writes, brokerage calls, or order routing invoked by this workflow.", file=summary)
           PY
+      - name: Publish checked public assets to isolated release branch
+        run: |
+          set -euo pipefail
+          destination=rankfolio-static-release-audit-20261226
+          target=$(mktemp -d)
+          rmdir "$target"
+          trap 'git worktree remove --force "$target" 2>/dev/null || true' EXIT
+          if git ls-remote --exit-code --heads origin "$destination" >/dev/null; then
+            git fetch --no-tags origin "$destination"
+            git worktree add --detach "$target" FETCH_HEAD
+          else
+            git worktree add --detach --no-checkout "$target" HEAD
+            git -C "$target" switch --orphan "temporary-static-release-${GITHUB_RUN_ID}"
+          fi
+          git -C "$target" rm -rf --ignore-unmatch .
+          mkdir -p "$target/rankfolio-dist"
+          cp -R rankfolio-dist/. "$target/rankfolio-dist/"
+          printf '%s\n' "$GITHUB_SHA" > "$target/source-commit.txt"
+          git -C "$target" config user.name rankfolio-static-audit
+          git -C "$target" config user.email rankfolio-static-audit@users.noreply.github.com
+          git -C "$target" add rankfolio-dist source-commit.txt
+          if ! git -C "$target" diff --cached --quiet; then
+            git -C "$target" commit -m "Publish validated isolated static release"
+            git -C "$target" push origin "HEAD:$destination"
+          fi
+          test "$(git ls-remote origin "refs/heads/$destination" | cut -f1)" = "$(git -C "$target" rev-parse HEAD)"
+          echo "Verified isolated release: `$destination`" >> "$GITHUB_STEP_SUMMARY"
