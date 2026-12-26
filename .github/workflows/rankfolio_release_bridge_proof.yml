@@ -1,0 +1,20 @@
+name: RankFolio isolated release event proof
+on:
+  push:
+    branches: [rankfolio-release-bridge-proof-20261226]
+    paths: ['.github/workflows/rankfolio_release_bridge_proof.yml']
+permissions:
+  contents: write
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Request public static publication only
+        env:
+          RANKFOLIO_RELEASE_TOKEN: ${{ github.token }}
+        run: bash scripts/rankfolio_static_dispatch.sh "audit: verify static release event"
