@@ -81,6 +81,8 @@ jobs:
       # verification, or ranking failure must not leave the dashboard saying
       # the Nasdaq universe has never refreshed.
       - name: Persist Nasdaq universe refresh immediately
+        env:
+          RANKFOLIO_RELEASE_TOKEN: ${{ github.token }}
         run: |
           bash scripts/persist_generated_files.sh \
             "chore: persist Nasdaq universe refresh [skip render]" \
@@ -119,6 +121,8 @@ jobs:
 
       # Persist annual and monthly source-of-truth data before the slower ranking jobs.
       - name: Persist verified dynamic market snapshot and monthly history
+        env:
+          RANKFOLIO_RELEASE_TOKEN: ${{ github.token }}
         run: |
           bash scripts/persist_generated_files.sh \
             "chore: persist verified MarketScope dynamic annual history [skip render]" \
@@ -141,6 +145,8 @@ jobs:
 
       - name: Persist RankFolio core ranking scores
         if: steps.core-rankings.outcome == 'success'
+        env:
+          RANKFOLIO_RELEASE_TOKEN: ${{ github.token }}
         run: |
           bash scripts/persist_generated_files.sh "data: refresh RankFolio core rankings" data/rankfolio_sector_scores.csv data/top12_recession_history.json data/top12_max_profit_history.json
 
@@ -151,6 +157,8 @@ jobs:
 
       - name: Persist Favorite Picks change ledger
         if: steps.favorite-picks-history.outcome == 'success'
+        env:
+          RANKFOLIO_RELEASE_TOKEN: ${{ github.token }}
         run: |
           bash scripts/persist_generated_files.sh \
             "data: append Favorite Picks change history [skip render]" \
@@ -165,6 +173,8 @@ jobs:
       # Save the monthly Top 100 immediately. A later independent ranking failure
       # must not discard these completed files or leave the app warning visible.
       - name: Persist actual 10Y monthly withdrawal rankings immediately
+        env:
+          RANKFOLIO_RELEASE_TOKEN: ${{ github.token }}
         run: |
           bash scripts/persist_generated_files.sh \
             "chore: refresh MarketScope actual-monthly ranking datasets [skip render]" \
@@ -175,6 +185,8 @@ jobs:
         run: python scripts/build_recession_rankings.py
 
       - name: Persist refreshed ranking data
+        env:
+          RANKFOLIO_RELEASE_TOKEN: ${{ github.token }}
         run: |
           bash scripts/persist_generated_files.sh \
             "chore: refresh MarketScope ranking datasets" \

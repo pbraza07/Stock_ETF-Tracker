@@ -27,5 +27,7 @@ jobs:
           cache: pip
       - run: pip install pandas requests 'yfinance==1.6.0'
       - run: python scripts/update_universe.py --alternate-only
-      - run: |
+      - env:
+          RANKFOLIO_RELEASE_TOKEN: ${{ github.token }}
+        run: |
           bash scripts/persist_generated_files.sh "data: verified stock membership recovery" data/default_universe.csv data/universe_metadata.json data/universe_change_history.json
