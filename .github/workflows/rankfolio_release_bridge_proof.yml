@@ -17,4 +17,5 @@ jobs:
       - name: Request public static publication only
         env:
           RANKFOLIO_RELEASE_TOKEN: ${{ github.token }}
-        run: bash scripts/rankfolio_static_dispatch.sh "audit: verify static release event"
+        run: |
+          bash scripts/rankfolio_static_dispatch.sh "audit: verify static release event"
