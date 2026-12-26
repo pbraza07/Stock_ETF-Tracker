@@ -1,0 +1,145 @@
+name: RankFolio validated static release
+on:
+  push:
+    branches: [main, rankfolio-pipeline-audit-20261226]
+    paths-ignore:
+      - 'data/top100_recession_balanced_not_rebalanced_10y.csv'
+      - 'data/top100_recession_balanced_rebalanced_10y.csv'
+  repository_dispatch:
+    types: [rankfolio-static-data]
+  workflow_dispatch:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+permissions:
+  contents: write
+concurrency:
+  group: rankfolio-static-release-${{ github.ref_name }}
+  cancel-in-progress: false
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      RANKFOLIO_QUOTE_URL: https://rankfolio-quotes.onrender.com
+      SOURCE_BRANCH: ${{ github.ref_name == 'rankfolio-pipeline-audit-20261226' && 'rankfolio-pipeline-audit-20261226' || 'main' }}
+      RELEASE_BRANCH: ${{ github.ref_name == 'rankfolio-pipeline-audit-20261226' && 'rankfolio-static-release-audit-20261226' || 'rankfolio-static-release' }}
+    steps:
+      - name: Find latest source and skip already-published commits
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$SOURCE_BRANCH" --jq '.object.sha')
+          previous=$(gh api "repos/$GITHUB_REPOSITORY/contents/source-commit.txt?ref=$RELEASE_BRANCH" --jq '.content' 2>/dev/null | base64 -d || true)
+          echo "sha=$current" >> "$GITHUB_OUTPUT"
+          if [ "$current" = "$previous" ]; then
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            if [ -n "$previous" ] && [ "$SOURCE_BRANCH" = main ]; then
+              diff=$(gh api "repos/$GITHUB_REPOSITORY/compare/$previous...$current" --jq '.files | map(.filename) | join("\n")' 2>/dev/null || true)
+              if [ -n "$diff" ] && ! grep -qEv '^data/top100_recession_balanced_(not_)?rebalanced_10y\.csv$' <<< "$diff"; then
+                echo "build=false" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+            fi
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.source.outputs.build == 'true'
+        with:
+          ref: ${{ steps.source.outputs.sha }}
+          fetch-depth: 0
+          persist-credentials: true
+      - uses: actions/setup-python@v5
+        if: steps.source.outputs.build == 'true'
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Run identical static publisher without trading or private API calls
+        if: steps.source.outputs.build == 'true'
+        run: |
+          set -euo pipefail
+          start=$(date +%s)
+          python -m pip install --target /tmp/rankfolio-python 'pandas>=2.2,<3'
+          PYTHONPATH=/tmp/rankfolio-python python rankfolio/build.py
+          echo "build_with_dependencies_seconds=$(($(date +%s)-start))" >> "$GITHUB_STEP_SUMMARY"
+      - name: Verify output contract and benchmark copy-only publication
+        if: steps.source.outputs.build == 'true'
+        run: |
+          python - <<'PY'
+          import hashlib, json, os, shutil, tempfile, time
+          from pathlib import Path
+          out = Path("rankfolio-dist")
+          required = ["index.html", "style.css", "app.js", "market_tools.js",
+                      "market.json", "data-updates.json", "etf-catalog.json",
+                      "sector-performance.json", "v4.html", "v4.json", "v4-forward.json",
+                      "signal-sw.js", "manifest.webmanifest", "api/schwab/callback.html"]
+          for name in required:
+              path = out / name
+              assert path.is_file() and path.stat().st_size > 0, name
+          market = json.loads((out / "market.json").read_text())
+          assert all(market.get(key) for key in ("stocks", "funds", "groups", "dates", "dataUpdates", "futures"))
+          assert market["api"] == "https://rankfolio-quotes.onrender.com"
+          assert len(market["stocks"]) >= 100 and len(market["funds"]) >= 100
+          for symbol in market["stocks"]:
+              assert (out / "charts" / (symbol + ".json")).is_file(), symbol
+          page = (out / "index.html").read_text()
+          assert "Promise.resolve(" in page and "</body>" in page
+          def manifest(root):
+              result = {}
+              for path in sorted(root.rglob("*")):
+                  if path.is_symlink():
+                      raise AssertionError(f"Unexpected symlink: {path}")
+                  if not path.is_file():
+                      continue
+                  relative = path.relative_to(root).as_posix()
+                  assert not any(part.startswith(".") for part in Path(relative).parts), relative
+                  assert path.suffix.lower() in {".html",".css",".js",".json",".webmanifest",".png"}, relative
+                  if path.suffix in {".json", ".webmanifest"}:
+                      json.loads(path.read_text())
+                  data = path.read_bytes()
+                  result[relative] = (len(data), hashlib.sha256(data).hexdigest())
+              return result
+          before = manifest(out)
+          with tempfile.TemporaryDirectory() as temp:
+              dest = Path(temp) / "public"
+              start = time.monotonic()
+              shutil.copytree(out, dest)
+              elapsed = time.monotonic() - start
+              assert before == manifest(dest), "Copy changed generated assets"
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              print(f"Validated {len(before)} files, {sum(v[0] for v in before.values()):,} bytes", file=summary)
+              print(f"Stocks: {len(market['stocks'])}; ETFs: {len(market['funds'])}", file=summary)
+              print(f"Copy-only seconds: {elapsed:.3f}", file=summary)
+              print("No deployment, database writes, brokerage calls, or order routing invoked by this workflow.", file=summary)
+          PY
+      - name: Publish checked public assets to isolated release branch
+        if: steps.source.outputs.build == 'true'
+        run: |
+          set -euo pipefail
+          destination="$RELEASE_BRANCH"
+          source_commit=$(git rev-parse HEAD)
+          target=$(mktemp -d)
+          rmdir "$target"
+          trap 'git worktree remove --force "$target" 2>/dev/null || true' EXIT
+          if git ls-remote --exit-code --heads origin "$destination" >/dev/null; then
+            git fetch --no-tags origin "$destination"
+            git worktree add --detach "$target" FETCH_HEAD
+          else
+            git worktree add --detach --no-checkout "$target" HEAD
+            git -C "$target" switch --orphan "temporary-static-release-${GITHUB_RUN_ID}"
+          fi
+          git -C "$target" rm -rf --ignore-unmatch .
+          mkdir -p "$target/rankfolio-dist"
+          cp -R rankfolio-dist/. "$target/rankfolio-dist/"
+          printf '%s\n' "$source_commit" > "$target/source-commit.txt"
+          git -C "$target" config user.name rankfolio-static-audit
+          git -C "$target" config user.email rankfolio-static-audit@users.noreply.github.com
+          git -C "$target" add rankfolio-dist source-commit.txt
+          if ! git -C "$target" diff --cached --quiet; then
+            git -C "$target" commit -m "Publish validated isolated static release"
+            git -C "$target" push origin "HEAD:$destination"
+          fi
+          test "$(git ls-remote origin "refs/heads/$destination" | cut -f1)" = "$(git -C "$target" rev-parse HEAD)"
+          echo "Verified static release: $destination" >> "$GITHUB_STEP_SUMMARY"

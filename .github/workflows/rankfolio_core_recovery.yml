@@ -37,5 +37,7 @@ jobs:
       - name: Recalculate both models from the verified snapshot
         run: python scripts/update_top12_rankings.py --local-only
       - name: Publish both histories and score table together
+        env:
+          RANKFOLIO_RELEASE_TOKEN: ${{ github.token }}
         run: |
           bash scripts/persist_generated_files.sh "data: recover RankFolio core rankings" data/rankfolio_sector_scores.csv data/top12_recession_history.json data/top12_max_profit_history.json

@@ -27,5 +27,7 @@ jobs:
           cache: pip
       - run: pip install 'yfinance==1.6.0'
       - run: python rankfolio/etf_catalog.py
-      - run: |
+      - env:
+          RANKFOLIO_RELEASE_TOKEN: ${{ github.token }}
+        run: |
           bash scripts/persist_generated_files.sh "data: refresh RankFolio Yahoo ETF catalog" rankfolio/etf_catalog.json.gz

@@ -47,5 +47,7 @@ jobs:
       - if: matrix.dataset == 'analyst' || matrix.dataset == 'earnings'
         run: pip install 'yfinance==1.6.0'
       - run: python rankfolio/${{ matrix.script }}
-      - run: |
+      - env:
+          RANKFOLIO_RELEASE_TOKEN: ${{ github.token }}
+        run: |
           bash scripts/persist_generated_files.sh "data: refresh RankFolio ${{ matrix.dataset }}" ${{ matrix.files }}

@@ -22,6 +22,8 @@ jobs:
           python-version: '3.12'
       - run: pip install scikit-learn lightgbm xgboost-cpu catboost pandas requests exchange-calendars
       - run: python rankfolio/v4.py
-      - run: |
+      - env:
+          RANKFOLIO_RELEASE_TOKEN: ${{ github.token }}
+        run: |
           mv v4.json data/v4.json
           bash scripts/persist_generated_files.sh "data: paper research only" data/v4.json

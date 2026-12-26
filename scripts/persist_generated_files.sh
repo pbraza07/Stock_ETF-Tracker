@@ -83,6 +83,7 @@ PYCODE
   # generated files again, create a fresh commit, and retry.
   if git push origin HEAD:main; then
     echo "Generated MarketScope data persisted successfully."
+    bash scripts/rankfolio_static_dispatch.sh "$COMMIT_MESSAGE" || true
     exit 0
   fi
 
