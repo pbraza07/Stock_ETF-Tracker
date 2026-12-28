@@ -416,9 +416,61 @@ function technicalScore(readings){
  const scores=readings.map(([,r])=>r?.score).filter(Number.isFinite);
  return scores.length?Math.round(scores.reduce((sum,n)=>sum+n,0)/scores.length):null;
 }
+
+const schwabGradeFrames=['5M','15M','30M','1H','4H','1D','1W','1Mo'];
+function schwabGradePreviewButton(symbol){
+ return '<p class="small"><button type="button" data-schwab-grade-preview="'+esc(symbol)+'">Compare Schwab technical grades</button></p>';
+}
+let schwabGradeDialog,schwabGradePreviewBusy=false;
+function openSchwabGradeDialog(symbol){
+ if(!schwabGradeDialog){
+  schwabGradeDialog=document.createElement('dialog');
+  schwabGradeDialog.style.cssText='max-width:640px;width:calc(100% - 32px);max-height:85vh;overflow:auto;border-radius:12px;padding:20px';
+  schwabGradeDialog.innerHTML='<h3 data-preview-title></h3><p class="small">Read-only comparison. No orders, signals, positions or strategy settings are changed.</p><div role="status" data-preview-output></div><form method="dialog"><button>Close</button></form>';
+  document.body.append(schwabGradeDialog);
+ }
+ schwabGradeDialog.querySelector('[data-preview-title]').textContent=symbol+' · Schwab grades';
+ schwabGradeDialog.querySelector('[data-preview-output]').textContent='Checking Schwab historical data…';
+ if(!schwabGradeDialog.open)schwabGradeDialog.showModal();
+ return schwabGradeDialog.querySelector('[data-preview-output]');
+}
+async function previewSchwabGrades(symbol){
+ if(schwabGradePreviewBusy||!/^[A-Z][A-Z0-9.-]{0,14}$/.test(symbol))return;
+ const output=openSchwabGradeDialog(symbol),token=schwabCardSession;
+ if(!validSchwabSession(token)){output.textContent='Connect Schwab on this device before requesting the comparison.';return;}
+ schwabGradePreviewBusy=true;
+ const device=token.split('.')[0];
+ try{
+  const response=await fetch(schwabCardsOrigin+'/api/schwab/history-research',{method:'POST',cache:'no-store',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action:'technical-grade-preview',symbol}),signal:AbortSignal.timeout(60000)});
+  if(response.status===400){output.textContent='Schwab grade comparison is awaiting backend activation. Current published grades remain unchanged.';return;}
+  if(response.status===401||response.status===409)throw Error('Connect or renew Schwab to compare grades.');
+  if(response.status===429)throw Error('Historical research is busy. Try again shortly.');
+  if(!response.ok)throw Error('Schwab historical grades temporarily unavailable.');
+  const payload=await response.json();
+  if(!validSchwabSession(schwabCardSession)||schwabCardSession.split('.')[0]!==device){output.textContent='Schwab session changed. Reopen the comparison.';return;}
+  const renewal=response.headers.get('X-RankFolio-Quote-Session');if(renewal)rememberSchwabSession(renewal);
+  if(payload.provider!=='Schwab'||payload.routingEligible!==false||payload.model!=='current-directional'||!payload.frames)throw Error('Unverified Schwab grade response.');
+  const date=t=>Number.isFinite(t)?esc(chartTime(t)):'—';
+  const rows=schwabGradeFrames.map(frame=>{
+   const r=payload.frames[frame]||{}, published=publishedScores[symbol]?.[frame],g=r.grade;
+   const verified=r.provider==='Schwab'&&r.fresh===true&&r.status==='ready'&&Number.isFinite(g?.score)&&g.score>=0&&g.score<=100;
+   const match=verified&&published?.time===r.time&&published?.weights?.RSI===10&&published?.weights?.['Room to resistance']===15&&Number.isFinite(published?.score);
+   const desc=verified?g.score.toFixed(2)+'/100':r.status==='stale'?'Stale':'Insufficient verified history';
+   const details=verified&&g.components?'<details><summary>Schwab indicator breakdown</summary><dl>'+Object.entries(g.components).map(([k,v])=>'<dt>'+esc(k)+'</dt><dd>'+esc(v??'Unavailable')+'</dd>').join('')+'</dl></details>':'';
+   return '<section style="padding:8px 0;border-bottom:1px solid #9994"><strong>'+frame+' · '+desc+'</strong><p class="small">Schwab close: '+date(r.time)+' · Expected: '+date(r.expectedClose)+' · Continuous bars: '+esc(r.contiguousBarCount??'—')+'</p><p class="small">Published Yahoo grade: '+(Number.isFinite(published?.score)?published.score.toFixed(2)+'/100 · '+date(published.time):'—')+(match?' · Difference: '+(g.score-published.score).toFixed(2):' · Not directly comparable (model or close differs)')+'</p>'+details+'</section>';
+  }).join('');
+  output.innerHTML='<p class="small">Schwab source · Current directional model · As of '+date(payload.asOf)+'</p>'+rows;
+ }catch(error){output.textContent=error.message||'Schwab grade comparison unavailable.';}
+ finally{schwabGradePreviewBusy=false;}
+}
+document.addEventListener('click',event=>{
+ const button=event.target.closest('[data-schwab-grade-preview]');
+ if(button){event.preventDefault();previewSchwabGrades(button.dataset.schwabGradePreview);}
+});
+
 function scoreBox(symbol,expanded=false){
  const readings=scoreReadings(symbol),score=technicalScore(readings);
- if(score===null)return '<span class="technicalGrade unavailable">Technical grade · Awaiting data</span>';
+ if(score===null)return '<span class="technicalGrade unavailable">Technical grade · Awaiting data</span>'+(expanded?schwabGradePreviewButton(symbol):'');
  const available=readings.filter(([,r])=>Number.isFinite(r?.score));
  const [label,tone]=scoreGrade(score);
  const summary='<span class="technicalGrade '+tone+'"><small>Technical grade</small><strong>'+label+' · '+score+'/100</strong><small>'+available.length+'/'+readings.length+' selected timeframes scored</small></span>';
@@ -432,7 +484,7 @@ function scoreBox(symbol,expanded=false){
    const source=r.provider==='Schwab'?'Schwab':'Yahoo Finance';
    const dmi=Number.isFinite(r.adx)?'<p class="small">ADX '+r.adx+' · '+'+DI '+r.plusDI+' · −DI '+r.minusDI+'</p>':'';
    return '<details class="scoreBreakdown"><summary class="'+color+'">'+frame+' · '+grade+' · '+n+'/100</summary><p class="small">Bar closed '+esc(chartTime(r.time))+' · OHLCV: '+esc(source)+' · '+esc(model)+'</p>'+dmi+'<dl>'+weights.map(([name,weight])=>'<dt>'+name+' ('+weight+'%)</dt><dd>'+esc(r.components[name]??'Unavailable')+'</dd>').join('')+'</dl></details>';
- }).join('');
+ }).join('')+schwabGradePreviewButton(symbol);
 }
 const strategyNames={call:'Covered Call',put:'Cash-Secured Put'};
 let strategyHorizon=14;
