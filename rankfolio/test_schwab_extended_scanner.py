@@ -19,27 +19,28 @@ class ExtendedScannerTests(unittest.TestCase):
     def test_exact_replay_model(self):
         a=assess_payload("ISRG",self.minute,self.daily,self.cutoff,self.sessions)
         ref=replay_snapshot(self.get,"ISRG",self.cutoff,{})
+        self.assertEqual(a["model"],"extended-chart-clock-rfmodel")
         self.assertEqual(a["scoreCount"],8)
         self.assertEqual(a["coverageCount"],8)
         self.assertFalse(a["routingEligible"])
         for f in ALL_FRAMES:
-            old=a["priorClockFrames"].get(f,a["frames"][f])
+            old=a["frames"][f]
             self.assertEqual(old["score"],ref["frames"][f]["score"])
             self.assertEqual(old["time"],ref["frames"][f]["time"])
     def test_gap_is_not_score_acceptance(self):
         close=stamp(date(2026,12,28),14,30)
         m={"candles":[b for b in self.minute["candles"] if b["datetime"] != close*1000]}
         a=assess_payload("ISRG",m,self.daily,self.cutoff,self.sessions)
-        self.assertFalse(a["allEightScores"])
-        self.assertFalse(a["frames"]["30M"]["scoreAvailable"])
+        self.assertTrue(a["allEightScores"])
+        self.assertFalse(a["frames"]["30M"]["coverageVerified"])
         self.assertFalse(a["allEightCovered"])
         self.assertFalse(a["routingEligible"])
     def test_clock_differs_on_half_hour(self):
         when=stamp(date(2026,12,28),14,45)
         a=assess_payload("ISRG",self.minute,self.daily,when,self.sessions)
-        self.assertNotIn("1H",a["strategyClockMismatches"])
-        self.assertEqual(a["frames"]["1H"]["time"],stamp(date(2026,12,28),14,30))
-        self.assertEqual(a["priorClockFrames"]["1H"]["time"],stamp(date(2026,12,28),14))
+        self.assertIn("1H",a["strategyClockMismatches"])
+        self.assertEqual(a["sessionDiagnostics"]["1H"]["time"],stamp(date(2026,12,28),14,30))
+        self.assertEqual(a["frames"]["1H"]["time"],stamp(date(2026,12,28),14))
         self.assertEqual(a["frames"]["1H"]["strategyExpectedClose"],stamp(date(2026,12,28),14,30))
         self.assertEqual(expected_clock(self.sessions,14400,stamp(date(2026,12,28),16)),stamp(date(2026,12,28),13))
     def test_fetch_has_only_two_market_data_reads(self):
@@ -68,13 +69,15 @@ class ExtendedScannerTests(unittest.TestCase):
         modified={"candles":[candle(b["datetime"]//1000,800) if b["datetime"]//1000 in edits else b for b in self.minute["candles"]]}
         other=assess_payload("ISRG",modified,self.daily,cut,self.sessions)
         for f,minute in (("30M",stamp(day,15)),("1H",stamp(day,14,30))):
-            self.assertEqual(original["frames"][f],other["frames"][f])
-            self.assertEqual(original["frames"][f]["time"],minute)
-            self.assertTrue(original["frames"][f]["coverageVerified"])
+            self.assertNotEqual(original["frames"][f]["score"],other["frames"][f]["score"])
+            self.assertEqual(original["sessionDiagnostics"][f],other["sessionDiagnostics"][f])
+            self.assertNotEqual(original["frames"][f]["score"],other["frames"][f]["score"])
+            self.assertEqual(original["sessionDiagnostics"][f]["time"],minute)
+            self.assertTrue(original["sessionDiagnostics"][f]["coverageVerified"])
             self.assertFalse(original["routingEligible"])
     def test_early_close_session_pair(self):
         day=date(2026,12,24)
         result=assess_payload("ISRG",self.minute,self.daily,stamp(day,13,15),self.sessions)
         for f in ("30M","1H"):
-            self.assertEqual(result["frames"][f]["time"],stamp(day,13))
-            self.assertEqual(result["frames"][f]["recent"][-1]["volume"],6000)
+            self.assertEqual(result["sessionDiagnostics"][f]["time"],stamp(day,13))
+            self.assertEqual(result["sessionDiagnostics"][f]["recent"][-1]["volume"],6000)
