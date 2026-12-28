@@ -92,6 +92,12 @@ Signal Scorecard|Histórico de sinais
 Scorecard|Histórico
 Published entries and modeled outcomes|Entradas publicadas e resultados simulados
 Scorecard views|Visões do histórico de sinais
+Modeled signals|Sinais simulados
+Private paper trading|Simulação privada
+Target-only win rate|Taxa de acerto com encerramento por meta
+V2 · Six timeframes|V2 · Seis períodos
+Research monitors|Monitores de pesquisa
+Show more trades|Mostrar mais operações
 Live-tracked signals|Sinais acompanhados ao vivo
 70+ comparison|Comparação com 70+
 Historical backtest|Teste histórico
@@ -800,5 +806,6 @@ function translateRankfolio(text, locale) {
 
 const rankfolioLanguageCache = 'rankfolio-preferences-v1';
 const rankfolioLanguagePath = '/_preferences/language';
+
 
 
