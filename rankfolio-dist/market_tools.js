@@ -713,6 +713,7 @@ function syncAlertFrames(report=false){
    if(!subscription)return;
    await postDevice('register',subscription);
    await syncFIGAlertBinding(true);
+   await syncConnectionAlerts(true);
  }).catch(()=>{
    if(report){pushMessage='Could not sync notification settings. Reopen Settings to retry.';renderMonitor()}
  });
@@ -1285,9 +1286,32 @@ function settingsTabs(){
 }
 let savedSettingsSequence=0;
 const savedStatus='<div id="savedTradeState" aria-live="polite">Checking saved preferences…</div>';
+let connectionAlertLast=0,connectionAlertSession='';
+async function syncConnectionAlerts(force=false){
+ if(typeof navigator==='undefined'||!navigator.serviceWorker||!validSchwabSession(schwabCardSession)||!alertsEnabled||document.hidden)return;
+ const token=schwabCardSession,device=token.split('.')[0];
+ if(!force&&connectionAlertSession===device&&Date.now()-connectionAlertLast<120000)return;
+ connectionAlertLast=Date.now();connectionAlertSession=device;
+ try{
+   const reg=await navigator.serviceWorker.getRegistration(),sub=await reg?.pushManager.getSubscription();
+   const push=sub?.toJSON();
+   if(!push?.endpoint||!push?.keys?.auth||schwabCardSession.split('.')[0]!==device)return;
+   const result=await fetch(schwabCardsOrigin+'/api/schwab/connection-alerts',{method:'POST',cache:'no-store',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({device:{endpoint:push.endpoint,auth:push.keys.auth},enabled:true}),signal:AbortSignal.timeout(10000)});
+   if(!result.ok)connectionAlertLast=0;
+ }catch{connectionAlertLast=0}
+}
+function connectionManagerMarkup(c){
+ if(!c||typeof c.reconnectRequired!=='boolean')return '';
+ const now=Date.now()/1000,expiry=Number.isFinite(c.estimatedExpiresAt)?c.estimatedExpiresAt:null;
+ const left=expiry===null?null:Math.max(0,Math.floor(expiry-now));
+ const remaining=left===null?'Not recorded — renew once to start countdown':left===0?'Renewal due':Math.floor(left/86400)+'d '+Math.floor(left%86400/3600)+'h '+Math.floor(left%3600/60)+'m';
+ const fmt=t=>Number.isFinite(t)?new Intl.DateTimeFormat('en-US',{dateStyle:'medium',timeStyle:'short',timeZone:'America/New_York'}).format(new Date(t*1000))+' ET':'Not recorded';
+ const state=c.reconnectRequired?'Reauthorization required':Number.isFinite(c.lastVerifiedAt)&&now-c.lastVerifiedAt<900?'Verified recently':'Awaiting account verification';
+ return '<fieldset><legend>Schwab Connection Manager</legend><p><strong>'+esc(state)+'</strong></p><p>Estimated authorization remaining <strong>'+esc(remaining)+'</strong><br>Estimated renewal deadline '+esc(fmt(expiry))+'<br>Last access-token refresh '+esc(fmt(c.lastRefreshAt))+'<br>Last verified account read '+esc(fmt(c.lastVerifiedAt))+'</p><p class="small">'+(c.alertsBound?'Renewal alerts registered for this device.':'Enable RankFolio device notifications to register renewal reminders.')+' Automatic access-token refresh; weekly Schwab sign-in may be required.</p><a href="'+schwabCardsOrigin+'/api/schwab/connect">Renew Schwab authorization</a></fieldset>';
+}
 function savedTradeMarkup(payload,full){
  const p=payload.saved;
- if(p===null)return '<p>No trading preferences have been saved for this account.</p>';
+ if(p===null)return (full?connectionManagerMarkup(payload.connection):'')+'<p>No trading preferences have been saved for this account.</p>';
  if(!p||!['shares','dollars'].includes(p.mode)||!['live','v3_live','v4_live','v3_sim','v4_sim'].every(k=>typeof p[k]==='boolean')||
     ![p.symbols,p.sectors,p.versions,payload.sectors].every(a=>Array.isArray(a)&&a.every(x=>typeof x==='string'))||
     !Number.isFinite(p[p.mode])||p[p.mode]<=0)throw Error('Invalid saved preferences');
@@ -1301,7 +1325,7 @@ function savedTradeMarkup(payload,full){
  const matches=Object.entries(data.stocks).filter(([symbol,stock])=>(p.symbols.includes(symbol)||p.sectors.includes(stock.sector))&&entryResult(symbol).state==='confirmed').map(([symbol])=>esc(symbol));
  const risk=[p.v2_dollars,p.v2_max_exposure,p.v2_max_positions].every(x=>Number.isFinite(x)&&x>0)?
    '<fieldset><legend>Portfolio risk manager · all live strategies</legend><p><strong>'+(p.portfolio_risk_enabled===false?'Standard order sizing active':'Portfolio sizing active')+'</strong></p><p>Per trade <strong>'+esc(p.v2_dollars.toLocaleString('en-US',{style:'currency',currency:'USD'}))+'</strong><br>Maximum combined capital exposure <strong>'+esc(p.v2_max_exposure.toLocaleString('en-US',{style:'currency',currency:'USD'}))+'</strong><br>Maximum combined positions and pending buys <strong>'+esc(p.v2_max_positions)+'</strong></p><p class="small">V1, V2, V3, V4 and V4.1 share these limits when enabled. Standard sizing bypasses these caps.</p><a href="'+schwabCardsOrigin+'/api/schwab/settings#v2-risk">Edit portfolio risk limits</a></fieldset>':'';
- return summary+risk+'<h3>Saved standard order size</h3><p>'+sizing+' per order</p><h3>Stock symbols</h3><p style="overflow-wrap:anywhere">'+(p.symbols.map(x=>esc(x)).join(', ')||'None')+'</p>'+
+ return connectionManagerMarkup(payload.connection)+summary+risk+'<h3>Saved standard order size</h3><p>'+sizing+' per order</p><h3>Stock symbols</h3><p style="overflow-wrap:anywhere">'+(p.symbols.map(x=>esc(x)).join(', ')||'None')+'</p>'+
  '<fieldset><legend>Eligible sectors</legend>'+check(sectors.length>0&&sectors.every(s=>p.sectors.includes(s)),'Select all sectors')+sectors.map(s=>check(p.sectors.includes(s),s)).join('')+'</fieldset>'+
  '<fieldset><legend>Live entry strategies</legend>'+['V1 · Previous','V2 · Current','V3 · Advanced','V4 · AI Precision'].map((label,i)=>check(versions[i],label)).join('')+(typeof p.v41_live==='boolean'?check(p.v41_live,'V4.1 · Adaptive'):'')+'</fieldset>'+
  '<fieldset><legend>Paper trading</legend>'+(typeof p.v1_sim==='boolean'&&typeof p.v2_sim==='boolean'?check(p.v1_sim,'V1 · Previous')+check(p.v2_sim,'V2 · Current'):'')+check(p.v3_sim,'V3 · Simulated trading')+check(p.v4_sim,'V4 · Schwab paper scorecard')+(typeof p.v41_sim==='boolean'?check(p.v41_sim,'V4.1 · Schwab paper scanner'):'')+'</fieldset>'+
@@ -1325,6 +1349,7 @@ async function refreshSavedSettings(){
    const markup=savedTradeMarkup(payload,settingsView==='trading');
    const renewal=r.headers.get('X-RankFolio-Quote-Session');if(renewal)rememberSchwabSession(renewal);
    panel.innerHTML=markup+'<small>Verified '+new Date().toLocaleTimeString()+'</small>';
+   if(settingsView==='trading')syncConnectionAlerts();
  }catch{
    if(seq===savedSettingsSequence&&panel.isConnected)panel.textContent='Saved preferences unavailable. Refresh or open Schwab account settings.';
  }
@@ -1344,6 +1369,8 @@ document.addEventListener('visibilitychange',()=>{
  }else refreshSavedSettings();
 });
 setInterval(refreshSavedSettings,30000);
+setInterval(syncConnectionAlerts,120000);
+window.addEventListener('focus',()=>syncConnectionAlerts());
 let entryTrackerSector='', entryTrackerVersion='V2';
 function renderEntryTracker(){
  const sectors=[...new Set(Object.values(data.stocks).map(stock=>stock.sector).filter(Boolean))].sort();
@@ -2366,6 +2393,7 @@ document.addEventListener('click',async e=>{
          }
        }
        alertsEnabled=true;
+       await syncConnectionAlerts(true);
        pushMessage=test?'Test submitted to your device.':'Device alerts enabled for all tracked stocks.';
      }
      localStorage.setItem('rf-alerts',alertsEnabled?'on':'off');
@@ -2396,3 +2424,6 @@ initializeRankfolioLanguage();
 
 
 
+
+// Bind owner-scoped renewal notifications when a previously enabled device opens RankFolio.
+syncConnectionAlerts();
