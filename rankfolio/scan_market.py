@@ -35,6 +35,8 @@ def schwab_scan(symbol, now):
             wide=fetch(symbol,'wide')
             payload['wide']=wide['wide']
             result=build(symbol,payload,int(time.time()),model=SCANNER_MODEL)
+        if not result['ready']:
+            return symbol,0,[],{},[],{},[],{}
         scores=result['scores']
         return symbol,len(scores),result['events'],scores,result['weekly'],{},result['daily'],result['legacy']
     except HTTPError as exc:

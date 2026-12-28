@@ -1,0 +1,59 @@
+import unittest
+from datetime import date
+from schwab_extended_scanner import assess_payload, expected_clock, fetch_payload
+from schwab_technical_grades import ALL_FRAMES, sessions_for_day
+from schwab_extended_audit import replay_snapshot
+from test_schwab_technical_grades import stamp,candle
+
+class ExtendedScannerTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.cutoff=stamp(date(2026,12,28),15,8)
+        cls.sessions=sessions_for_day(date(2026,12,28))
+        cls.daily={"candles":[candle(stamp(d),100+i*.01) for i,d in enumerate(cls.sessions)]}
+        cls.minute={"candles":[candle(t,100+i*.05+(t-start)/1e6)
+              for i,(d,(start,end)) in enumerate(list(cls.sessions.items())[-220:])
+              for t in range(stamp(d,5),stamp(d,20),300)]}
+    def get(self,path,params):
+        return self.daily if params["frequencyType"]=="daily" else self.minute
+    def test_exact_replay_model(self):
+        a=assess_payload("ISRG",self.minute,self.daily,self.cutoff,self.sessions)
+        ref=replay_snapshot(self.get,"ISRG",self.cutoff,{})
+        self.assertEqual(a["scoreCount"],8)
+        self.assertEqual(a["coverageCount"],8)
+        self.assertFalse(a["routingEligible"])
+        for f in ALL_FRAMES:
+            self.assertEqual(a["frames"][f]["score"],ref["frames"][f]["score"])
+            self.assertEqual(a["frames"][f]["time"],ref["frames"][f]["time"])
+    def test_gap_is_not_score_acceptance(self):
+        close=stamp(date(2026,12,28),14,30)
+        m={"candles":[b for b in self.minute["candles"] if b["datetime"] != close*1000]}
+        a=assess_payload("ISRG",m,self.daily,self.cutoff,self.sessions)
+        self.assertTrue(a["allEightScores"])
+        self.assertFalse(a["allEightCovered"])
+        self.assertFalse(a["routingEligible"])
+    def test_clock_differs_on_half_hour(self):
+        when=stamp(date(2026,12,28),14,45)
+        a=assess_payload("ISRG",self.minute,self.daily,when,self.sessions)
+        self.assertIn("1H",a["strategyClockMismatches"])
+        self.assertEqual(a["frames"]["1H"]["time"],stamp(date(2026,12,28),14))
+        self.assertEqual(a["frames"]["1H"]["strategyExpectedClose"],stamp(date(2026,12,28),14,30))
+        self.assertEqual(expected_clock(self.sessions,14400,stamp(date(2026,12,28),16)),stamp(date(2026,12,28),13))
+    def test_fetch_has_only_two_market_data_reads(self):
+        calls=[]
+        fetch_payload(lambda path,p: calls.append((path,p)) or {}, "BRK-B", self.cutoff)
+        self.assertEqual(len(calls),2)
+        self.assertTrue(all(x[0]=="/marketdata/v1/pricehistory" for x in calls))
+        self.assertEqual(calls[0][1]["symbol"],"BRK/B")
+        self.assertEqual(calls[0][1]["needExtendedHoursData"],"true")
+    def test_missing_everything(self):
+        a=assess_payload("ISRG",{"candles":[]},{"candles":[]},self.cutoff,self.sessions)
+        self.assertEqual(a["scoreCount"],0)
+        self.assertFalse(a["allEightCovered"])
+        self.assertFalse(a["routingEligible"])
+    def test_scanner_input_contract_rejects_regular_source_and_stale(self):
+        from schwab_scanner_inputs import extended_shadow
+        p={'symbol':'ISRG','provider':'Schwab','asOf':self.cutoff,'sourceMode':'regular-5m'}
+        with self.assertRaises(ValueError):extended_shadow('ISRG',p,self.cutoff)
+        p['sourceMode']='extended-5m';p['asOf']=self.cutoff-121
+        with self.assertRaises(ValueError):extended_shadow('ISRG',p,self.cutoff)

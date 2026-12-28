@@ -130,3 +130,18 @@ def benchmark(symbol, now):
     if len(closes)<21:return None
     line=ema(closes[-63:],20)
     return closes[-1]>line[-1]>line[-2]
+
+
+def extended_shadow(symbol, payload, now, cutoff=None, sessions=None):
+    """Scanner input contract for the replay-compatible candidate, never routes."""
+    from schwab_extended_scanner import assess_payload
+    if payload.get('provider') != 'Schwab' or payload.get('symbol') != symbol:
+        raise ValueError('Unexpected scanner source')
+    if payload.get('sourceMode') != 'extended-5m':
+        raise ValueError('Replay model requires extended-history source')
+    if type(payload.get('asOf')) is not int or not 0 <= now-payload['asOf'] <= 120:
+        raise ValueError('Stale scanner response')
+    cutoff=now if cutoff is None else cutoff
+    if not 0 < cutoff <= now:
+        raise ValueError('Invalid cutoff')
+    return assess_payload(symbol,as_payload(payload['minute']),as_payload(payload['daily']),cutoff,sessions)

@@ -2,7 +2,8 @@
 Uses the same score_bars formulas as main's current technical_score.py.
 No fallback to Yahoo, no order methods, no position or ledger writes.
 """
-from datetime import datetime, timedelta, time as clock
+from datetime import date, datetime, timedelta, time as clock
+from pathlib import Path
 from zoneinfo import ZoneInfo
 from math import isfinite
 from statistics import mean, pstdev
@@ -92,15 +93,36 @@ def score_bars(bars):
 def day_of(stamp):
     return datetime.fromtimestamp(stamp, ET).date()
 
+# Generated from exchange_calendars 4.13.4 XNYS. Refresh before the
+# coverage horizon or whenever the exchange announces a calendar change.
+# Keep this read-only comparison deployable on the stdlib-only quote server.
+_CALENDAR_START = date(2004, 1, 1)
+_CALENDAR_END = date(2030, 12, 31)
+
+@lru_cache(maxsize=1)
+def _bundled_sessions():
+    result = {}
+    previous = _CALENDAR_START - timedelta(days=1)
+    with Path(__file__).with_name("xnys_sessions.csv").open(encoding="ascii") as file:
+        if file.readline().strip() != "# XNYS exchange_calendars 4.13.4; 2004-01-01 through 2030-12-31":
+            raise ValueError("Unknown exchange-calendar coverage")
+        for line in file:
+            day, start, end = line.strip().split(",")
+            day, start, end = date.fromisoformat(day), int(start), int(end)
+            if not previous < day <= _CALENDAR_END or not start < end or day_of(start) != day or day_of(end) != day:
+                raise ValueError("Invalid exchange-calendar row")
+            result[day] = (start, end)
+            previous = day
+    if len(result) != 6790:
+        raise ValueError("Incomplete exchange calendar")
+    return result
+
 @lru_cache(maxsize=2)
 def sessions_for_day(last):
-    # Explicit long calendar range to avoid silently missing older equity history.
-    import exchange_calendars as xc
     first = last - timedelta(days=21*366)
-    calendar = xc.get_calendar("XNYS", start=first.isoformat(), end=last.isoformat())
-    return {session.date(): (int(calendar.session_open(session).timestamp()),
-                             int(calendar.session_close(session).timestamp()))
-            for session in calendar.sessions}
+    if first < _CALENDAR_START or last > _CALENDAR_END:
+        raise ValueError("Exchange calendar does not cover requested history")
+    return {day: stamps for day, stamps in _bundled_sessions().items() if first <= day <= last}
 
 def normalize(payload, now):
     if not isinstance(payload, dict) or not isinstance(payload.get("candles"), list):
@@ -244,6 +266,7 @@ def snapshot(get,symbol,now,sessions=None,*,compare_tos=False):
         periodType="year",period=20,frequencyType="daily",frequency=1,needExtendedHoursData="false"))
     resolved=sessions if sessions is not None else sessions_for_day(day_of(now))
     result=calculate(minute,daily,resolved,now,compare_tos=compare_tos)
+    wide=None
     if any(result["frames"][f]["status"]!="ready" for f in ("30M","1H","4H")):
         # Only try a third market-data GET when coverage is lacking; no live order APIs.
         from urllib.error import HTTPError
@@ -251,11 +274,14 @@ def snapshot(get,symbol,now,sessions=None,*,compare_tos=False):
             wide=get("/marketdata/v1/pricehistory",dict(symbol=symbol.replace("-","/"),
                 periodType="day",frequencyType="minute",frequency=30,
                 startDate=(now-270*86400)*1000,endDate=now*1000,needExtendedHoursData="false"))
+            result=calculate(minute,daily,resolved,now,wide,compare_tos=compare_tos)
         except (HTTPError, OSError, ValueError):
-            return result
+            wide=None
+    if compare_tos:
+        # Diagnostics are strictly opt-in, never a source of published scores.
+        from tos_candle_audit import intraday_audit
         try:
-            return calculate(minute,daily,resolved,now,wide,compare_tos=compare_tos)
-        except ValueError:
-            return result
+            result["intradayAudit"]=intraday_audit(result["frames"],minute,wide,resolved,now)
+        except (ValueError, TypeError, KeyError, OSError):
+            result["intradayAudit"]={}
     return result
-
