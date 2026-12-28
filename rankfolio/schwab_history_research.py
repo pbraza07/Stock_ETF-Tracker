@@ -205,7 +205,9 @@ def request(handler):
             if not LIMIT.acquire(blocking=False):return reply(handler,429,{'error':'Historical research busy; retry shortly'})
             try:
                 from schwab_technical_grades import snapshot
-                result=snapshot(get_grant(owner),symbol,int(time.time()))
+                # Let the existing connection manager handle token refresh; never refresh from the grade panel.
+                _,access=authorized_grant(owner)
+                result=snapshot(provider(access),symbol,int(time.time()))
             finally:LIMIT.release()
         elif action in ('chart','series') and isinstance(symbol,str) and STOCK.fullmatch(symbol):
             if not LIMIT.acquire(blocking=False):return reply(handler,429,{'error':'Historical research busy; retry shortly'})
