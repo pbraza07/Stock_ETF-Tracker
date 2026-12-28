@@ -200,6 +200,16 @@ def request(handler):
                     job=JOBS[key]={'status':'queued','symbol':symbol}
                     threading.Thread(target=backtest_job,args=(owner,symbol,body['sector'],body['days'],job),daemon=True).start()
                     result=dict(job)
+        elif action == 'technical-grade-extended-audit' and isinstance(symbol,str) and STOCK.fullmatch(symbol):
+            # One explicitly requested market-data GET, never used for scoring or orders.
+            if not LIMIT.acquire(blocking=False):return reply(handler,429,{'error':'Historical research busy; retry shortly'})
+            try:
+                from schwab_extended_audit import extended_snapshot
+                _,access=authorized_grant(owner)
+                result=extended_snapshot(provider(access),symbol,int(time.time()))
+                count=sum(bool(r and r.get("score") is not None) for r in result["frames"].values())
+                print(f"Schwab extended-history audit: {count}/5 intraday research grades; read-only",flush=True)
+            finally:LIMIT.release()
         elif action == 'technical-grade-preview' and isinstance(symbol,str) and STOCK.fullmatch(symbol):
             # Authenticated read-only shadow. Existing trading and scanner paths are untouched.
             if not LIMIT.acquire(blocking=False):return reply(handler,429,{'error':'Historical research busy; retry shortly'})
