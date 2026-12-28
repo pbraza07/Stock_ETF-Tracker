@@ -233,6 +233,14 @@ function scoreGrade(score){
  if(score>=16)return ['Sell','sell'];
  return ['Strong Sell','strongSell'];
 }
+function technicalGradeMatches(score,filter){
+ if(filter==='all')return true;
+ if(filter==='unrated')return !Number.isFinite(score);
+ if(!Number.isFinite(score))return false;
+ if(filter==='above85')return score>85;
+ return scoreGrade(score)[1]===filter;
+}
+function technicalFilterEnabled(){return !etfsOpen&&$('technicalFilter').value!=='all'}
 function scoreReadings(symbol){
  const live=signalCache.get(symbol)?.value;
  return scoreFrames.map(frame=>{
@@ -535,8 +543,8 @@ function strategySortKind(){
  return null;
 }
 function refreshGradeOrder(symbol){
- const sorting=$('ordering').value.startsWith('technical')||strategySortKind();
- if(data&&sorting&&!settingsOpen&&!fxOpen&&!changesOpen&&!futuresOpen){update();renderStrategyBoxes(symbol)}
+ const sorting=$('ordering').value.startsWith('technical')||technicalFilterEnabled()||strategySortKind();
+ if(data&&sorting&&!settingsOpen&&!fxOpen&&!changesOpen&&!futuresOpen&&!sectorsOpen){update();renderStrategyBoxes(symbol)}
  else renderScoreBoxes(symbol);
 }
 function refreshScoreIndex(force=false){
@@ -547,7 +555,8 @@ function refreshScoreIndex(force=false){
      scoreIndexLoaded=true;
      scoreIndexError=false;
      refreshEntryBadges();
-     if(entryFilterEnabled())refreshEntryView();else refreshGradeOrder();
+     if(entryFilterEnabled()&&!technicalFilterEnabled()&&!$('ordering').value.startsWith('technical')&&!strategySortKind())refreshEntryView();
+     else refreshGradeOrder();
    },()=>{scoreIndexError=true})
    .finally(()=>{scoreIndexRequest=null;renderEntryTrackerResults()});
  return scoreIndexRequest;
@@ -710,7 +719,7 @@ function syncAlertFrames(report=false){
 }
 function saveScoreFrames(){
  try{localStorage.setItem('rf-score-frames',JSON.stringify(scoreFrames))}catch{}
- renderScoreBoxes();
+ refreshGradeOrder();
  syncAlertFrames(true);
 }
 
@@ -2366,4 +2375,5 @@ loadEntryPerformance();
 setInterval(()=>{if(!document.hidden)loadEntryPerformance()},60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&settingsOpen&&settingsView==='entryPerformance')loadEntryPerformance()});
 initializeRankfolioLanguage();
+
 
