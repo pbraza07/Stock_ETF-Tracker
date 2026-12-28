@@ -17,6 +17,7 @@ from routing_inbox import READY
 from routing_profit import EASTERN, one_percent_profit_plan, profit_exit_plan
 from routing_submission import submit_selected_entry
 from ath_guard import entry_gate
+from v2_risk import cash_only, filled_cost
 from schwab_orders import EquityOrders, NoRedirect, account_http_detail, limit_order, read_linked_account
 
 transport = build_opener(NoRedirect())
@@ -156,7 +157,11 @@ def reconcile(i,broker,chart,enabled):
     if qty<0 or qty>i['quantity'] or qty!=int(qty):
         raise ValueError('Unexpected fill quantity')
     status = order['status']
-    data = json.dumps(dict(status=status,filled=int(qty))).encode().hex()
+    snapshot=dict(status=status,filled=int(qty))
+    if i['side']=='BUY':
+        cost=filled_cost(order,qty)
+        if cost is not None:snapshot['filledCost']=str(cost)
+    data = json.dumps(snapshot).encode().hex()
     sql(f"UPDATE rankfolio.routing_intent SET broker_snapshot=convert_from(decode('{data}','hex'),'UTF8')::jsonb WHERE id={ident};")
     if status not in FINAL:
         return
@@ -238,6 +243,7 @@ def cycle(c,broker,chart):
             AND published_at BETWEEN now()-interval '15 minutes' AND now() ORDER BY i.published_at, CASE i.cohort WHEN 'v1-live' THEN 1 WHEN 'live' THEN 2 WHEN 'v3-live' THEN 3 ELSE 4 END, i.signal_id""")
     active_symbols = {order['symbol'] for order in working}
     remaining = None
+    cash_remaining = None
     for row in signals:
         signal = row['payload']
         symbol = signal['symbol']
@@ -272,11 +278,18 @@ def cycle(c,broker,chart):
             price=Decimal(limit_order(symbol,'BUY',1,verified[1])['price'])
         else:
             price = Decimal(limit_order(symbol,'BUY',1,meta['regularMarketPrice'])['price'])
-        qty = c['shares'] if c['sizing_mode']=='shares' else int(Decimal(str(c['dollars']))//price)
+        is_v2=row['cohort']=='live'
+        if is_v2:
+            # The final fresh Schwab ask sets V2's executable price and size below.
+            qty=1
+        else:
+            qty = c['shares'] if c['sizing_mode']=='shares' else int(Decimal(str(c['dollars']))//price)
         account = account_state(broker)
         balances = account['currentBalances']
         cash = Decimal(str(balances.get('buyingPower',balances.get('cashAvailableForTrading',0))))
         remaining = cash if remaining is None else min(remaining,cash)
+        available_cash=cash_only(balances)
+        cash_remaining=available_cash if cash_remaining is None else min(cash_remaining,available_cash)
         if qty<1 or price*qty>remaining or position(account,symbol):
             continue
         exit_price = signal['profitExitPrice'] if row['cohort']=='v4-live' else target(chart,signal,price,now)
@@ -304,8 +317,19 @@ def cycle(c,broker,chart):
                 or time.time()-verified[2]/1000>120):
             print(f'RankFolio ATH guard blocked {symbol} {version}: record-high grade or quote verification',flush=True)
             continue
-        if submit_selected_entry(owner,signal['id'],row['cohort'],symbol,sector,qty,price,broker,exit_price,ath_verified=True):
+        if is_v2:
+            # A market buy cannot guarantee the maximum committed dollar amount.
+            # Use a marketable DAY limit at the verified ask, never above it.
+            price=Decimal(limit_order(symbol,'BUY',1,verified[1])['price'])
+            qty=int(Decimal(str(c['v2_dollars']))//price)
+            if qty<1 or price*qty>min(cash_remaining,remaining):
+                print('V2 entry blocked: insufficient verified cash or per-trade allowance',flush=True)
+                continue
+            exit_price=target(chart,signal,price,int(stamp))
+            if exit_price is None or Decimal(str(exit_price))<=price:continue
+        if submit_selected_entry(owner,signal['id'],row['cohort'],symbol,sector,qty,price,broker,exit_price,ath_verified=True,v2_cash=cash_remaining if is_v2 else None):
             remaining -= price*qty
+            cash_remaining -= price*qty
             active_symbols.add(symbol)
 
 

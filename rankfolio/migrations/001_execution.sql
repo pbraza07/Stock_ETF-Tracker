@@ -194,3 +194,35 @@ CREATE TABLE IF NOT EXISTS rankfolio.fundamental_grade_alert_device (
     owner_id text NOT NULL REFERENCES rankfolio.broker_connection(owner_id) ON DELETE CASCADE,
     device_id text PRIMARY KEY, enabled boolean NOT NULL, bound_ms bigint NOT NULL
 );
+
+-- V2-only entry controls: additive, owner-scoped, existing orders untouched.
+BEGIN;
+ALTER TABLE rankfolio.trading_settings ADD COLUMN IF NOT EXISTS v2_dollars numeric NOT NULL DEFAULT 5000 CHECK (v2_dollars>0);
+ALTER TABLE rankfolio.trading_settings ADD COLUMN IF NOT EXISTS v2_max_exposure numeric NOT NULL DEFAULT 20000 CHECK (v2_max_exposure>0);
+ALTER TABLE rankfolio.trading_settings ADD COLUMN IF NOT EXISTS v2_max_positions integer NOT NULL DEFAULT 4 CHECK (v2_max_positions BETWEEN 1 AND 100);
+-- Old unidentified buys are counted conservatively. An unresolved market buy
+-- has no enforceable execution ceiling, so new V2 entries must await reconciliation.
+CREATE OR REPLACE VIEW rankfolio.v2_risk_usage AS
+SELECT owner_id, count(*) AS slots,
+       coalesce(sum(committed),0) AS committed,
+       count(*) FILTER (WHERE committed IS NULL) AS unverified,
+       coalesce(sum(CASE WHEN status NOT IN ('FILLED','CANCELED','EXPIRED','REJECTED') OR status IS NULL THEN committed ELSE 0 END),0) AS pending
+FROM (
+  SELECT i.owner_id, i.broker_snapshot->>'status' AS status,
+    CASE
+      WHEN i.exit_signal->>'buyOrderType'='LIMIT' THEN
+        greatest(i.quantity*i.limit_price, coalesce((i.broker_snapshot->>'filledCost')::numeric,0))
+      WHEN i.broker_snapshot->>'status' IN ('FILLED','CANCELED','EXPIRED','REJECTED')
+         AND i.broker_snapshot->>'filledCost' IS NOT NULL THEN
+        (i.broker_snapshot->>'filledCost')::numeric
+      ELSE NULL
+    END AS committed
+  FROM rankfolio.routing_intent i
+  WHERE i.side='BUY' AND i.terminal_at IS NULL
+    AND coalesce(i.exit_signal->>'entryRules','') NOT IN ('three-frame-v1','v3-composite-1','v4-precision-1','adaptive-bracket-1')
+    AND i.signal_id NOT LIKE 'v41/%'
+    AND NOT EXISTS (SELECT 1 FROM rankfolio.routing_signal r WHERE r.signal_id=i.signal_id AND r.cohort IN ('v1-live','v3-live','v4-live')
+        AND coalesce(i.exit_signal->>'entryRules','') NOT IN ('six-frame-v1','six-frame-v2'))
+) active
+GROUP BY owner_id;
+COMMIT;

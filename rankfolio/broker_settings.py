@@ -12,6 +12,7 @@ import time
 from decimal import Decimal, InvalidOperation
 from http.cookies import SimpleCookie
 from urllib.parse import parse_qs
+from v2_risk import parse_limits
 
 PATH = '/api/schwab/settings'
 ORIGIN = 'https://rankfolio-quotes.onrender.com'
@@ -94,10 +95,11 @@ def identity(handler, *, renew=True):
 
 def settings(owner, *, saved_only=False):
     value = sql(f"""SELECT json_build_object('v1_sim',v1_sim_at IS NOT NULL,'v2_sim',v2_sim_at IS NOT NULL,'v41_live',v41_live_enabled_at IS NOT NULL,'v41_sim',v41_sim,'mode',sizing_mode,'shares',shares,'dollars',dollars,
+        'v2_dollars',v2_dollars,'v2_max_exposure',v2_max_exposure,'v2_max_positions',v2_max_positions,
         'symbols',symbols,'sectors',sectors,'live',enabled_at IS NOT NULL,'versions',versions, 'v3_sim',v3_sim_enabled_at IS NOT NULL, 'v3_live',v3_live_enabled_at IS NOT NULL,'v4_live',v4_live_enabled_at IS NOT NULL,'v4_sim',v4_sim_enabled_at IS NOT NULL)
         FROM rankfolio.trading_settings WHERE owner_id='{owner}';""")
     if saved_only and not value:return None
-    return json.loads(value) if value else dict(mode='shares',shares=1,dollars=10000,symbols=[],sectors=[],versions=['V2'],live=False,v3_sim=False,v3_live=False)
+    return json.loads(value) if value else dict(mode='shares',shares=1,dollars=10000,v2_dollars=5000,v2_max_exposure=20000,v2_max_positions=4,symbols=[],sectors=[],versions=['V2'],live=False,v3_sim=False,v3_live=False)
 
 def save(owner, fields):
     selected=fields.get('v41_live')==['on']
@@ -106,6 +108,8 @@ def save(owner, fields):
         raise ValueError('V4.1 acknowledgement required')
     live41='now()' if selected else 'NULL'
     update41='TRUE' if fields.get('v41_controls')==['1'] else 'FALSE'
+    update_risk=fields.get('v2_risk_form')==['1']
+    v2_dollars,v2_max_exposure,v2_max_positions=parse_limits(fields) if update_risk else (5000,20000,4)
     mode = fields['mode'][0]
     shares = int(fields['shares'][0])
     dollars = Decimal(fields['dollars'][0])
@@ -135,10 +139,13 @@ def save(owner, fields):
     if v3 != 'NULL' and not settings(owner).get('v3_live') and fields.get('v3_ack')!=['on']:
         raise ValueError('V3 live acknowledgement required')
     sql(f"""INSERT INTO rankfolio.trading_settings AS s
-        (owner_id,sizing_mode,shares,dollars,symbols,sectors,versions,enabled_at,v1_sim_at,v2_sim_at,v3_sim_enabled_at,v3_live_enabled_at,v4_sim_enabled_at,v4_live_enabled_at,v41_sim,v41_live_enabled_at)
-        VALUES ('{owner}','{mode}',{shares},{dollars:f},{array(symbols)},{array(sectors)},{array(versions)},{enabled},{paper1},{paper2},{sim},{v3},{paper4},{live4},{adaptive},{live41})
+        (owner_id,sizing_mode,shares,dollars,symbols,sectors,versions,enabled_at,v1_sim_at,v2_sim_at,v3_sim_enabled_at,v3_live_enabled_at,v4_sim_enabled_at,v4_live_enabled_at,v41_sim,v41_live_enabled_at,v2_dollars,v2_max_exposure,v2_max_positions)
+        VALUES ('{owner}','{mode}',{shares},{dollars:f},{array(symbols)},{array(sectors)},{array(versions)},{enabled},{paper1},{paper2},{sim},{v3},{paper4},{live4},{adaptive},{live41},{v2_dollars},{v2_max_exposure},{v2_max_positions})
         ON CONFLICT(owner_id) DO UPDATE SET v41_live_enabled_at=CASE WHEN NOT {update41} THEN s.v41_live_enabled_at
             WHEN excluded.v41_live_enabled_at IS NULL THEN NULL ELSE coalesce(s.v41_live_enabled_at,excluded.v41_live_enabled_at) END,
+        v2_dollars=CASE WHEN {update_risk} THEN excluded.v2_dollars ELSE s.v2_dollars END,
+        v2_max_exposure=CASE WHEN {update_risk} THEN excluded.v2_max_exposure ELSE s.v2_max_exposure END,
+        v2_max_positions=CASE WHEN {update_risk} THEN excluded.v2_max_positions ELSE s.v2_max_positions END,
         v41_sim=CASE WHEN {'TRUE' if fields.get('v41_form')==['1'] else 'FALSE'} THEN excluded.v41_sim ELSE s.v41_sim END,sizing_mode=excluded.sizing_mode,shares=excluded.shares,
         dollars=excluded.dollars,symbols=excluded.symbols,sectors=excluded.sectors,versions=excluded.versions,
         enabled_at=CASE WHEN excluded.enabled_at IS NULL THEN NULL ELSE coalesce(s.enabled_at,excluded.enabled_at) END,
@@ -209,7 +216,7 @@ def dashboard(handler):
             length=int(handler.headers.get('Content-Length','0'))
             if not 0<length<=8192:
                 return page(handler,400,'Invalid form size.')
-            fields=parse_qs(handler.rfile.read(length).decode(),max_num_fields=40)
+            fields=parse_qs(handler.rfile.read(length).decode(),max_num_fields=50)
             if not hmac.compare_digest(fields.get('csrf', [''])[0].encode(), csrf.encode()):
                 return page(handler,403,'Reload trading settings and try saving again.',header)
             if fields.get('action') == ['forget']:
@@ -225,13 +232,19 @@ def dashboard(handler):
             save(owner,fields)
             saved='<p role="status">Trading settings saved on the server.</p>'
         p=settings(owner)
+        risk = json.loads(sql(f"SELECT row_to_json(v) FROM rankfolio.v2_risk_usage v WHERE owner_id='{owner}';") or '{}')
         connection = json.loads(sql(f"""SELECT json_build_object('reconnect',reconnect_required,
             'verified',coalesce(last_account_read >= now()-interval '6 minutes',false))
             FROM rankfolio.broker_connection WHERE owner_id='{owner}';""") or '{}')
     except (ValueError,KeyError,InvalidOperation):
-        return page(handler,400,'Check order size, symbols, sectors and any required V3, V4 or V4.1 live acknowledgements, then try again.')
+        return page(handler,400,'Check V2 risk limits, order size, symbols, sectors and any required V3, V4 or V4.1 live acknowledgements, then try again.')
     except (OSError,subprocess.SubprocessError):
         return page(handler,503,'RankFolio could not access the saved settings. Please retry.')
+    used=risk.get('committed',0)
+    missing=risk.get('unverified',0)
+    slots=risk.get('slots',0)
+    risk_note=(' · New V2 entries paused until unverified existing buys reconcile' if missing else
+        ' · At or above configured limit; new V2 entries blocked' if used>=p['v2_max_exposure'] or slots>=p['v2_max_positions'] else '')
     options=''.join(f'<option value="{v}" {"selected" if p["mode"]==v else ""}>{label}</option>' for v,label in [('shares','Whole shares'),('dollars','Investment dollars')])
     checks=''.join(f'<label><input type="checkbox" name="sector" value="{s}" {"checked" if s in p["sectors"] else ""}> {s}</label>' for s in SECTORS)
     if connection.get('reconnect'):
@@ -256,9 +269,16 @@ def dashboard(handler):
             except (OSError,subprocess.SubprocessError):
                 v3_status = 'Scanner status unavailable'
     return page(handler,200,saved+f"""<p><strong style="color:{color}">{status}</strong></p>
-        <form method="post">{csrf_input}<label>Size each order by <select name="mode">{options}</select></label>
+        <form method="post">{csrf_input}<label>Other strategies: size each order by <select name="mode">{options}</select></label>
         <label>Whole shares <input name="shares" type="number" min="1" required value="{p['shares'] or 1}"></label>
         <label>Investment dollars <input name="dollars" type="number" step=".01" min=".01" required value="{p['dollars'] or 10000}"></label>
+        <fieldset id="v2-risk"><legend>V2 portfolio risk manager · live entries</legend>
+        <input type="hidden" name="v2_risk_form" value="1">
+        <label>Investment per V2 trade ($) <input name="v2_dollars" type="number" min=".01" step=".01" required value="{p['v2_dollars']}"></label>
+        <label>Maximum V2 capital exposure ($) <input name="v2_max_exposure" type="number" min=".01" step=".01" required value="{p['v2_max_exposure']}"></label>
+        <label>Maximum simultaneous V2 positions / pending buys <input name="v2_max_positions" type="number" min="1" max="100" required value="{p['v2_max_positions']}"></label>
+        <p role="status"><strong>Committed capital:</strong> ${used:,.2f} / ${p['v2_max_exposure']:,.2f} · {slots}/{p['v2_max_positions']} slots · {missing} unverified{risk_note}</p>
+        <p>V2 uses cash-only, price-capped day limit buys. Positions and unresolved buy reservations consume the limit until verified closed. Capital is committed entry cost, not fluctuating market value. Reducing a limit blocks new entries; existing positions and exit orders are not changed. Other strategies retain their existing settings. $300 daily profit is an objective, not an order trigger.</p></fieldset>
         <label>Stock symbols <input name="symbols" value="{html.escape(', '.join(p['symbols']),quote=True)}"></label>
         <fieldset><legend>Eligible sectors</legend><label><input type="checkbox" data-all> Select all sectors</label>{checks}</fieldset><p>A confirmed entry must match a selected symbol or sector.</p>
         <p><strong>Same-day re-entry block</strong> · After a sell fill, all live strategies skip that stock until a new signal on a later Eastern trading day. Paper trades follow a separate shared block.</p>
@@ -278,7 +298,7 @@ def dashboard(handler):
         <p><b>V3</b> A new crossing to 75 uses technical grades (40%), relative volume (20%), benchmark direction (15%), volatility and resistance room (15%) and Schwab spread (10%). All six frames and a fresh real-time quote are required. Live opt-in is separate from simulation.</p>
         <p><b>V4</b> Uses Schwab quotes and daily history to verify pooled replay candidates using logistic regression and gradient boosting. Requires a score of 65% or more, known overhead room of at least 1.5% and daily ATR above zero and at most 4%. Model scores are uncalibrated.</p>
         <p>V1–V3 target 1% net after estimated costs when the entry is within 1% below the prior 52-week high or higher. Other entries follow the daily target rules.</p>
-        <p>V1–V4 require an enabled account and strategy, matching symbol or sector, regular hours, fresh data, available funds and no existing position or active order for the symbol. A reserved signal may submit a market buy. After fill verification the worker attempts a good-till-canceled profit limit sell. A reservation or submission does not guarantee a fill or exit. There is no automatic protective stop in this path.</p></details>
+        <p>V1–V4 require an enabled account and strategy, matching symbol or sector, regular hours, fresh data, available funds and no existing position or active order for the symbol. V2 uses a price-capped day limit buy; other strategies may submit a market buy. After fill verification the worker attempts a good-till-canceled profit limit sell. A reservation or submission does not guarantee a fill or exit. There is no automatic protective stop in this path.</p></details>
         <p id="v4_note"><strong>V4 live selection: {'On' if p.get('v4_live') else 'Off'}</strong> · Master live trading must also be on. V4 uses the same size and filters. Disabling entries does not cancel orders.</p>
         <label><input type="checkbox" name="v4_ack"> I understand V4 can submit real-money market buys. Its historical results are preliminary. No automatic stop-loss or time exit. Required on first activation.</label>
         <p>The first eligible signal can open a trade. Simultaneous signals use V1, then V2, V3 and V4.</p>
