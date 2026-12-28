@@ -99,7 +99,7 @@ def bundle(owner,symbol,kind,now):
              needExtendedHoursData='false')),now)
         return dict(provider='Schwab',symbol=symbol,asOf=now,wide=wide)
     daily=archived_daily(owner,symbol,now)
-    if daily is None or kind=='full':
+    if daily is None or kind in ('full','extended-full'):
         # Full validation uses exactly the requests proven by the Schwab preview.
         # Production should reuse validated daily archive or incremental cache.
         _,access=authorized_grant(owner)
@@ -109,9 +109,10 @@ def bundle(owner,symbol,kind,now):
         daily=clean(get_history(get,dict(symbol=alias,periodType='year',period=20,
             frequencyType='daily',frequency=1,needExtendedHoursData='false')),now)
     data=dict(provider='Schwab',symbol=symbol,asOf=now,daily=daily)
-    if kind=='full':
+    if kind in ('full','extended-full'):
+        data['sourceMode']='extended-5m' if kind=='extended-full' else 'regular-5m'
         data['minute']=clean(get_history(get,dict(symbol=alias,periodType='day',frequencyType='minute',
-             frequency=5,startDate=(now-240*86400)*1000,endDate=now*1000,needExtendedHoursData='false')),now)
+             frequency=5,startDate=(now-240*86400)*1000,endDate=now*1000,needExtendedHoursData='true' if kind=='extended-full' else 'false')),now)
     return data
 
 def request(handler):
@@ -121,7 +122,7 @@ def request(handler):
         if not 0<n<=1024:return handler.send_json(400,{'error':'Invalid request'})
         body=json.loads(handler.rfile.read(n))
         symbol=body.get('symbol');kind=body.get('kind')
-        if not isinstance(symbol,str) or not STOCK.fullmatch(symbol) or kind not in ('full','daily','wide'):
+        if not isinstance(symbol,str) or not STOCK.fullmatch(symbol) or kind not in ('full','daily','wide','extended-full'):
             return handler.send_json(400,{'error':'Invalid input request'})
     except (ValueError,TypeError,AttributeError):
         return handler.send_json(400,{'error':'Invalid request'})
