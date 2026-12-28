@@ -208,6 +208,8 @@ def request(handler):
                 # Let the existing connection manager handle token refresh; never refresh from the grade panel.
                 _,access=authorized_grant(owner)
                 result=snapshot(provider(access),symbol,int(time.time()),compare_tos=True)
+                ready=sum(frame.get("status")=="ready" for frame in result["frames"].values())
+                print(f"Schwab TOS comparison completed: {ready}/8 frames ready; read-only",flush=True)
             finally:LIMIT.release()
         elif action in ('chart','series') and isinstance(symbol,str) and STOCK.fullmatch(symbol):
             if not LIMIT.acquire(blocking=False):return reply(handler,429,{'error':'Historical research busy; retry shortly'})
