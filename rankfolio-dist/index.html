@@ -3587,7 +3587,7 @@ function technicalScore(readings){
 
 const schwabGradeFrames=['5M','15M','30M','1H','4H','1D','1W','1Mo'];
 function schwabGradePreviewButton(symbol){
- return '<p class="small"><button type="button" data-schwab-grade-preview="'+esc(symbol)+'">Compare Schwab technical grades</button></p>';
+ return '<p class="small"><button type="button" data-schwab-grade-preview="'+esc(symbol)+'">Compare Schwab and TOS-compatible grades</button></p>';
 }
 let schwabGradeDialog,schwabGradePreviewBusy=false;
 function openSchwabGradeDialog(symbol){
@@ -3597,7 +3597,7 @@ function openSchwabGradeDialog(symbol){
   schwabGradeDialog.innerHTML='<h3 data-preview-title></h3><p class="small">Read-only comparison. No orders, signals, positions or strategy settings are changed.</p><div role="status" data-preview-output></div><form method="dialog"><button>Close</button></form>';
   document.body.append(schwabGradeDialog);
  }
- schwabGradeDialog.querySelector('[data-preview-title]').textContent=symbol+' · Schwab grades';
+ schwabGradeDialog.querySelector('[data-preview-title]').textContent=symbol+' · Schwab / TOS-compatible grades';
  schwabGradeDialog.querySelector('[data-preview-output]').textContent='Checking Schwab historical data…';
  if(!schwabGradeDialog.open)schwabGradeDialog.showModal();
  return schwabGradeDialog.querySelector('[data-preview-output]');
@@ -3624,10 +3624,14 @@ async function previewSchwabGrades(symbol){
    const verified=r.provider==='Schwab'&&r.fresh===true&&r.status==='ready'&&Number.isFinite(g?.score)&&g.score>=0&&g.score<=100;
    const match=verified&&published?.time===r.time&&published?.weights?.RSI===10&&published?.weights?.['Room to resistance']===15&&Number.isFinite(published?.score);
    const desc=verified?g.score.toFixed(2)+'/100':r.status==='stale'?'Stale':'Insufficient verified history';
+   const tos=r.tosGrade;
+   const tosVerified=verified&&payload.tosComparison?.model==='tos-compatible-rfmodel'&&payload.tosComparison?.routingEligible===false&&tos?.nativeTosVerified===false&&tos.time===r.time&&Number.isFinite(tos.score)&&tos.score>=0&&tos.score<=100;
+   const tosSummary='<p class="small">TOS-compatible grade (calculated from Schwab): '+(tosVerified?'<strong>'+tos.score.toFixed(2)+'/100</strong> · Difference vs Schwab current model: '+(tos.score-g.score).toFixed(2):'Not available')+'</p>';
+   const tosDetails=tosVerified&&tos.components?'<details><summary>TOS-compatible indicator breakdown</summary><dl>'+Object.entries(tos.components).map(([k,v])=>'<dt>'+esc(k)+'</dt><dd>'+esc(v??'Unavailable')+'</dd>').join('')+'</dl></details>':'';
    const details=verified&&g.components?'<details><summary>Schwab indicator breakdown</summary><dl>'+Object.entries(g.components).map(([k,v])=>'<dt>'+esc(k)+'</dt><dd>'+esc(v??'Unavailable')+'</dd>').join('')+'</dl></details>':'';
-   return '<section style="padding:8px 0;border-bottom:1px solid #9994"><strong>'+frame+' · '+desc+'</strong><p class="small">Schwab close: '+date(r.time)+' · Expected: '+date(r.expectedClose)+' · Continuous bars: '+esc(r.contiguousBarCount??'—')+'</p><p class="small">Published Yahoo grade: '+(Number.isFinite(published?.score)?published.score.toFixed(2)+'/100 · '+date(published.time):'—')+(match?' · Difference: '+(g.score-published.score).toFixed(2):' · Not directly comparable (model or close differs)')+'</p>'+details+'</section>';
+   return '<section style="padding:8px 0;border-bottom:1px solid #9994"><strong>'+frame+' · '+desc+'</strong><p class="small">Schwab close: '+date(r.time)+' · Expected: '+date(r.expectedClose)+' · Continuous bars: '+esc(r.contiguousBarCount??'—')+'</p><p class="small">Published Yahoo grade: '+(Number.isFinite(published?.score)?published.score.toFixed(2)+'/100 · '+date(published.time):'—')+(match?' · Difference: '+(g.score-published.score).toFixed(2):' · Not directly comparable (model or close differs)')+'</p>'+tosSummary+details+tosDetails+'</section>';
   }).join('');
-  output.innerHTML='<p class="small">Schwab source · Current directional model · As of '+date(payload.asOf)+'</p>'+rows;
+  output.innerHTML='<p class="small">Schwab source · Regular-session closed candles · As of '+date(payload.asOf)+'</p><p class="small">TOS-compatible values are calculated from Schwab, not read from Thinkorswim. Native chart parity is not yet independently verified. Existing published scores and trading remain unchanged.</p>'+rows;
  }catch(error){output.textContent=error.message||'Schwab grade comparison unavailable.';}
  finally{schwabGradePreviewBusy=false;}
 }
