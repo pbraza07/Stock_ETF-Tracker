@@ -7,6 +7,13 @@ Stock Watchlist|Lista de ações
 Signals|Sinais
 Signals & performance|Sinais e desempenho
 Account|Conta
+V2 portfolio risk manager|Gerenciador de risco da carteira V2
+Per trade|Por operação
+Maximum capital exposure|Exposição máxima de capital
+Maximum positions and pending buys|Máximo de posições e compras pendentes
+Cash-only, price-capped V2 entries.|Entradas V2 com dinheiro disponível e preço limitado.
+Edit V2 risk limits|Editar limites de risco V2
+Saved order size · other strategies|Tamanho de ordem salvo · outras estratégias
 Account & settings|Conta e configurações
 Schwab portfolio & orders|Carteira e ordens Schwab
 Schwab market data & fundamentals|Dados de mercado e fundamentos Schwab
