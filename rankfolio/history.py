@@ -1,5 +1,6 @@
 """Reconstruct all-sector model positions from recorded observations."""
 import io
+from itertools import chain
 import json
 import math
 import subprocess
@@ -66,9 +67,16 @@ def compile_history(runs):
 def publish_history(data, out):
     runs = [leader_runs(), model_runs(data/'top12_recession_history.json','Recession'),
             model_runs(data/'top12_max_profit_history.json','Max Profit')]
+    # Optional observations made by the isolated public historical refresh job.
+    # The original source ledgers remain authoritative and unchanged.
+    overlay = ROOT/'history-source/manifest.json'
+    try: observations=json.loads(overlay.read_text()).get('observations',[])
+    except (OSError,ValueError):observations=[]
     latest = []
     for mode, sequence in enumerate(runs):
-        result = compile_history(sequence)
+        extra=[(r['at'],r['pairs'][mode]) for r in observations if r.get('at') and len(r.get('pairs',[]))==3]
+        result = compile_history(chain(extra,sequence))
         (out/f'changes-{mode}.json').write_text(json.dumps(result,separators=(',',':')))
         latest.append(result['last'])
     return latest
+

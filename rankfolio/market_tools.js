@@ -783,13 +783,59 @@ const quoteChecks={
 const checkedQuotes={}, checkedQuoteSources={};
 const schwabCheckSymbols={stock:'AAPL',etf:'SPY',future:'/ES'};
 let publishedUpdates, dataCheckPending, lastDataCheck=0, lastReferenceCheck=0;
+let historyCalendar={},historyRequest={},historyResult={},historyBusy=false,historyError='',historyPollStamp=0,historyReloaded=0;
+const historicalLabels={'Snapshot prices through':'snapshotPricesThrough','Market Leaders':'rankings','Stock charts & price history':'stockHistory','ETF charts & price history':'etfHistory','Futures price history':'futuresHistory'};
+function marketDay(value){return typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)?value:new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(value));}
+function sessionHealth(label,value,stamps,now=Date.now()/1000){
+ const key=historicalLabels[label];if(!key)return null;
+ const rows=historyCalendar[key==='futuresHistory'?'futures':'equities'];
+ if(!Array.isArray(rows)||!rows.length||now<rows[0][1]||now>rows.at(-1)[2])return {label:'Calendar verification pending',color:'#4384bd'};
+ const complete=rows.filter(r=>r[2]<=now),last=complete.at(-1),active=rows.some(r=>r[1]<=now&&now<r[2]);
+ if(!last)return {label:'Calendar verification pending',color:'#4384bd'};
+ const day=marketDay(value),expected=last[0],blue='#4384bd';
+ if(day>expected)return {label:'Intraday source · awaiting close',color:blue};
+ if(day===expected){
+   const c=stamps.historyCoverage?.[key];if(c?.expected===expected&&c.total&&c.current<c.total)return {label:'Partial coverage · '+c.current+'/'+c.total,color:'#b7791f'};
+   return {label:active?'Current · awaiting market close':'Current',color:'#16845b'};
+ }
+ if(Number(historyRequest.requestId||0)>Number(historyResult.requestId||0))return {label:'Refresh queued / processing',color:blue};
+ const missed=complete.filter(r=>r[0]>day).length;
+ if(missed===1&&now-last[2]<30*60)return {label:'Awaiting publication',color:blue};
+ return missed>=2?{label:'Stale',color:'#dc2626'}:{label:'Needs refresh',color:'#b7791f'};
+}
+function historyPending(){return Number(historyRequest.requestId||0)>Number(historyResult.requestId||0)&&Date.now()/1000-Number(historyRequest.requestedAt||0)<3*3600;}
+function historicalRefreshText(){
+ if(historyBusy)return 'Submitting historical refresh request…';if(historyError)return historyError;
+ if(historyPending())return 'Refresh queued / processing · independent publisher checks every 15 minutes. Verified datasets remain visible until publication.';
+ if(Number(historyRequest.requestId||0)>Number(historyResult.requestId||0))return 'Refresh has not yet published. You can retry; last verified values retained.';
+ if(historyResult.attemptedAt){const c=historyResult.coverage||{};const detail=Object.entries(c).map(([k,v])=>({snapshotPricesThrough:'Snapshot',stockHistory:'Stocks',etfHistory:'ETFs',futuresHistory:'Futures'}[k]||k)+': '+v.current+'/'+v.total).join(' · ');return (historyResult.state==='partial'?'Partial refresh · ':'Refresh published · ')+changeTime.format(historyResult.publishedAt*1000)+' · '+detail+(historyResult.notes?.length?' · '+historyResult.notes.join(' · '):'');}
+ return 'Request verified historical stock, ETF and futures charts, snapshot and model rankings. Requests within 60 minutes share one job. Published after the independent data job finishes.';
+}
+function updateHistoricalControl(){const b=settingsPanel.querySelector('#refreshHistoricalButton'),p=settingsPanel.querySelector('#refreshHistoricalStatus');if(b){b.disabled=historyBusy||historyPending();b.textContent=historyPending()?'Historical refresh queued…':'↻ Refresh Historical Data & Rankings';}if(p)p.textContent=historicalRefreshText();}
+async function pollHistoricalRefresh(force=false){
+ if(!data||(!force&&Date.now()-historyPollStamp<60000))return;
+ historyPollStamp=Date.now();const [q,r,c]=await Promise.allSettled([loadUpdateJSON(data.api+'/api/data-refresh/status'),loadUpdateJSON('history-refresh.json?v='+Math.floor(Date.now()/60000)),loadUpdateJSON('market-sessions.json?v='+Math.floor(Date.now()/3600000))]);
+ if(q.status==='fulfilled')historyRequest=q.value;if(r.status==='fulfilled')historyResult=r.value;if(c.status==='fulfilled')historyCalendar=c.value;
+ if(historyRequest.requestId&&historyResult.requestId>=historyRequest.requestId&&historyResult.publishedAt>historyReloaded){historyReloaded=historyResult.publishedAt;try{await reloadMarketSnapshot();publishedUpdates=data.dataUpdates;}catch{}}
+ updateHistoricalControl();if(settingsOpen&&settingsView==='settings'){const panel=settingsPanel.querySelector('.dataUpdates');if(panel){panel.insertAdjacentHTML('afterend',renderDataUpdates());panel.remove();}}
+}
+async function requestHistoricalRefresh(){
+ if(historyBusy||historyPending())return;if(!validSchwabSession(schwabCardSession)){historyError='Connect your RankFolio device to request a refresh.';updateHistoricalControl();return;}
+ historyBusy=true;historyError='';updateHistoricalControl();try{
+ const r=await fetch(data.api+'/api/data-refresh/request',{method:'POST',headers:{Authorization:'Bearer '+schwabCardSession,'Content-Type':'application/json'},body:'{}',signal:AbortSignal.timeout(15000)});
+ if(!r.ok)throw Error('Historical refresh could not be queued (HTTP '+r.status+').');historyRequest=await r.json();
+ }catch(e){historyError=e.message||'Historical refresh unavailable.';}finally{historyBusy=false;updateHistoricalControl();await pollHistoricalRefresh(true);}
+}
+setInterval(()=>{if(!document.hidden)pollHistoricalRefresh()},60000);
+window.addEventListener('pageshow',()=>pollHistoricalRefresh(true));
+
 function rankingFreshness(value,now=new Date()){
  if(!value)return {label:'Unavailable',color:'#dc2626'};
  const day=(v)=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)?v:new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(v));
  if(!Number.isFinite(new Date(value).getTime()))return {label:'Unavailable',color:'#dc2626'};
  const start=Date.parse(day(value)+'T00:00:00Z'),end=Date.parse(day(now)+'T00:00:00Z');
  let days=0;
- for(let t=start+86400000;t<=end&&days<3;t+=86400000){if(![0,6].includes(new Date(t).getUTCDay()))days++;}
+ if(historyCalendar.equities?.length&&day(value)>=historyCalendar.equities[0][0]&&day(now)<=historyCalendar.equities.at(-1)[0])days=historyCalendar.equities.filter(r=>r[0]>day(value)&&r[0]<=day(now)).length;else for(let t=start+86400000;t<=end&&days<3;t+=86400000){if(![0,6].includes(new Date(t).getUTCDay()))days++;}
  return days>=3?{label:'Stale',color:'#dc2626'}:days>=2?{label:'Needs refresh',color:'#b7791f'}:{label:'Current',color:'#16845b'};
 }
 function datasetHealth(label,stamp,stamps){
@@ -813,6 +859,7 @@ function datasetHealth(label,stamp,stamps){
  }
  const value=typeof stamp==='number'?new Date(stamp*1000):stamp;
  if(!Number.isFinite(new Date(value).getTime()))return unavailable;
+ const historical=sessionHealth(label,value,stamps);if(historical)return historical;
  const windows={'ETF catalog':8,'ETF holdings & allocations':100,'Historical drawdown inputs':40,'Dividends, distributions & yield inputs':8,'Company profiles & reported earnings growth':8,'Earnings calendar':5,'Analyst ratings':5,'Analyst price targets':5};
  const limit=windows[label];
  let health=limit?(Date.now()-new Date(value).getTime()>limit*86400000?stale:current):rankingFreshness(value);
@@ -928,6 +975,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkMarke
 window.addEventListener('pageshow',checkMarketRefreshSchedules);
 function renderRefreshAll(){
  return '<div class="monitorActions"><button type="button" id="refreshAllButton" '+(refreshAllState.running||fundamentalRefreshState.running?'disabled':'')+'>↻ '+(refreshAllState.running?'Refreshing all data…':'Refresh All')+'</button><button type="button" id="refreshFundamentalsButton" '+(refreshAllState.running||fundamentalRefreshState.running?'disabled':'')+'>↻ '+(fundamentalRefreshState.running?'Refreshing fundamentals…':'Refresh Fundamentals &amp; Grade')+'</button></div>'+
+   '<div class="monitorActions"><button type="button" id="refreshHistoricalButton" '+(historyBusy||historyPending()?'disabled':'')+'>'+ (historyPending()?'Historical refresh queued…':'↻ Refresh Historical Data &amp; Rankings')+'</button></div><p id="refreshHistoricalStatus" class="small" role="status">'+esc(historicalRefreshText())+'</p>'+
    '<p id="refreshFundamentalsStatus" class="small" role="status">'+esc(fundamentalRefreshState.message)+'</p><div data-fig-settings>'+figSettingsMarkup()+'</div>'+
    '<p id="refreshAllStatus" role="status" aria-live="polite">'+esc(refreshAllState.message)+'</p>'+
    '<p id="quoteSyncStatus" class="small">'+esc(quoteSyncText())+'</p>'+
@@ -1208,7 +1256,7 @@ function renderDataUpdates(){
  const format=value=>!value?'Unavailable':typeof value==='number'?changeTime.format(value*1000):
    /^\d{4}$/.test(value)?value:/^\d{4}-\d{2}-\d{2}$/.test(value)?rankingDate(value):changeTime.format(new Date(value));
  return '<section class="dataUpdates" aria-labelledby="dataUpdatesHeading"><h2 id="dataUpdatesHeading">Data Updates</h2>'+
-   '<p class="small">Schwab quotes refresh on the server about every two minutes while the app is closed. On reopening, cached quotes appear while live updates resume. Server datasets refresh on their own schedules. Dates show verified data, not just attempted refreshes. Times are Eastern.</p><dl>'+
+   '<p class="small">Schwab quotes refresh on the server about every two minutes while the app is closed. On reopening, cached quotes appear while live updates resume. Historical data uses completed exchange sessions (including holidays and early closures). Dates show verified data, not just attempted refreshes. Times are Eastern.</p><dl>'+
    rows.map(([label,stamp,basis],i)=>{
      const status=datasetHealth(label,stamp,stamps);
      return '<div><dt>'+esc(label)+'<small>'+esc(basis)+'</small></dt><dd>'+esc(format(stamp))+(status?'<small style="display:block;color:'+status.color+';font-weight:700">● '+esc(status.label)+'</small>':'')+'</dd></div>';
@@ -2204,6 +2252,7 @@ function refreshDataUpdates(force){
 }
 let monitorRequest=0;
 async function refreshMonitor(force=false){
+ pollHistoricalRefresh(force);
  const request=++monitorRequest;
  refreshDataUpdates(force);
  const [scan,push,published]=await Promise.allSettled([
@@ -2362,6 +2411,7 @@ document.addEventListener('click',async e=>{
  if(b.id==='refreshMonitor')refreshMonitor(true);
  if(b.id==='refreshAllButton')await refreshAllMarketData();
  if(b.id==='refreshFundamentalsButton')await refreshFundamentals();
+ if(b.id==='refreshHistoricalButton')await requestHistoricalRefresh();
  if(b.dataset.frame){signalFrame=b.dataset.frame;signalPriceFrame='';drawSignalDetail()}
  if(b.id==='alertToggle'||b.id==='testSignal'){
    const test=b.id==='testSignal';

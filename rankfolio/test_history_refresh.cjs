@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const src=fs.readFileSync(__dirname+'/market_tools.js','utf8');
+const extract=(start,end)=>src.slice(src.indexOf(start),src.indexOf(end,src.indexOf(start)));
+const context={historyCalendar:{equities:[['2026-12-23',1798036200,1798059600],['2026-12-24',1798122600,1798135200],['2026-12-28',1798468200,1798491600],['2026-12-29',1798554600,1798578000]],futures:[['2026-12-24',Date.parse('2026-12-23T23:00:00Z')/1000,Date.parse('2026-12-24T18:00:00Z')/1000],['2026-12-28',Date.parse('2026-12-27T23:00:00Z')/1000,Date.parse('2026-12-28T22:00:00Z')/1000],['2026-12-29',Date.parse('2026-12-28T23:00:00Z')/1000,Date.parse('2026-12-29T22:00:00Z')/1000]]},historyRequest:{},historyResult:{}};
+context.historyCalendar.equities=['2026-12-23','2026-12-24','2026-12-28','2026-12-29','2026-12-30'].map(d=>[d,Date.parse(d+'T14:30:00Z')/1000,Date.parse(d+(d==='2026-12-24'?'T18:00:00Z':'T21:00:00Z'))/1000]);
+vm.createContext(context);vm.runInContext(extract('const historicalLabels=','function historyPending'),context);
+const health=(label,day,at,stamps={})=>context.sessionHealth(label,day,stamps,Date.parse(at)/1000).label;
+assert.equal(health('Stock charts & price history','2026-12-24','2026-12-28T14:39:00Z'),'Current · awaiting market close');
+assert.equal(health('Market Leaders','2026-12-24','2026-12-28T12:00:00Z'),'Current');
+assert.equal(health('Stock charts & price history','2026-12-24','2026-12-28T21:09:00Z'),'Awaiting publication');
+assert.equal(health('Stock charts & price history','2026-12-24','2026-12-28T21:40:00Z'),'Needs refresh');
+assert.equal(health('Futures price history','2026-12-24','2026-12-28T21:40:00Z'),'Current · awaiting market close');
+assert.equal(health('Stock charts & price history','2026-12-24','2026-12-29T21:01:00Z'),'Stale');
+assert.equal(health('Stock charts & price history','2026-12-24','2026-12-28T14:39:00Z',{historyCoverage:{stockHistory:{expected:'2026-12-24',total:10,current:8}}}),'Partial coverage · 8/10');
+context.historyRequest.requestId=4;context.historyResult.requestId=3;assert.equal(health('Stock charts & price history','2026-12-24','2026-12-28T21:40:00Z'),'Refresh queued / processing');
+console.log('8 history refresh status tests passed');

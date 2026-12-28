@@ -511,6 +511,17 @@ Regular session · May be delayed|Sessão regular · pode haver atraso
 ET · regular-session quote · May be delayed|Horário de Nova York · cotação da sessão regular · pode haver atraso
 Outside market hours|Fora do horário de negociação
 Market snapshot|Resumo de mercado
+Refresh Historical Data & Rankings|Atualizar histórico e classificações
+Historical refresh queued…|Atualização histórica na fila…
+Current · awaiting market close|Atual · aguardando fechamento do mercado
+Calendar verification pending|Aguardando verificação do calendário
+Awaiting publication|Aguardando publicação
+Refresh queued / processing|Atualização na fila / em processamento
+Intraday source · awaiting close|Fonte intradiária · aguardando fechamento
+Needs refresh|Precisa atualizar
+Stale|Desatualizado
+Current|Atual
+Partial coverage|Cobertura parcial
 MarketScope snapshot|Dados do MarketScope
 Yahoo Finance snapshot|Dados do Yahoo Finance
 Stock quotes|Cotações de ações

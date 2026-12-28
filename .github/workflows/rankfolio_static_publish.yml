@@ -18,7 +18,7 @@ concurrency:
 jobs:
   benchmark:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 100
     env:
       RANKFOLIO_QUOTE_URL: https://rankfolio-quotes.onrender.com
       SOURCE_BRANCH: ${{ github.ref_name == 'rankfolio-pipeline-audit-20261226' && 'rankfolio-pipeline-audit-20261226' || 'main' }}
@@ -33,6 +33,38 @@ jobs:
           current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$SOURCE_BRANCH" --jq '.object.sha')
           previous=$(gh api "repos/$GITHUB_REPOSITORY/contents/source-commit.txt?ref=$RELEASE_BRANCH" --jq '.content' 2>/dev/null | base64 -d || true)
           echo "sha=$current" >> "$GITHUB_OUTPUT"
+          request=0
+          auto=""
+          refresh=false
+          if [ "$SOURCE_BRANCH" = main ]; then
+            # Only a public global marker is read. No broker or scanner credentials.
+            curl --fail --silent --show-error --max-time 12 "$RANKFOLIO_QUOTE_URL/api/data-refresh/status" > /tmp/history-request.json || echo '{}' > /tmp/history-request.json
+            gh api "repos/$GITHUB_REPOSITORY/contents/rankfolio-dist/history-refresh.json?ref=$RELEASE_BRANCH" --jq '.content' 2>/dev/null | base64 -d > /tmp/history-result.json || true
+            gh api "repos/$GITHUB_REPOSITORY/contents/rankfolio-dist/market-sessions.json?ref=$RELEASE_BRANCH" --jq '.content' 2>/dev/null | base64 -d > /tmp/history-calendar.json || true
+            python - <<'PYCODE' >> "$GITHUB_OUTPUT"
+          import json,time
+          def read(name):
+              try:return json.load(open('/tmp/history-'+name+'.json'))
+              except (OSError,ValueError):return {}
+          request=read('request');result=read('result');calendar=read('calendar')
+          req=int(request.get('requestId') or 0);done=int(result.get('requestId') or 0)
+          keys=[max((r[0] for r in calendar.get(k,[]) if r[2]+1800<=time.time()),default='') for k in ('equities','futures')]
+          auto='|'.join(keys) if all(keys) else ''
+          due=bool(auto and auto!=result.get('autoSession'))
+          print('request='+str(req))
+          print('auto='+auto)
+          print('refresh='+str(req>done or due).lower())
+          PYCODE
+            refresh=$(tail -n 1 "$GITHUB_OUTPUT" | cut -d= -f2)
+          else
+            echo 'request=0' >> "$GITHUB_OUTPUT"
+            echo 'auto=' >> "$GITHUB_OUTPUT"
+            echo 'refresh=false' >> "$GITHUB_OUTPUT"
+          fi
+          if [ "$refresh" = true ]; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if [ "$current" = "$previous" ]; then
             echo "build=false" >> "$GITHUB_OUTPUT"
           else
@@ -61,8 +93,22 @@ jobs:
         run: |
           set -euo pipefail
           start=$(date +%s)
-          python -m pip install --target /tmp/rankfolio-python 'pandas>=2.2,<3'
-          PYTHONPATH=/tmp/rankfolio-python python rankfolio/build.py
+          python -m pip install --target /tmp/rankfolio-python 'pandas>=2.2,<3' 'exchange-calendars>=4.5,<5'
+          # Preserve only a validated public-data overlay, never modify the main branch.
+          if git fetch --no-tags --depth=1 origin "$RELEASE_BRANCH" 2>/dev/null && git cat-file -e FETCH_HEAD:history-source 2>/dev/null; then
+            git archive FETCH_HEAD history-source | tar -x
+          fi
+          if [ "${{ steps.source.outputs.refresh }}" = true ]; then
+            python -m pip install --target /tmp/rankfolio-python -r requirements.txt
+          fi
+          export PYTHONPATH=/tmp/rankfolio-python
+          export MARKETSCOPE_ANNUAL_HISTORY_START=2000-01-01
+          export MARKETSCOPE_BATCH_SIZE=80 MARKETSCOPE_BATCH_PAUSE=0.35
+          node rankfolio/test_history_refresh.cjs
+          python rankfolio/test_history_refresh.py
+          python rankfolio/history_refresh.py prepare '${{ steps.source.outputs.request }}' '${{ steps.source.outputs.refresh }}' '${{ steps.source.outputs.auto }}'
+          python rankfolio/build.py
+          python rankfolio/history_refresh.py finalize
           echo "build_with_dependencies_seconds=$(($(date +%s)-start))" >> "$GITHUB_STEP_SUMMARY"
       - name: Verify output contract and benchmark copy-only publication
         if: steps.source.outputs.build == 'true'
@@ -74,7 +120,7 @@ jobs:
           required = ["index.html", "style.css", "app.js", "market_tools.js",
                       "market.json", "data-updates.json", "etf-catalog.json",
                       "sector-performance.json", "v4.html", "v4.json", "v4-forward.json",
-                      "signal-sw.js", "manifest.webmanifest", "api/schwab/callback.html"]
+                      "signal-sw.js", "manifest.webmanifest", "api/schwab/callback.html", "market-sessions.json", "history-refresh.json"]
           for name in required:
               path = out / name
               assert path.is_file() and path.stat().st_size > 0, name
@@ -134,12 +180,15 @@ jobs:
           mkdir -p "$target/rankfolio-dist"
           cp -R rankfolio-dist/. "$target/rankfolio-dist/"
           printf '%s\n' "$source_commit" > "$target/source-commit.txt"
+          if [ -d history-source ]; then cp -R history-source "$target/history-source"; fi
           git -C "$target" config user.name rankfolio-static-audit
           git -C "$target" config user.email rankfolio-static-audit@users.noreply.github.com
           git -C "$target" add rankfolio-dist source-commit.txt
+          if [ -d "$target/history-source" ]; then git -C "$target" add history-source; fi
           if ! git -C "$target" diff --cached --quiet; then
             git -C "$target" commit -m "Publish validated isolated static release"
             git -C "$target" push origin "HEAD:$destination"
           fi
           test "$(git ls-remote origin "refs/heads/$destination" | cut -f1)" = "$(git -C "$target" rev-parse HEAD)"
           echo "Verified static release: $destination" >> "$GITHUB_STEP_SUMMARY"
+
