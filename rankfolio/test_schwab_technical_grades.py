@@ -31,6 +31,11 @@ class Tests(unittest.TestCase):
         m["candles"].pop()
         r=calculate(m,d,sessions,now)["frames"]["5M"]
         self.assertFalse(r["fresh"]);self.assertIsNone(r["grade"])
+    def test_historical_gap_blocks_grade_even_when_latest_fresh(self):
+        now,sessions,m,d=fixture()
+        del m["candles"][-50]
+        r=calculate(m,d,sessions,now)["frames"]["5M"]
+        self.assertTrue(r["fresh"]);self.assertLess(r["contiguousBarCount"],200);self.assertIsNone(r["grade"])
     def test_early_close_and_partial_candle(self):
         day=date(2026,12,24);start,end=stamp(day,9,30),stamp(day,13)
         rows=normalize({"candles":[candle(t,100) for t in range(start,end,300)]},end)
