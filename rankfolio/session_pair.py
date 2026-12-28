@@ -3,10 +3,9 @@ from schwab_technical_grades import FRAMES, intraday_bars
 
 PAIR = ("30M", "1H")
 
-def align_pair(frames, regular, rows, sessions, cutoff):
-    original = {}
+def session_diagnostics(regular, rows, sessions, cutoff):
+    frames = {}
     for frame in PAIR:
-        original[frame] = frames[frame]
         r = regular["frames"][frame]
         grade = r.get("tosGrade")
         end = r["expectedClose"]
@@ -23,4 +22,4 @@ def align_pair(frames, regular, rows, sessions, cutoff):
             coverageVerified=ready, outsideSessionRecords=0,
             alignment="regular-market-open", recent=recent,
             missingRegularSourceBars=0 if ready else None)
-    return original
+    return frames
