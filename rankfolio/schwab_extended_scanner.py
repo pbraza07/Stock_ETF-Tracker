@@ -1,0 +1,97 @@
+"""Read-only scanner integration of the accepted provider-clock replay model.
+
+Uses the same aggregation and score code as the historical comparison, but
+does not turn research grades into order inputs. Coverage, freshness and
+strategy-clock compatibility are separate evidence.
+"""
+from datetime import datetime, time as clock
+from math import isfinite
+from schwab_technical_grades import (
+    ALL_FRAMES, FRAMES, normalize, calculate, expected_series, sessions_for_day, day_of,
+)
+from tos_candle_audit import CT, provider_clock_audit
+from session_pair import session_diagnostics
+
+MODEL = "extended-chart-clock-rfmodel"
+
+def expected_clock(sessions, width, cutoff):
+    # Last fully elapsed chart-clock bucket intersecting a regular session.
+    # A 4H bucket which ends at 17:00 is not complete at 16:00.
+    for day, (start, end) in reversed(sorted(sessions.items())):
+        if start >= cutoff:
+            continue
+        origin = int(datetime.combine(day, clock(), CT).timestamp())
+        latest = origin + ((min(cutoff, end + width - 1) - origin) // width) * width
+        if latest <= cutoff and latest > start and latest - width < end:
+            return latest
+    return None
+
+def assess_payload(symbol, minute, daily, cutoff, sessions=None):
+    sessions = sessions if sessions is not None else sessions_for_day(day_of(cutoff))
+    rows = normalize(minute, cutoff)
+    long = calculate(minute, daily, sessions, cutoff, compare_tos=True)
+    expected = expected_series(sessions, cutoff)
+    frames = {}
+    for frame, width in FRAMES.items():
+        research = provider_clock_audit(minute, sessions, width, cutoff, 300) or {}
+        end = expected_clock(sessions, width, cutoff)
+        # Test continuous regular-session source minutes across the part of
+        # the provider sequence actually used, not hypothetical overnight bars.
+        samples = research.get("samples", [])
+        latest = research.get("time")
+        # The provider model uses the last 400 nonempty clock buckets. Derive
+        # the same bucket boundaries from actual completed source records.
+        buckets = set()
+        for t in rows:
+            if t + 300 > cutoff:
+                continue
+            origin = int(datetime.combine(day_of(t), clock(), CT).timestamp())
+            stop = origin + ((t-origin)//width+1)*width
+            if stop <= cutoff:
+                buckets.add(stop)
+        warm = sorted(buckets)[-400:]
+        missing = 0
+        if warm:
+            for start, close in sessions.values():
+                begin, finish = max(start,warm[0]-width),min(close,warm[-1],cutoff)
+                if begin < finish:
+                    missing += sum(t not in rows for t in range(begin,finish,300))
+        score = research.get("score")
+        finite = type(score) in (int,float) and isfinite(score) and 0 <= score <= 100
+        # Extended records later than the last expected regular-session bucket
+        # are a different observation; do not mark them as a live RTH score.
+        fresh = latest is not None and latest == end
+        enough = research.get("bars",0) >= 200
+        frames[frame] = dict(score=score,time=latest,expectedClose=end,
+            bars=research.get("bars",0),scoreAvailable=bool(finite and enough),
+            fresh=fresh,missingRegularSourceBars=missing if warm else None,
+            coverageVerified=bool(finite and enough and fresh and missing==0),
+            outsideSessionRecords=research.get("outsideSessionRecords",0),
+            strategyExpectedClose=expected[frame][-1] if expected[frame] else None,
+            components=research.get("components"),nativeOvernightVerified=False)
+    for frame in ("1D","1W","1Mo"):
+        row=long["frames"][frame]; grade=row.get("tosGrade")
+        frames[frame]=dict(score=grade["score"] if grade else None,time=row["time"],
+            expectedClose=row["expectedClose"],bars=row["contiguousBarCount"],
+            scoreAvailable=bool(grade),fresh=row["fresh"],
+            coverageVerified=bool(grade and row["fresh"] and row["contiguousBarCount"]>=200),
+            components=grade["components"] if grade else None)
+    diagnostics = session_diagnostics(long, rows, sessions, cutoff)
+    score_count=sum(v["scoreAvailable"] for v in frames.values())
+    coverage_count=sum(v["coverageVerified"] for v in frames.values())
+    clock_mismatch=[f for f in ("15M","30M","1H")
+        if frames[f]["time"] != frames[f]["strategyExpectedClose"]]
+    return dict(symbol=symbol,provider="Schwab",model=MODEL,asOf=cutoff,
+        sessionDiagnostics=diagnostics,
+        frames=frames,scoreCount=score_count,coverageCount=coverage_count,
+        strategyClockMismatches=clock_mismatch,allEightScores=score_count==len(ALL_FRAMES),
+        allEightCovered=coverage_count==len(ALL_FRAMES),routingEligible=False)
+
+def fetch_payload(get, symbol, cutoff):
+    alias=symbol.replace("-","/")
+    minute=get("/marketdata/v1/pricehistory",dict(symbol=alias,periodType="day",
+        frequencyType="minute",frequency=5,startDate=(cutoff-240*86400)*1000,
+        endDate=cutoff*1000,needExtendedHoursData="true"))
+    daily=get("/marketdata/v1/pricehistory",dict(symbol=alias,periodType="year",period=20,
+        frequencyType="daily",frequency=1,needExtendedHoursData="false"))
+    return minute,daily
