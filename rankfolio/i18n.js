@@ -14,6 +14,13 @@ Maximum positions and pending buys|Máximo de posições e compras pendentes
 Cash-only, price-capped V2 entries.|Entradas V2 com dinheiro disponível e preço limitado.
 Edit V2 risk limits|Editar limites de risco V2
 Saved order size · other strategies|Tamanho de ordem salvo · outras estratégias
+Portfolio risk manager · all live strategies|Gerenciador de risco da carteira · todas as estratégias reais
+Portfolio sizing active|Dimensionamento por carteira ativo
+Standard order sizing active|Dimensionamento padrão ativo
+Maximum combined capital exposure|Exposição máxima de capital total
+Maximum combined positions and pending buys|Máximo total de posições e compras pendentes
+Edit portfolio risk limits|Editar limites de risco da carteira
+Saved standard order size|Tamanho padrão salvo
 Account & settings|Conta e configurações
 Schwab portfolio & orders|Carteira e ordens Schwab
 Schwab market data & fundamentals|Dados de mercado e fundamentos Schwab
