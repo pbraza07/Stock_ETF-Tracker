@@ -45,6 +45,34 @@ class Tests(unittest.TestCase):
         now,sessions,m,d=fixture()
         r=calculate({"candles":m["candles"][-20:]}, {"candles":d["candles"][-20:]},sessions,now)
         self.assertTrue(all(x["grade"] is None for x in r["frames"].values()))
+    def test_longer_30m_history_recovers_4h_without_splicing(self):
+        now,sessions,m,d=fixture()
+        full=normalize(m,now)
+        grouped=intraday_bars(full,sessions,1800,now)
+        # Convert synthetic completed 30m bars back to provider start stamps.
+        starts={}
+        for start,end in sessions.values():
+            for t in range(start,end,1800):
+                starts[min(t+1800,end)]=t
+        wide={"candles":[dict(datetime=starts[r[0]]*1000,open=r[3],high=r[1],low=r[2],close=r[3],volume=r[4]) for r in grouped]}
+        limited={"candles":m["candles"][-3000:]}
+        r=calculate(limited,d,sessions,now,wide)["frames"]["4H"]
+        self.assertEqual(r["status"],"ready");self.assertEqual(r["sourceResolution"],"30m")
+        self.assertGreaterEqual(r["contiguousBarCount"],200)
+        # A discrepant provider overlap must not qualify.
+        for c in wide["candles"][-13:]:c["volume"]+=1
+        r=calculate(limited,d,sessions,now,wide)["frames"]["4H"]
+        self.assertIsNone(r["grade"])
+    def test_coverage_fallback_uses_only_three_marketdata_calls(self):
+        now,sessions,m,d=fixture();calls=[]
+        def get(path,params):
+            calls.append((path,params['frequency']))
+            if params['frequencyType']=="daily":return d
+            return {"candles":m["candles"][-100:]} if params["frequency"]==5 else {"candles":[]}
+        result=snapshot(get,"MO",now,sessions)
+        self.assertEqual([f for _,f in calls],[5,1,30])
+        self.assertTrue(all(path=="/marketdata/v1/pricehistory" for path,_ in calls))
+        self.assertIsNone(result["frames"]["4H"]["grade"]);self.assertFalse(result["routingEligible"])
     def test_only_two_marketdata_calls(self):
         now,sessions,m,d=fixture();calls=[]
         def get(path,params):
