@@ -166,7 +166,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_OPTIONS(self):
-        if self.path in ('/api/schwab/card-quotes','/api/schwab/card-cache','/api/schwab/fundamentals','/api/schwab/fundamental-grades','/api/schwab/option-research','/api/schwab/stream-live','/api/schwab/history-research','/api/schwab/v3-scorecard','/api/schwab/saved-settings','/api/schwab/connection-alerts'):
+        if self.path in ('/api/schwab/card-quotes','/api/schwab/card-cache','/api/schwab/fundamentals','/api/schwab/fundamental-grades','/api/schwab/option-research','/api/schwab/stream-live','/api/schwab/history-research','/api/schwab/v3-scorecard','/api/schwab/saved-settings','/api/schwab/connection-alerts','/api/data-refresh/request'):
             from schwab_card_quotes import ORIGIN, reply
             return reply(self,204 if self.headers.get('Origin')==ORIGIN else 403)
         self.send_response(204)
@@ -176,6 +176,9 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_POST(self):
+        if self.path == '/api/data-refresh/request':
+            from historical_refresh import request
+            return request(self)
         if self.path == '/api/schwab/connection-alerts':
             from connection_manager import bind_request
             return bind_request(self)
@@ -262,6 +265,10 @@ class Handler(BaseHTTPRequestHandler):
         return self.send_json(200,{'staged':count})
 
     def do_GET(self):
+        if self.path == '/api/data-refresh/status':
+            from historical_refresh import status
+            try:return self.send_json(200,status())
+            except Exception:return self.send_json(503,{'error':'Historical refresh status unavailable'})
         if self.path in ('/api/schwab/card-connect','/api/schwab/card-auto-connect'):
             from schwab_card_quotes import connect
             return connect(self,automatic=self.path.endswith('/card-auto-connect'))

@@ -274,3 +274,10 @@ CREATE TABLE IF NOT EXISTS rankfolio.connection_alert_delivery (
     PRIMARY KEY(device_id,event_id)
 );
 COMMIT;
+
+-- Public historical data refresh marker; no brokerage or trading state.
+CREATE TABLE IF NOT EXISTS rankfolio.public_history_refresh (
+    singleton boolean PRIMARY KEY CHECK (singleton),
+    request_id bigint NOT NULL,
+    requested_at timestamptz NOT NULL
+);
