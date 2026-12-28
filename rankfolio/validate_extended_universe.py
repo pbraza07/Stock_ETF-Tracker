@@ -68,6 +68,9 @@ def run(get, universe, cutoff=CUTOFF, emit=print):
             row={"symbol":symbol,"scoreCount":result["scoreCount"],"coverageCount":result["coverageCount"],
                 "strategyClockMismatches":result["strategyClockMismatches"],
                 "frames":{f:{k:v.get(k) for k in ("score","time","expectedClose","bars","coverageVerified","missingRegularSourceBars")} for f,v in result["frames"].items()}}
+            row["pairComparison"]={f:dict(previousScore=v["score"],previousClose=v["time"],
+                alignedComponents=result["frames"][f]["components"],
+                lastBar=result["frames"][f]["recent"][-1:] ) for f,v in result.get("priorClockFrames",{}).items()}
             if not result["allEightCovered"]:failed.append(symbol)
         except HTTPError as exc:
             row={"symbol":symbol,"error":"Schwab HTTP "+str(exc.code)}
