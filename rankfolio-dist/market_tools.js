@@ -487,7 +487,8 @@ async function previewSchwabGrades(symbol){
    };
    const clock=validSeries(audit?.clockAligned)?audit.clockAligned.samples.at(-1):null;
    const clockScore=clock?.status==='ready'&&Number.isFinite(clock.score)&&clock.score>=0&&clock.score<=100?clock.score.toFixed(2)+'/100':'Unavailable';
-   const clockSummary=clock?'<p class="small"><strong>TOS chart-clock candidate: '+esc(clockScore)+'</strong> · '+date(clock.end)+' · Compare only with this candle close.</p>':'';
+   const clockComponents=clock?.status==='ready'&&clock?.components?'<p class="small"><strong>Latest chart-clock indicator breakdown ('+date(clock.end)+')</strong> · '+Object.entries(clock.components).map(([k,v])=>esc(k)+': '+esc(v??'Unavailable')).join(' · ')+'</p>':'';
+   const clockSummary=clock?'<p class="small"><strong>TOS chart-clock candidate: '+esc(clockScore)+'</strong> · '+date(clock.end)+' · Compare only with this candle close.</p>'+clockComponents:'';
    const auditDetails=safeAudit?clockSummary+'<details><summary>Compare exact candle boundaries and prior grades</summary>'+
       renderAudit(audit.marketOpen,'Market-open alignment')+renderAudit(audit.clockAligned,'TOS default chart-clock alignment')+'</details>':'';
    const details=verified&&g.components?'<details><summary>Schwab indicator breakdown</summary><dl>'+Object.entries(g.components).map(([k,v])=>'<dt>'+esc(k)+'</dt><dd>'+esc(v??'Unavailable')+'</dd>').join('')+'</dl></details>':'';
