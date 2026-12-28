@@ -472,10 +472,28 @@ async function previewSchwabGrades(symbol){
    const tosVerified=verified&&payload.tosComparison?.model==='tos-compatible-rfmodel'&&payload.tosComparison?.routingEligible===false&&tos?.nativeTosVerified===false&&tos.time===r.time&&Number.isFinite(tos.score)&&tos.score>=0&&tos.score<=100;
    const tosSummary='<p class="small">TOS-compatible grade (calculated from Schwab): '+(tosVerified?'<strong>'+tos.score.toFixed(2)+'/100</strong> · Difference vs Schwab current model: '+(tos.score-g.score).toFixed(2):'Not available')+'</p>';
    const tosDetails=tosVerified&&tos.components?'<details><summary>TOS-compatible indicator breakdown</summary><dl>'+Object.entries(tos.components).map(([k,v])=>'<dt>'+esc(k)+'</dt><dd>'+esc(v??'Unavailable')+'</dd>').join('')+'</dl></details>':'';
+   // Chart-clock candidates are diagnostic only, not the published or routing grade.
+   const audit=payload.intradayAudit?.[frame];
+   const safeAudit=audit?.routingEligible===false;
+   const validSeries=series=>safeAudit&&series?.routingEligible===false&&Array.isArray(series.samples);
+   const renderAudit=(series,label)=>{
+    if(!validSeries(series))return '';
+    const n=v=>Number.isFinite(v)?esc(v.toFixed(2)):'—';
+    const latest=series.samples.at(-1);
+    const score=latest?.status==='ready'&&Number.isFinite(latest.score)&&latest.score>=0&&latest.score<=100?n(latest.score)+'/100':'Unavailable';
+    return '<p class="small"><strong>'+label+': '+score+'</strong> · Last completed: '+date(latest?.end)+' · '+esc(series.sourceResolution??'—')+' source</p>'+
+      series.samples.map(bar=>'<p class="small">'+date(bar.start)+' → '+date(bar.end)+' · O '+n(bar.open)+' H '+n(bar.high)+' L '+n(bar.low)+' C '+n(bar.close)+' · V '+esc(Number.isFinite(bar.volume)?bar.volume:'—')+' · '+esc(bar.bars??0)+' bars · Grade '+n(bar.score)+'</p>'+
+        (bar.components?'<details><summary>Indicator scores at this close</summary><dl>'+Object.entries(bar.components).map(([k,v])=>'<dt>'+esc(k)+'</dt><dd>'+esc(v??'—')+'</dd>').join('')+'</dl></details>':'')).join('');
+   };
+   const clock=validSeries(audit?.clockAligned)?audit.clockAligned.samples.at(-1):null;
+   const clockScore=clock?.status==='ready'&&Number.isFinite(clock.score)&&clock.score>=0&&clock.score<=100?clock.score.toFixed(2)+'/100':'Unavailable';
+   const clockSummary=clock?'<p class="small"><strong>TOS chart-clock candidate: '+esc(clockScore)+'</strong> · '+date(clock.end)+' · Compare only with this candle close.</p>':'';
+   const auditDetails=safeAudit?clockSummary+'<details><summary>Compare exact candle boundaries and prior grades</summary>'+
+      renderAudit(audit.marketOpen,'Market-open alignment')+renderAudit(audit.clockAligned,'TOS default chart-clock alignment')+'</details>':'';
    const details=verified&&g.components?'<details><summary>Schwab indicator breakdown</summary><dl>'+Object.entries(g.components).map(([k,v])=>'<dt>'+esc(k)+'</dt><dd>'+esc(v??'Unavailable')+'</dd>').join('')+'</dl></details>':'';
-   return '<section style="padding:8px 0;border-bottom:1px solid #9994"><strong>'+frame+' · '+desc+'</strong><p class="small">Schwab close: '+date(r.time)+' · Expected: '+date(r.expectedClose)+' · Continuous bars: '+esc(r.contiguousBarCount??'—')+'</p><p class="small">Published Yahoo grade: '+(Number.isFinite(published?.score)?published.score.toFixed(2)+'/100 · '+date(published.time):'—')+(match?' · Difference: '+(g.score-published.score).toFixed(2):' · Not directly comparable (model or close differs)')+'</p>'+tosSummary+details+tosDetails+'</section>';
+   return '<section style="padding:8px 0;border-bottom:1px solid #9994"><strong>'+frame+' · '+desc+'</strong><p class="small">Schwab close: '+date(r.time)+' · Expected: '+date(r.expectedClose)+' · Continuous bars: '+esc(r.contiguousBarCount??'—')+'</p><p class="small">Published Yahoo grade: '+(Number.isFinite(published?.score)?published.score.toFixed(2)+'/100 · '+date(published.time):'—')+(match?' · Difference: '+(g.score-published.score).toFixed(2):' · Not directly comparable (model or close differs)')+'</p>'+tosSummary+details+tosDetails+auditDetails+'</section>';
   }).join('');
-  output.innerHTML='<p class="small">Schwab source · Regular-session closed candles · As of '+date(payload.asOf)+'</p><p class="small">TOS-compatible values are calculated from Schwab, not read from Thinkorswim. Native chart parity is not yet independently verified. Existing published scores and trading remain unchanged.</p>'+rows;
+  output.innerHTML='<p class="small">Schwab source · Regular-session closed candles · As of '+date(payload.asOf)+'</p><p class="small">TOS-compatible values are calculated from Schwab, not read from Thinkorswim. Native chart parity is not yet independently verified. For 1H and 4H, compare the chart-clock candidate when TOS uses clock-aligned candles. Existing published scores and trading remain unchanged.</p>'+rows;
  }catch(error){output.textContent=error.message||'Schwab grade comparison unavailable.';}
  finally{schwabGradePreviewBusy=false;}
 }
