@@ -441,10 +441,22 @@ async function previewSchwabGrades(symbol){
  schwabGradePreviewBusy=true;
  const device=token.split('.')[0];
  try{
-  const response=await fetch(schwabCardsOrigin+'/api/schwab/history-research',{method:'POST',cache:'no-store',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action:'technical-grade-preview',symbol}),signal:AbortSignal.timeout(60000)});
+  // Honor the backend's shared historical-research lock. Retry only the
+  // explicit busy response, serially and with a bounded backoff.
+  let response;
+  const retryDelays=[2000,4000,8000];
+  for(let attempt=0;attempt<=retryDelays.length;attempt++){
+   if(!schwabGradeDialog.open)return;
+   if(!validSchwabSession(schwabCardSession)||schwabCardSession.split('.')[0]!==device){output.textContent='Schwab session changed. Reopen the comparison.';return;}
+   response=await fetch(schwabCardsOrigin+'/api/schwab/history-research',{method:'POST',cache:'no-store',headers:{Authorization:'Bearer '+schwabCardSession,'Content-Type':'application/json'},body:JSON.stringify({action:'technical-grade-preview',symbol}),signal:AbortSignal.timeout(60000)});
+   if(response.status!==429||attempt===retryDelays.length)break;
+   output.textContent='Historical research is busy. Waiting for the current request to finish… (retry '+(attempt+1)+' of '+retryDelays.length+')';
+   await new Promise(resolve=>setTimeout(resolve,retryDelays[attempt]));
+  }
+  if(!schwabGradeDialog.open)return;
   if(response.status===400){output.textContent='Schwab grade comparison is awaiting backend activation. Current published grades remain unchanged.';return;}
   if(response.status===401||response.status===409)throw Error('Connect or renew Schwab to compare grades.');
-  if(response.status===429)throw Error('Historical research is busy. Try again shortly.');
+  if(response.status===429)throw Error('Historical research is still busy after three retries. Close this window and try again in a minute.');
   if(!response.ok)throw Error('Schwab historical grades temporarily unavailable.');
   const payload=await response.json();
   if(!validSchwabSession(schwabCardSession)||schwabCardSession.split('.')[0]!==device){output.textContent='Schwab session changed. Reopen the comparison.';return;}
