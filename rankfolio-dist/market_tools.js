@@ -434,7 +434,7 @@ function openSchwabGradeDialog(symbol){
  if(!schwabGradeDialog.open)schwabGradeDialog.showModal();
  return schwabGradeDialog.querySelector('[data-preview-output]');
 }
-async function previewSchwabGrades(symbol,extended=false){
+async function previewSchwabGrades(symbol,extended=false,reference=null){
  if(schwabGradePreviewBusy||!/^[A-Z][A-Z0-9.-]{0,14}$/.test(symbol))return;
  const output=openSchwabGradeDialog(symbol),token=schwabCardSession;
  if(!validSchwabSession(token)){output.textContent='Connect Schwab on this device before requesting the comparison.';return;}
@@ -448,34 +448,37 @@ async function previewSchwabGrades(symbol,extended=false){
   for(let attempt=0;attempt<=retryDelays.length;attempt++){
    if(!schwabGradeDialog.open)return;
    if(!validSchwabSession(schwabCardSession)||schwabCardSession.split('.')[0]!==device){output.textContent='Schwab session changed. Reopen the comparison.';return;}
-   response=await fetch(schwabCardsOrigin+'/api/schwab/history-research',{method:'POST',cache:'no-store',headers:{Authorization:'Bearer '+schwabCardSession,'Content-Type':'application/json'},body:JSON.stringify({action:extended?'technical-grade-extended-audit':'technical-grade-preview',symbol}),signal:AbortSignal.timeout(60000)});
+   response=await fetch(schwabCardsOrigin+'/api/schwab/history-research',{method:'POST',cache:'no-store',headers:{Authorization:'Bearer '+schwabCardSession,'Content-Type':'application/json'},body:JSON.stringify(reference?{action:'technical-grade-replay-audit',symbol,referenceTime:reference.time,nativeGrades:reference.grades}:{action:extended?'technical-grade-extended-audit':'technical-grade-preview',symbol}),signal:AbortSignal.timeout(60000)});
    if(response.status!==429||attempt===retryDelays.length)break;
    output.textContent='Historical research is busy. Waiting for the current request to finish… (retry '+(attempt+1)+' of '+retryDelays.length+')';
    await new Promise(resolve=>setTimeout(resolve,retryDelays[attempt]));
   }
   if(!schwabGradeDialog.open)return;
-  if(response.status===400){output.textContent='Schwab grade comparison is awaiting backend activation. Current published grades remain unchanged.';return;}
+  if(response.status===400){if(reference){const e=await response.json();output.textContent=e.error||'Invalid historical reference.';}else output.textContent='Schwab grade comparison is awaiting backend activation. Current published grades remain unchanged.';return;}
   if(response.status===401||response.status===409)throw Error('Connect or renew Schwab to compare grades.');
   if(response.status===429)throw Error('Historical research is still busy after three retries. Close this window and try again in a minute.');
   if(!response.ok)throw Error('Schwab historical grades temporarily unavailable.');
   const payload=await response.json();
   if(!validSchwabSession(schwabCardSession)||schwabCardSession.split('.')[0]!==device){output.textContent='Schwab session changed. Reopen the comparison.';return;}
   const renewal=response.headers.get('X-RankFolio-Quote-Session');if(renewal)rememberSchwabSession(renewal);
-  if(extended){
-   if(payload.provider!=='Schwab'||payload.routingEligible!==false||payload.model!=='extended-chart-clock-research'||!payload.frames)throw Error('Unverified extended history response.');
+  if(extended||reference){
+   if(payload.provider!=='Schwab'||payload.routingEligible!==false||payload.model!==(reference?'historical-eight-frame-research':'extended-chart-clock-research')||!payload.frames)throw Error('Unverified extended history response.');
    const date=t=>Number.isFinite(t)?esc(chartTime(t)):'—';
-   const names=['5M','15M','30M','1H','4H'];
+   const names=reference?schwabGradeFrames:['5M','15M','30M','1H','4H'];
    const sections=names.map(name=>{
     const frame=payload.frames[name];
     if(!frame||frame.routingEligible!==false||frame.status!=='research-only')return '<p>'+name+' · No verified returned history</p>';
     const val=v=>Number.isFinite(v)?esc(v.toFixed(2)):'—';
     const s=Array.isArray(frame.samples)?frame.samples.slice().reverse():[];
-    return '<section style="padding:8px 0;border-bottom:1px solid #9994"><strong>'+name+' · Extended-history research score: '+val(frame.score)+'/100</strong><p class="small">Last completed clock interval: '+date(frame.time)+' · Actual buckets: '+esc(frame.bars??0)+' · Outside-session records: '+esc(frame.outsideSessionRecords??0)+'</p>'+
+    const gap=Number.isFinite(frame.referenceGap)?'<p class="small"><strong>Thinkorswim reference: '+val(frame.nativeReference)+' · Gap: '+val(frame.referenceGap)+' · '+(frame.withinOnePoint?'Within one point':'Outside one point')+'</strong></p>':'';
+    return '<section style="padding:8px 0;border-bottom:1px solid #9994"><strong>'+name+' · '+(reference?'Historical research score: ':'Extended-history research score: ')+val(frame.score)+'/100</strong><p class="small">Last completed clock interval: '+date(frame.time)+' · Actual buckets: '+esc(frame.bars??0)+' · Outside-session records: '+esc(frame.outsideSessionRecords??0)+'</p>'+gap+
      (frame.components?'<p class="small">'+Object.entries(frame.components).map(([k,v])=>esc(k)+': '+esc(v??'—')).join(' · ')+'</p>':'')+
      '<p class="small"><strong>Recent completed candles (newest first)</strong></p>'+
      s.map(b=>'<p class="small">'+date(b.start)+' → '+date(b.end)+' · C '+val(b.close)+' · V '+esc(b.volume??'—')+' · '+esc(b.sourceBars??0)+' returned source records</p>').join('')+'</section>';
    }).join('');
-   output.innerHTML='<p class="small">Schwab extended-history research · As of '+date(payload.asOf)+'</p><p>Read-only. Overnight coverage can be incomplete. No published grades, notifications, or trading inputs are changed. Daily, weekly and monthly remain in the regular-session comparison.</p><button type="button" data-schwab-grade-preview="'+esc(symbol)+'">Back to regular-session comparison</button>'+sections;
+   const replayControls='<div style="padding:8px 0"><label>Replay comparison time (Eastern, YYYY-MM-DDTHH:MM)<input type="text" data-replay-time placeholder="2026-12-28T15:08" value="'+esc(reference?.time??'')+'"></label><label>Optional native TOS scores, comma separated in order 5M, 15M, 30M, 1H, 4H, 1D, 1W, 1Mo<input type="text" data-replay-grades placeholder="8 scores" value="'+esc(reference?.grades?.join(',')??'')+'"></label><button type="button" data-schwab-replay-audit="'+esc(symbol)+'">Replay all eight timeframes (read-only)</button><p data-replay-error class="small"></p></div>';
+   const report=reference?'<p class="small"><strong>'+esc(payload.withinOnePointCount??0)+'/'+esc(payload.comparisonCount??0)+' supplied grades within one point</strong> · Native candle timestamps require independent verification.</p>':'';
+   output.innerHTML='<p class="small">'+(reference?'Schwab historical eight-timeframe research':'Schwab extended-history research')+' · As of '+date(payload.asOf)+'</p><p>Read-only. Overnight coverage can be incomplete. No published grades, notifications, or trading inputs are changed.</p><button type="button" data-schwab-grade-preview="'+esc(symbol)+'">Back to regular-session comparison</button>'+replayControls+report+sections;
    return;
   }
   if(payload.provider!=='Schwab'||payload.routingEligible!==false||payload.model!=='current-directional'||!payload.frames)throw Error('Unverified Schwab grade response.');
@@ -520,6 +523,16 @@ async function previewSchwabGrades(symbol,extended=false){
  finally{schwabGradePreviewBusy=false;}
 }
 document.addEventListener('click',event=>{
+ const replay=event.target.closest('[data-schwab-replay-audit]');
+ if(replay){event.preventDefault();
+  const time=schwabGradeDialog.querySelector('[data-replay-time]').value.trim();
+  const raw=schwabGradeDialog.querySelector('[data-replay-grades]').value.trim();
+  const parts=raw?raw.split(',').map(v=>v.trim()):[];
+  const grades=raw?parts.map(Number):null;
+  const error=schwabGradeDialog.querySelector('[data-replay-error]');
+  if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(time)||(grades&&(grades.length!==8||parts.some(v=>!v)||grades.some(v=>!Number.isFinite(v)||v<0||v>100)))){error.textContent='Enter an Eastern time and either eight valid grades or leave grades blank.';return;}
+  previewSchwabGrades(replay.dataset.schwabReplayAudit,true,{time,grades});return;
+ }
  const extended=event.target.closest('[data-schwab-extended-audit]');
  if(extended){event.preventDefault();previewSchwabGrades(extended.dataset.schwabExtendedAudit,true);return;}
  const button=event.target.closest('[data-schwab-grade-preview]');
