@@ -237,6 +237,15 @@ Ticker · A–Z|Código · A–Z
 Sort by|Ordenar por
 Model score|Nota do modelo
 Technical grade|Nota técnica
+All technical grades|Todas as notas técnicas
+Above 85 (86–100)|Acima de 85 (86–100)
+Strong Buy (85–100)|Compra forte (85–100)
+Buy (70–84)|Compra (70–84)
+Watch / Neutral (31–69)|Observação / Neutro (31–69)
+Sell (16–30)|Venda (16–30)
+Strong Sell (0–15)|Venda forte (0–15)
+Technical grade unavailable|Nota técnica indisponível
+Technical grade filtering and sorting use the score displayed on each stock card for your selected timeframes|A filtragem e a ordenação por nota técnica usam a nota exibida em cada cartão de ação para os prazos selecionados
 Daily return|Retorno diário
 highest first|maior primeiro
 lowest first|menor primeiro
@@ -791,4 +800,5 @@ function translateRankfolio(text, locale) {
 
 const rankfolioLanguageCache = 'rankfolio-preferences-v1';
 const rankfolioLanguagePath = '/_preferences/language';
+
 
