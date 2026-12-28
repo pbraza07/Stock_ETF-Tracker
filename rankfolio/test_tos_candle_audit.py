@@ -2,7 +2,7 @@ import unittest
 from datetime import date
 from test_schwab_technical_grades import stamp,candle
 from schwab_technical_grades import sessions_for_day,snapshot,ALL_FRAMES
-from tos_candle_audit import windows,audit_candles
+from tos_candle_audit import windows,audit_candles,provider_clock_audit
 
 class CandleAuditTests(unittest.TestCase):
     def test_actual_boundaries(self):
@@ -45,6 +45,8 @@ class CandleAuditTests(unittest.TestCase):
             self.assertEqual(latest['bars'],frame['contiguousBarCount'])
             self.assertEqual(latest['components'],frame['tosGrade']['components'])
             self.assertFalse(a['routingEligible'])
+            self.assertEqual(a['providerClockResearch']['status'],'research-only')
+            self.assertFalse(a['providerClockResearch']['routingEligible'])
         self.assertFalse(preview['routingEligible'])
         normal=snapshot(get,'ISRG',now)
         self.assertNotIn('intradayAudit',normal)
@@ -80,4 +82,20 @@ class CandleAuditTests(unittest.TestCase):
         self.assertEqual(a['clockAligned']['samples'][-1]['end'],stamp(last,13))
         self.assertEqual(a['clockAligned']['samples'][-1]['status'],'ready')
         self.assertFalse(a['routingEligible'])
+    def test_exceptional_records_remain_research_only(self):
+        a=date(2026,12,24);b=date(2026,12,27);c=date(2026,12,28)
+        s=sessions_for_day(c);now=stamp(c,13)
+        data={'candles':[candle(t,price) for t,price in [(stamp(a,9,30),438.71),
+            (stamp(a,13),438.28),(stamp(b,11),438.28),(stamp(c,9,30),439.43),
+            (stamp(c,13),437.0)]]}
+        r=provider_clock_audit(data,s,14400,now,300)
+        self.assertEqual(r['status'],'research-only')
+        self.assertFalse(r['routingEligible'])
+        self.assertEqual(r['outsideSessionRecords'],2)
+        self.assertEqual(len(r['samples']),4)
+        self.assertEqual(r['time'],now)
+        self.assertIsNone(r['score'])
+        self.assertEqual(r['samples'][-1]['close'],439.63)
+        self.assertEqual(r['samples'][-2]['outsideSessionRecords'],1)
+        self.assertEqual(r['samples'][-3]['outsideSessionRecords'],1)
 if __name__=='__main__':unittest.main()
