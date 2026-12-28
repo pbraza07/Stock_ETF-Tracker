@@ -200,6 +200,13 @@ def request(handler):
                     job=JOBS[key]={'status':'queued','symbol':symbol}
                     threading.Thread(target=backtest_job,args=(owner,symbol,body['sector'],body['days'],job),daemon=True).start()
                     result=dict(job)
+        elif action == 'technical-grade-preview' and isinstance(symbol,str) and STOCK.fullmatch(symbol):
+            # Authenticated read-only shadow. Existing trading and scanner paths are untouched.
+            if not LIMIT.acquire(blocking=False):return reply(handler,429,{'error':'Historical research busy; retry shortly'})
+            try:
+                from schwab_technical_grades import snapshot
+                result=snapshot(get_grant(owner),symbol,int(time.time()))
+            finally:LIMIT.release()
         elif action in ('chart','series') and isinstance(symbol,str) and STOCK.fullmatch(symbol):
             if not LIMIT.acquire(blocking=False):return reply(handler,429,{'error':'Historical research busy; retry shortly'})
             try:
