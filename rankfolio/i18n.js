@@ -21,6 +21,15 @@ Maximum combined capital exposure|Exposição máxima de capital total
 Maximum combined positions and pending buys|Máximo total de posições e compras pendentes
 Edit portfolio risk limits|Editar limites de risco da carteira
 Saved standard order size|Tamanho padrão salvo
+Schwab Connection Manager|Gerenciador de conexão Schwab
+Estimated authorization remaining|Tempo estimado restante da autorização
+Estimated renewal deadline|Prazo estimado de renovação
+Last access-token refresh|Última atualização do token de acesso
+Last verified account read|Última verificação da conta
+Reauthorization required|Nova autorização necessária
+Renew Schwab authorization|Renovar autorização Schwab
+Schwab renewal reminder|Lembrete de renovação Schwab
+Schwab connection restored|Conexão Schwab restaurada
 Account & settings|Conta e configurações
 Schwab portfolio & orders|Carteira e ordens Schwab
 Schwab market data & fundamentals|Dados de mercado e fundamentos Schwab
