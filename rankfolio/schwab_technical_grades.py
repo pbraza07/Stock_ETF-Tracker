@@ -167,17 +167,17 @@ def long_bars(daily, sessions, frame, now):
             out.append(combine(stamp,[daily[day][1:] for day in days]))
     return out
 
-def expected_closes(sessions, now):
+def expected_series(sessions, now):
     out={}
-    recent=sorted((start,end) for start,end in sessions.values() if start<now)[-2:]
+    recent=sorted((start,end) for start,end in sessions.values() if start<now)[-400:]
     for f,width in FRAMES.items():
         eligible=[min(t+width,end) for start,end in recent
                   for t in range(start,end,width) if min(t+width,end)<=now]
-        out[f]=max(eligible,default=None)
-    out["1D"]=max((end for _,end in sessions.values() if end<=now),default=None)
+        out[f]=eligible
+    out["1D"]=sorted(end for _,end in sessions.values() if end<=now)
     for f in ("1W","1Mo"):
-        out[f]=max((int(datetime.combine(period_key(day,f),clock(),ET).timestamp()) for day in sessions
-                    if int(datetime.combine(period_key(day,f),clock(),ET).timestamp())<=now),default=None)
+        out[f]=sorted({int(datetime.combine(period_key(day,f),clock(),ET).timestamp()) for day in sessions
+                    if int(datetime.combine(period_key(day,f),clock(),ET).timestamp())<=now})
     return out
 
 def calculate(minute_payload,daily_payload,sessions,now):
@@ -187,16 +187,23 @@ def calculate(minute_payload,daily_payload,sessions,now):
     bars["1D"]=list(daily.values())
     bars["1W"]=long_bars(daily,sessions,"1W",now)
     bars["1Mo"]=long_bars(daily,sessions,"1Mo",now)
-    expected=expected_closes(sessions,now)
+    expected=expected_series(sessions,now)
     result={}
     for frame,series in bars.items():
-        grade=score_bars(series)
         latest=series[-1][0] if series else None
-        fresh=bool(latest is not None and latest==expected[frame])
-        result[frame]={"provider":"Schwab","barCount":len(series),"time":latest,
-                       "expectedClose":expected[frame],"fresh":fresh,
-                       "status":"ready" if grade and fresh else "stale" if grade else "insufficient_history",
-                       "grade":grade if fresh else None}
+        expected_close=expected[frame][-1] if expected[frame] else None
+        fresh=bool(latest is not None and latest==expected_close)
+        # Do not silently compress missing bars within the indicator warm-up window.
+        by_stamp={bar[0]:bar for bar in series}
+        tail=[]
+        for stamp in reversed(expected[frame][-400:]):
+            if stamp not in by_stamp:break
+            tail.append(by_stamp[stamp])
+        grade=score_bars(list(reversed(tail))) if fresh else None
+        result[frame]={"provider":"Schwab","barCount":len(series),"contiguousBarCount":len(tail),"time":latest,
+                       "expectedClose":expected_close,"fresh":fresh,
+                       "status":"ready" if grade else "stale" if not fresh and latest else "insufficient_history",
+                       "grade":grade}
     return {"provider":"Schwab","model":"current-directional","asOf":now,"routingEligible":False,"frames":result}
 
 def snapshot(get,symbol,now,sessions=None):
