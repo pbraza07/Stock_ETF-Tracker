@@ -200,6 +200,17 @@ def request(handler):
                     job=JOBS[key]={'status':'queued','symbol':symbol}
                     threading.Thread(target=backtest_job,args=(owner,symbol,body['sector'],body['days'],job),daemon=True).start()
                     result=dict(job)
+        elif action == 'technical-grade-replay-audit' and isinstance(symbol,str) and STOCK.fullmatch(symbol):
+            from schwab_extended_audit import parse_reference,replay_snapshot
+            try:reference,observed=parse_reference(body.get('referenceTime'),body.get('nativeGrades'),int(time.time()))
+            except ValueError as exc:return reply(handler,400,{'error':str(exc)})
+            if not LIMIT.acquire(blocking=False):return reply(handler,429,{'error':'Historical research busy; retry shortly'})
+            try:
+                _,access=authorized_grant(owner)
+                result=replay_snapshot(provider(access),symbol,reference,observed)
+                gaps={k:r.get("referenceGap") for k,r in result["frames"].items()}
+                print(f"Schwab historical parity audit: {result['comparisonCount']}/8 reference grades compared; {result['withinOnePointCount']}/8 within one point; reference {reference}; gaps {json.dumps(gaps)}; read-only",flush=True)
+            finally:LIMIT.release()
         elif action == 'technical-grade-extended-audit' and isinstance(symbol,str) and STOCK.fullmatch(symbol):
             # One explicitly requested market-data GET, never used for scoring or orders.
             if not LIMIT.acquire(blocking=False):return reply(handler,429,{'error':'Historical research busy; retry shortly'})
