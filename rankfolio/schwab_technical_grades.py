@@ -266,6 +266,7 @@ def snapshot(get,symbol,now,sessions=None,*,compare_tos=False):
         periodType="year",period=20,frequencyType="daily",frequency=1,needExtendedHoursData="false"))
     resolved=sessions if sessions is not None else sessions_for_day(day_of(now))
     result=calculate(minute,daily,resolved,now,compare_tos=compare_tos)
+    wide=None
     if any(result["frames"][f]["status"]!="ready" for f in ("30M","1H","4H")):
         # Only try a third market-data GET when coverage is lacking; no live order APIs.
         from urllib.error import HTTPError
@@ -273,11 +274,14 @@ def snapshot(get,symbol,now,sessions=None,*,compare_tos=False):
             wide=get("/marketdata/v1/pricehistory",dict(symbol=symbol.replace("-","/"),
                 periodType="day",frequencyType="minute",frequency=30,
                 startDate=(now-270*86400)*1000,endDate=now*1000,needExtendedHoursData="false"))
+            result=calculate(minute,daily,resolved,now,wide,compare_tos=compare_tos)
         except (HTTPError, OSError, ValueError):
-            return result
+            wide=None
+    if compare_tos:
+        # Diagnostics are strictly opt-in, never a source of published scores.
+        from tos_candle_audit import intraday_audit
         try:
-            return calculate(minute,daily,resolved,now,wide,compare_tos=compare_tos)
-        except ValueError:
-            return result
+            result["intradayAudit"]=intraday_audit(result["frames"],minute,wide,resolved,now)
+        except (ValueError, TypeError, KeyError, OSError):
+            result["intradayAudit"]={}
     return result
-

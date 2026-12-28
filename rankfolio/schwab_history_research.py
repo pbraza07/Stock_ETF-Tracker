@@ -210,6 +210,10 @@ def request(handler):
                 result=snapshot(provider(access),symbol,int(time.time()),compare_tos=True)
                 ready=sum(frame.get("status")=="ready" for frame in result["frames"].values())
                 print(f"Schwab TOS comparison completed: {ready}/8 frames ready; read-only",flush=True)
+                audit=result.get("intradayAudit",{})
+                clock_ready=sum(1 for frame in ("1H","4H")
+                    if ((audit.get(frame,{}).get("clockAligned") or {}).get("samples") or [{}])[-1].get("status")=="ready")
+                print(f"Schwab TOS candle audit: {len(audit)}/5 intraday frames; {clock_ready}/2 chart-clock candidates ready; read-only",flush=True)
             finally:LIMIT.release()
         elif action in ('chart','series') and isinstance(symbol,str) and STOCK.fullmatch(symbol):
             if not LIMIT.acquire(blocking=False):return reply(handler,429,{'error':'Historical research busy; retry shortly'})
