@@ -302,3 +302,8 @@ button.entryBadge::after{content:'›';padding-left:5px;font-size:.9rem}
 .market-list-controls .market-sort-label,.market-list-controls .market-grade-filter{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;margin:8px 0}
 .market-list-controls .market-sort-label select,.market-list-controls .market-grade-filter select{width:100%;min-width:0;box-sizing:border-box;min-height:40px;padding:8px 10px;border:1px solid light-dark(#bdceca,#516271);border-radius:8px;background:light-dark(#fff,#1f2834);color:inherit;font:inherit}
 .market-list-controls #figFilterLabel[hidden],.market-list-controls #technicalFilterLabel[hidden]{display:none}
+
+
+/* Scorecard navigation adapts to the available report groups. */
+.performanceTabs{display:flex;flex-wrap:wrap;gap:6px}
+.performanceTabs button{flex:1 1 100px;min-width:0;white-space:normal;overflow-wrap:normal;word-break:normal;line-height:1.25;padding:9px 6px}

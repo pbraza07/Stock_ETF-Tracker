@@ -1670,7 +1670,7 @@ async function loadV3Performance(){
  v3PerformanceRequest=request;
  try{await request}finally{if(v3PerformanceRequest===request)v3PerformanceRequest=null}
 }
-const performanceViews={live:'Live-tracked signals',comparison:'70+ comparison',historical:'Historical backtest'};
+const performanceViews={live:'Modeled signals',comparison:'70+ comparison',paper:'Private paper trading'};
 const performanceStatuses={
  pending:'Awaiting entry price', open:'Open trade', target:'Target hit',
  noTrade:'No trade', skippedOpen:'Skipped while stock was open', dataMissing:'Incomplete price data'
@@ -1709,7 +1709,7 @@ const performanceDuration=row=>{
  return [Math.floor(minutes/1440)+'d',Math.floor(minutes%1440/60)+'h',minutes%60+'m'].filter(x=>!/^0[dh]$/.test(x)).join(' ');
 };
 const performanceMetrics={
- win:['Win rate','Share of closed orders with a positive return after estimated costs. Open orders are excluded.'],
+ win:['Target-only win rate','Share of target-closed modeled orders with a positive return after estimated costs. Open positions and previously excluded loss closures are not counted.'],
  hit:['Target-hit rate','Share of filled orders that have reached their profit target so far. Open orders remain in the denominator.'],
  average:['Average net return','Average return on closed orders after estimated costs.'],
  sample:['Signal sample','Published signals eligible for a modeled entry in this view.'],
@@ -1727,7 +1727,7 @@ entryPerformanceDialog.setAttribute('aria-labelledby','performanceMetricTitle');
 document.body.append(entryPerformanceDialog);
 function performanceScores(row){
  const format=new Intl.NumberFormat(rankfolioLocale,{maximumFractionDigits:2});
- if(row.cohort==='v4-paper')return 'V4 model score '+format.format(row.compositeScore)+'/100';
+ if(row.cohort==='v4-paper')return Number.isFinite(row.compositeScore)?'V4 model score '+format.format(row.compositeScore)+'/100':'V4 model score unavailable';
  if(row.cohort==='v3-paper'){
    const composite=Number.isFinite(row.compositeScore)?'V3 '+format.format(row.compositeScore)+'/100':'V3 —';
    return composite+(Object.keys(row.scores||{}).length?' · '+entryFrames.map(frame=>frame+' '+(Number.isFinite(row.scores?.[frame])?format.format(row.scores[frame]):'—')).join(' · '):'');
@@ -1757,9 +1757,8 @@ function performancePeak(row){
    '<strong>'+esc(performancePercent(row.peakReturn))+'</strong><br><small>'+esc(rankingDate(row.peakDate))+'</small>':'—';
 }
 function performanceOrderDetails(signal){
- const related=relatedModeledTrade(signal,entryPerformanceData.rows);
- const row=related||signal;
- const status=(performanceStatuses[row.status]||'Data pending')+(related?' · Existing trade':'');
+ const row=signal;
+ const status=performanceStatuses[row.status]||'Data pending';
  const field=(label,value)=>'<div><dt>'+label+'</dt><dd>'+value+'</dd></div>';
  let details=field('Published',performanceDate(signal.publishedAt));
  if(Number.isFinite(row.entryPrice)){
@@ -1793,7 +1792,7 @@ function performanceOrderDetails(signal){
 }
 function showPerformanceMetric(key,strategyKey){
  const metric=performanceMetrics[key];
- if(!metric||!entryPerformanceData)return;
+ if(!metric)return;
  const allRows=scorecardRows();
  const strategy=scorecardStrategies(allRows)[strategyKey];
  if(!strategy||strategy.available===false)return;
@@ -1938,24 +1937,38 @@ function renderPerformanceReport(host,orders,emptyMessage){
  draw();
 }
 
+// Display checks only: never mutate the source ledger, entry tracker or routing state.
+function scorecardFill(row){
+ const positive=n=>Number.isFinite(n)&&n>0;
+ return positive(row.entryPrice)&&positive(row.entryAt)&&row.entryAt>=row.publishedAt&&
+   (row.status==='open'||(row.status==='target'&&positive(row.exitPrice)&&
+     positive(row.exitAt)&&row.exitAt>=row.entryAt&&Number.isFinite(row.netReturn)));
+}
 function scorecardStrategies(rows,view=entryPerformanceView){
- const v1=[], v2=[], v3=[], v4=[];
+ const groups={};
+ const names={v1:'V1 · Previous three timeframes',v2:'V2 · Six timeframes',v1paper:'V1 · Private paper',v2paper:'V2 · Private paper',v3:'V3 · Advanced composite',v4:'V4 · AI Precision'};
  for(const row of rows){
-   if(row.cohort==='v4-paper'){if(view==='live')v4.push(row);continue}
-   if(row.cohort==='v3-paper'){if(view==='live')v3.push(row);continue}
-   if(row.cohort!==view&&!(view==='live'&&row.cohort==='v1-live'))continue;
-   const frames=Object.keys(row.scores||{}).length;
-   if(row.strategyVersion==='V1'||row.entryRules==='three-frame-v1'||row.cohort==='v1-live'||
-      (!row.strategyVersion&&!row.entryRules&&frames===3))v1.push(row);
-   else if(row.strategyVersion==='V2'||['six-frame-v1','six-frame-v2'].includes(row.entryRules)||
-           (!row.entryRules&&view!=='historical'&&frames>=4))v2.push(row);
+   if(!row.symbol||!Number.isFinite(row.publishedAt)||row.publishedAt<=0)continue;
+   let key;
+   if(view==='paper'){
+     if(!currentV3Performance())continue;
+     key={'v1-paper':'v1paper','v2-paper':'v2paper','v3-paper':'v3','v4-paper':'v4'}[row.cohort];
+   }else if(view==='live'||view==='comparison'){
+     if(row.cohort!==view&&!(view==='live'&&row.cohort==='v1-live'))continue;
+     if(row.cohort==='v1-live'||row.entryRules==='three-frame-v1'||row.strategyVersion==='V1')key='v1';
+     else if(['six-frame-v1','six-frame-v2'].includes(row.entryRules)||row.strategyVersion==='V2')key='v2';
+   }
+   if(!key||!scorecardFill(row))continue;
+   // A reported return without a valid, dated price is not a verified open mark.
+   const display=row.status==='open'&&!(Number.isFinite(row.markPrice)&&row.markPrice>0&&
+     Number.isFinite(row.markAt)&&row.markAt>=row.entryAt&&Number.isFinite(row.netReturn))
+     ?{...row,markPrice:null,markAt:null,netReturn:null}:row;
+   (groups[key]??={name:names[key],rows:[]}).rows.push(display);
  }
- return {
-   v1:{name:'V1 · Previous three timeframes',rows:v1},
-   v2:{name:'V2 · Current six timeframes',rows:v2},
-   ...(view==='live'?Object.fromEntries(['v1','v2'].filter(k=>currentV3Performance()?.[k]).map(k=>[k+'paper',{name:k.toUpperCase()+' · Private paper',rows:rows.filter(r=>r.cohort===k+'-paper')}])):{}),
-   ...(view==='live'?{v3:{name:'V3 · Advanced composite',rows:v3,available:!!currentV3Performance()},v4:{name:'V4 · AI Precision',rows:v4,available:!!currentV3Performance()?.v4}}:{})
- };
+ return Object.fromEntries(Object.keys(names).filter(key=>groups[key]).map(key=>[key,groups[key]]));
+}
+function availableScorecardViews(rows){
+ return Object.keys(performanceViews).filter(view=>Object.keys(scorecardStrategies(rows,view)).length);
 }
 function showStrategyOrders(key){
  const rows=scorecardRows();
@@ -1973,50 +1986,48 @@ function strategyMetricTiles(strategy,rows,available=true){
  return '<div class="monitorTiles performanceTiles">'+
    tile('realized',money(stats.realized))+tile('unrealized',pl.open,pl.note)+
    tile('combined',pl.combined,[pl.pct,pl.note].filter(Boolean).join(' · '))+
-   tile('win',performancePercent(stats.winRate,true),stats.closed+' closed trades')+
+   (stats.closed?tile('win',performancePercent(stats.winRate,true),stats.closed+' target-closed trades'):'')+
    tile('hit',performancePercent(stats.targetRate,true),stats.filled+' filled orders')+
-   tile('average',performancePercent(stats.average),stats.closed+' closed trades')+
-   tile('sample',stats.sample)+tile('open',stats.open)+tile('closed',stats.closed)+
-   tile('shortest',performanceDuration(stats.completed[0]))+tile('longest',performanceDuration(stats.completed.at(-1)))+'</div>';
+   (stats.closed?tile('average',performancePercent(stats.average),stats.closed+' closed trades'):'')+
+   tile('open',stats.open)+tile('closed',stats.closed)+
+   (stats.closed?tile('shortest',performanceDuration(stats.completed[0]))+tile('longest',performanceDuration(stats.completed.at(-1))):'')+'</div>';
 }
 
 function renderEntryPerformance(){
- const group=Object.entries(performanceViews).map(([id,label])=>
-   '<button data-performance-view="'+id+'" aria-pressed="'+(id===entryPerformanceView)+'">'+label+'</button>').join('');
- const data=entryPerformanceData;
- const independent=entryPerformanceView==='live'&&typeof independentPanel==='function'?independentPanel()+trendPanel():'';
+ const data=entryPerformanceData||{rows:[]};
+ const allRows=scorecardRows();
+ const views=availableScorecardViews(allRows);
+ if(!views.includes(entryPerformanceView)){entryPerformanceView=views[0]||'live';entryPerformanceLimit=30}
+ const group=views.map(id=>'<button data-performance-view="'+id+'" aria-pressed="'+(id===entryPerformanceView)+'">'+performanceViews[id]+'</button>').join('');
+ const independent=entryPerformanceView==='live'&&typeof independentPanel==='function'?'<details class="performanceComparison"><summary>Research monitors</summary>'+independentPanel()+trendPanel()+'</details>':'';
  if(independent){queueMicrotask(refreshIndependent);queueMicrotask(refreshTrend);queueMicrotask(refreshAdaptive)}
- const top=settingsTabs()+'<div class="companyTabs performanceTabs" role="group" aria-label="Scorecard views">'+group+
-   '</div><div class="monitorActions"><button id="refreshEntryPerformance">Refresh scorecard</button> <a href="https://rankfolio-quotes.onrender.com/api/schwab/live-data#scorecard">Open private Schwab replay</a> <a href="v4.html">V4 public research</a></div>';
- if(!data){
-   settingsPanel.innerHTML=top+independent+'<p role="status">'+(entryPerformanceError?'Scorecard data is not available yet.':'Loading signal scorecard…')+'</p>';
+ const top=settingsTabs()+(views.length?'<div class="companyTabs performanceTabs" role="group" aria-label="Scorecard views">'+group+'</div>':'')+
+   '<div class="monitorActions"><button id="refreshEntryPerformance">Refresh scorecard</button> <a href="https://rankfolio-quotes.onrender.com/api/schwab/live-data#scorecard">Open private Schwab replay</a> <a href="v4.html">V4 public research</a></div>';
+ if(!views.length){
+   settingsPanel.innerHTML=top+'<p role="status">'+(!entryPerformanceData&&!entryPerformanceError?'Loading signal scorecard…':'No validated modeled trades available. Refresh to check again.')+'</p>'+independent;
    return;
  }
- const allRows=scorecardRows();
  const strategies=scorecardStrategies(allRows);
  const forecasts=Object.entries(strategies).flatMap(([key,{rows}])=>rows.map(row=>({...row,displayVersion:key.replace('paper',' paper').toUpperCase()})))
    .sort((a,b)=>b.publishedAt-a.publishedAt);
- const comparisonBody=(entryPerformanceView==='comparison'
-   ?'<p class="small">A 70+ comparison uses the first qualifying breakout for each rule independently. It can include the same breakout as the 75+ group.</p>'
-   :entryPerformanceView==='historical'?'<p class="small">Historical results appear here when a replay uses the current entry and profit-exit rules.</p>':
-   '<p class="small">V1 and V2 use their published confirmation rules. V3 uses a 75+ composite. V4 checks AI candidates against Schwab quotes and daily history. Positions and returns are modeled, not brokerage fills.</p>');
- const comparison=entryPerformanceView!=='historical'?'<details class="performanceComparison"'+(entryPerformanceView==='comparison'?' open':'')+
-   '><summary>Compare 75+ and 70+ rules</summary><p class="small">V2 confirmations and modeled outcomes</p>'+
-   '<div class="performanceScroll"><table><thead><tr><th scope="col">Rule</th><th scope="col">Signals</th><th scope="col">Closed</th><th scope="col">Win rate</th><th scope="col">Target-hit rate</th><th scope="col">Average net return</th></tr></thead><tbody>'+
-   [['live','75+'],['comparison','70+']].map(([cohort,label])=>{
-     const m=summarizePerformance(scorecardStrategies(data.rows,cohort).v2.rows);
-     return '<tr><th scope="row">'+label+'</th><td>'+m.sample+'</td><td>'+m.closed+'</td><td>'+esc(performancePercent(m.winRate,true))+
-       '</td><td>'+esc(performancePercent(m.targetRate,true))+'</td><td>'+esc(performancePercent(m.average))+'</td></tr>';
+ const comparisonBody=entryPerformanceView==='comparison'
+   ?'<p class="small">The 70+ and 75+ rules may include the same breakout; do not add their results together.</p>':'';
+ const cohorts=[['live','75+'],['comparison','70+']].map(([cohort,label])=>[label,scorecardStrategies(data.rows,cohort).v2]).filter(([,strategy])=>strategy);
+ const comparison=entryPerformanceView==='comparison'&&cohorts.length===2?'<details class="performanceComparison" open>'+
+   '<summary>Compare 75+ and 70+ rules</summary><p class="small">V2 modeled fills only</p>'+
+   '<div class="performanceScroll"><table><thead><tr><th scope="col">Rule</th><th scope="col">Entries</th><th scope="col">Closed</th><th scope="col">Target-hit rate</th><th scope="col">Average net return</th></tr></thead><tbody>'+
+   cohorts.map(([label,strategy])=>{
+     const m=summarizePerformance(strategy.rows);
+     return '<tr><th scope="row">'+label+'</th><td>'+m.filled+'</td><td>'+m.closed+'</td><td>'+esc(performancePercent(m.targetRate,true))+'</td><td>'+esc(performancePercent(m.average))+'</td></tr>';
    }).join('')+'</tbody></table></div></details>':'';
  const rows=forecasts.slice(0,entryPerformanceLimit).map(signal=>{
-   const related=relatedModeledTrade(signal,data.rows);
-   const row=related||signal;
+   const row=signal;
    const filled=Number.isFinite(row.entryPrice);
    const closed=completedPerformance.has(row.status);
    const pending=row.status==='pending';
-   const status=(pending&&row.modeledReplay?'Awaiting historical price replay':(performanceStatuses[row.status]||'Data pending'))+(related?' · Existing trade':'');
+   const status=(pending&&row.modeledReplay?'Awaiting historical price replay':(performanceStatuses[row.status]||'Data pending'));
    const priceTime=(price,time)=>esc(money(price))+'<br><small>'+performanceDate(time)+'</small>';
-   const mark=closed?priceTime(row.exitPrice,row.exitAt):row.status==='open'?priceTime(row.markPrice,row.markAt):'';
+   const mark=closed?priceTime(row.exitPrice,row.exitAt):row.status==='open'&&Number.isFinite(row.markPrice)?priceTime(row.markPrice,row.markAt):'';
    const outcome=mark+(Number.isFinite(row.netReturn)?
      '<br><strong>'+esc(performancePercent(row.netReturn))+'</strong><br><small>'+
      (closed?'Realized P/L ':'Open P/L ')+esc(money(modeledProfit(row.netReturn)))+'</small>':'');
@@ -2039,7 +2050,7 @@ function renderEntryPerformance(){
  const versionsPanel=(v3Status&&v3PerformanceError?'<p role="status">Refresh failed · showing saved results from '+performanceDate(v3Status.updatedAt)+'</p>':'')+'<div class="monitorTiles scorecardVersions">'+Object.entries(strategies).map(([key,{name,rows,available=true}])=>{
  if(!available)return '<div class="tile"><strong>'+name+'</strong><p>'+esc(key==='v4'?v4Note:v3Note)+'</p><p>Entries — · Closed — · Open —</p><p>Realized — · Open P/L —</p><p>Combined — · Average closed return —</p></div>';
  
- const s=summarizePerformance(rows),pl=paperPL(s);return '<button type="button" class="tile" data-performance-strategy="'+key+'" aria-haspopup="dialog"><strong>'+name+'</strong><p>'+s.filled+' entries · '+s.closed+' closed · '+s.open+' open</p><p>Realized '+money(s.realized)+' · Open P/L '+esc(pl.open)+'</p><p>Combined '+esc([pl.combined,pl.note].filter(Boolean).join(' · '))+' · Average closed return '+performancePercent(s.average)+'</p></button>'}).join('')+'</div>';
+ const s=summarizePerformance(rows),pl=paperPL(s);return '<button type="button" class="tile" data-performance-strategy="'+key+'" aria-haspopup="dialog"><strong>'+name+'</strong><p>'+s.filled+' entries · '+s.closed+' closed · '+s.open+' open</p><p>Realized '+money(s.realized)+' · Open P/L '+esc(pl.open)+'</p><p>Combined '+esc([pl.combined,pl.note].filter(Boolean).join(' · '))+(s.closed?' · Average closed return '+performancePercent(s.average):'')+'</p></button>'}).join('')+'</div>';
  const strategyDetails=Object.entries(strategies).map(([key,{name,rows,available=true}])=>
    '<section aria-labelledby="scorecard-'+key+'"><h3 id="scorecard-'+key+'">'+esc(name)+'</h3>'+
    (key.endsWith('paper')?'<p class="small">'+(v3Status[key.slice(0,2)].enabled?'Simulation enabled':'Simulation off · saved results retained')+' · Schwab five-minute bars · <a href="'+schwabCardsOrigin+'/api/schwab/settings#paper">Paper settings</a></p>':'')+
@@ -2048,11 +2059,16 @@ function renderEntryPerformance(){
      (!available&&(!validSchwabSession(schwabCardSession)||v3PerformanceError.startsWith('Connect Schwab'))?'<a href="'+schwabCardsOrigin+'/api/schwab/card-connect">Connect Schwab</a>':'<a href="'+schwabCardsOrigin+'/api/schwab/settings">V3 trading settings</a>')+
      '</p>':'')+
    strategyMetricTiles(key,rows,available)+'</section>').join('');
- settingsPanel.innerHTML=top+versionsPanel+independent+strategyDetails+comparisonBody+comparison+results+
-   (forecasts.length>entryPerformanceLimit?'<button id="moreEntryPerformance">Show more signals</button>':'')+
+ const sourceNote=entryPerformanceView==='paper'?'Private paper simulation · not actual Schwab orders.':'Published modeled outcomes · not actual Schwab orders.';
+ const asOf=entryPerformanceView==='paper'?v3Status?.updatedAt:data.updatedAt;
+ const notice='<p class="small" role="status">'+sourceNote+' '+(Number.isFinite(asOf)?'Ledger as of '+performanceDate(asOf)+'. ':'')+
+   'Only priced entries with identifiable strategies are shown. Pending, skipped and incomplete records remain in the ledger. $10,000 modeled per entry. Target-only exits exclude open losses from the closed-trade win rate.'+
+   (entryPerformanceView!=='paper'&&data.removedLossOrders>0?' '+esc(data.removedLossOrders)+' legacy loss closures were excluded by a previous ledger reset; this is not a complete historical track record.':'')+'</p>';
+ settingsPanel.innerHTML=top+notice+versionsPanel+strategyDetails+comparisonBody+comparison+results+independent+
+   (forecasts.length>entryPerformanceLimit?'<button id="moreEntryPerformance">Show more trades</button>':'')+
    '<details class="performanceComparison"><summary>How outcomes are measured</summary><p class="small">Each stock can have one open order per strategy and view. For new V1–V3 entries at or above 99% of the prior 52-week high, the target is 1% net after estimated costs. Otherwise, daily exits use 14-day ATR from completed daily candles, capped below nearby daily resistance, with at least 1.5× estimated reward to risk. If the daily target does not qualify, the order uses a 1% net profit target.</p>'+
    '<p class="small">This is a profit-only model. The closed-order win rate excludes all open positions, including positions with unrealized losses. Peak return uses available highs after the modeled entry and is shown after estimated costs. V3 records the peak from available replay bars through its final simulation update; it does not continue updating after closure.</p>'+
-   '<p class="small">Estimated round-trip costs: '+esc(data.costBps)+' basis points. Legacy loss-closed orders removed at reset: '+esc(data.removedLossOrders??0)+'.</p></details>'+
+   '<p class="small">Estimated round-trip costs: '+esc(data.costBps??'Not reported')+' basis points. Legacy loss-closed orders removed at reset: '+esc(data.removedLossOrders??'Not reported')+'.</p></details>'+
    (entryPerformanceError?'<p role="status">The latest update could not load. Showing the last available scorecard.</p>':'');
 }
 function loadEntryPerformance(){
@@ -2375,5 +2391,6 @@ loadEntryPerformance();
 setInterval(()=>{if(!document.hidden)loadEntryPerformance()},60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&settingsOpen&&settingsView==='entryPerformance')loadEntryPerformance()});
 initializeRankfolioLanguage();
+
 
 
