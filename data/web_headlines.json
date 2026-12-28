@@ -1,29 +1,37 @@
 {
   "Yahoo Finance": {
-    "checked": "2026-12-27T23:00:10+00:00",
-    "status": "No readable headlines",
+    "checked": "2026-12-28T02:58:43+00:00",
+    "status": "Available",
     "rows": [
       {
-        "title": "Her Husband of 19 Years Died Before Their Divorce Was Final. Now a Court Says She Gets No Share of His Estate",
-        "url": "https://www.yahoo.com/news/us/articles/her-husband-19-years-died-165536375.html"
+        "title": "Bernie Sanders Slams Rising Home Prices, Calls for Affordable Housing Over 'Endless Wars,' Adam Schiff Urges Action from New Congress",
+        "url": "https://www.yahoo.com/news/politics/articles/bernie-sanders-slams-rising-home-013004760.html"
+      },
+      {
+        "title": "She Never Got to Go to College. When She Died at 105, She Left Nearly $10 Million to Help Students at 17 of Them",
+        "url": "https://www.yahoo.com/news/us/articles/she-never-got-college-she-012628488.html"
+      },
+      {
+        "title": "Becky Quick Asked Warren Buffett About His Estate in July. Her Name Was Already on the List for a $20 Million Trust but She ‘Will Not Take Any Money’",
+        "url": "https://www.yahoo.com/news/politics/articles/becky-quick-asked-warren-buffett-003005076.html"
       }
     ],
-    "collected": "2026-12-27T18:58:32+00:00"
+    "collected": "2026-12-28T02:58:43+00:00"
   },
   "MarketWatch": {
-    "checked": "2026-12-27T23:00:10+00:00",
+    "checked": "2026-12-28T02:58:43+00:00",
     "status": "HTTP 401",
     "rows": [],
     "collected": null
   },
   "Google Finance": {
-    "checked": "2026-12-27T23:00:10+00:00",
+    "checked": "2026-12-28T02:58:43+00:00",
     "status": "No readable headlines",
     "rows": [],
     "collected": null
   },
   "StockAnalysis.com": {
-    "checked": "2026-12-27T23:00:10+00:00",
+    "checked": "2026-12-28T02:58:43+00:00",
     "status": "Available",
     "rows": [
       {
@@ -127,10 +135,10 @@
         "url": "https://stockanalysis.com/news/mortgage-rate-falls-third-week-december-2026/"
       }
     ],
-    "collected": "2026-12-27T23:00:10+00:00"
+    "collected": "2026-12-28T02:58:43+00:00"
   },
   "MarketBeat": {
-    "checked": "2026-12-27T23:00:10+00:00",
+    "checked": "2026-12-28T02:58:43+00:00",
     "status": "HTTP 403",
     "rows": [
       {
@@ -237,24 +245,60 @@
     "collected": "2026-11-19T21:06:46+00:00"
   },
   "The Motley Fool": {
-    "checked": "2026-12-27T23:00:10+00:00",
+    "checked": "2026-12-28T02:58:43+00:00",
     "status": "Available",
     "rows": [
       {
-        "title": "Fantastic News for SpaceX Stock Investors",
-        "url": "https://www.fool.com/investing/2026/12/27/fantastic-news-for-spacex-stock-investors/"
+        "title": "Realty Income's 5 Dividend Hikes This Year Added Up to Only 1.7%. Here's When I Expect the Payout to Double.",
+        "url": "https://www.fool.com/investing/2026/12/27/realty-income-s-5-dividend-hikes-this-year-added-up-to-only-1-7-here-s-when-i-expect-the-payout-to-double/"
       },
       {
-        "title": "Tesla Stock Has Started 3 Years in a Row With a Double-Digit Drop. History Says How the Year Usually Ends. Investors who wait until the end of March to buy shares may be surprised by how much waiting has cost them in the past.",
-        "url": "https://www.fool.com/investing/2026/12/27/tesla-stock-has-started-3-years-in-a-row-with-a-double-digit-drop-history-says-how-the-year-usually-ends/"
+        "title": "GE Vernova Has Gas Turbine Reservations Through 2032. Is That a Moat or a Risk Heading Into 2027? GE Vernova's backlog sits at a huge $197 billion, which is good news on the one hand, but a near-term risk on the other.",
+        "url": "https://www.fool.com/investing/2026/12/27/ge-vernova-has-gas-turbine-reservations-through-2032-is-that-a-moat-or-a-risk-heading-into-2027/"
       },
       {
-        "title": "3 ETFs to Buy and Hold for the Next Decade, According to Vanguard Analysts Adding these three ETFs to your portfolio could boost returns and reduce volatility.",
-        "url": "https://www.fool.com/investing/2026/12/27/3-etfs-to-buy-and-hold-for-the-next-decade-according-to-vanguard-analysts/"
+        "title": "Prosper Junior Bakiny",
+        "url": "https://www.fool.com/author/20111/"
       },
       {
-        "title": "3 Stocks I'd Be Comfortable Holding Forever, Starting With Berkshire Hathaway I'd be happy to hold all three stocks for decades, but only two look worth buying at today's prices.",
-        "url": "https://www.fool.com/investing/2026/12/27/3-stocks-i-d-be-comfortable-holding-forever-starting-with-berkshire-hathaway/"
+        "title": "2 Stocks to Buy Right Now and Hold for a Decade These growth stocks can reward patient investors.",
+        "url": "https://www.fool.com/investing/2026/12/27/2-stocks-to-buy-right-now-and-hold-for-a-decade/"
+      },
+      {
+        "title": "Warren Buffett's Successor Greg Abel Is Holding Coca-Cola and Kraft Heinz. Here's a Consumer Stock That Could Be an Even Better Buy in 2027. Abel has made changes to Berkshire Hathaway's portfolio, but stuck with two big consumer staples stocks; Hershey could be a better choice for you.",
+        "url": "https://www.fool.com/investing/2026/12/27/warren-buffetts-successor-greg-abel-is-holding-coca-cola-and-kraft-heinz-heres-a-consumer-stock-that-could-be-an-even-better-buy-in-2027/"
+      },
+      {
+        "title": "Could SpaceX Stock Repeat Facebook's IPO Success? Here's What a $10,000 Investment Could Be Worth by 2031. Based on Meta's stock price performance after its IPO, a $10,000 investment in SpaceX may be worth the risk, but it could take a few years to see a return.",
+        "url": "https://www.fool.com/investing/2026/12/27/could-spacex-stock-repeat-facebook-s-ipo-success-here-s-what-a-usd10-000-investment-could-be-worth-by-2031/"
+      },
+      {
+        "title": "Not IonQ. Not Rigetti. This Is the Quantum Stock I'd Buy for 2027 and Beyond. IonQ and Rigetti offer pure bets on quantum computing, but I think IBM gives investors a real shot at the quantum payoff without betting the whole company on it.",
+        "url": "https://www.fool.com/investing/2026/12/27/not-ionq-not-rigetti-this-is-the-quantum-stock-i-d-buy-for-2027-and-beyond/"
+      },
+      {
+        "title": "SpaceX’s First Full Year as a Public Company Starts Now. Here’s What It Could Be Worth by the End of 2027. Wall Street's price targets for SpaceX range from $100 to $800. Here's what investors should really expect.",
+        "url": "https://www.fool.com/investing/2026/12/27/spacex-s-first-full-year-as-a-public-company-starts-now-here-s-what-it-could-be-worth-by-the-end-of-2027/"
+      },
+      {
+        "title": "Social Security Retirees Get a Bigger Check in 2027. These 3 Healthcare Dividend Stocks Can Raise Your Income Even More Social Security checks are going to rise, on average, by $75 in 2027, but high-yield stocks like Medtronic, Novo Nordisk, and Pfizer can add even more to the kitty.",
+        "url": "https://www.fool.com/investing/2026/12/27/social-security-retirees-get-a-bigger-check-in-2027-these-3-healthcare-dividend-stocks-can-raise-your-income-even-more/"
+      },
+      {
+        "title": "Taiwan Semiconductor Stock Has Done the Same Thing Every January Since 2021. History Says What to Expect in 2027. Some of the chipmaker's best Januaries have been followed by a rough 11 months for shareholders.",
+        "url": "https://www.fool.com/investing/2026/12/27/taiwan-semiconductor-stock-has-done-the-same-thing-every-january-since-2021-history-says-what-to-expect-in-2027/"
+      },
+      {
+        "title": "There Is 1 Big Obvious Risk Facing the Stock Market in 2027. But History Shows That the Biggest Risks Might Be Unimaginable. The AI data center buildout has become a big risk for stocks in 2027. But even after unimaginable risks become reality, the S&P 500 tends to bounce back.",
+        "url": "https://www.fool.com/investing/2026/12/27/there-is-1-big-obvious-risk-facing-the-stock-market-in-2027-but-history-shows-that-the-biggest-risks-might-be-unimaginable/"
+      },
+      {
+        "title": "Rocket Lab Just Closed Its $8 Billion Iridium Deal. Here's What the Combined Company Earns -- and What I'd Pay for the Stock. Now that the dust of the merger is settling, it’s time to put the combined companies into the proper fiscal perspective.",
+        "url": "https://www.fool.com/investing/2026/12/27/rocket-lab-just-closed-its-8-billion-iridium-deal-heres-what-the-combined-company-earns-and-what-id-pay-for-the-stock/"
+      },
+      {
+        "title": "Prediction: Archer Aviation Carries Paying Passengers in 2027. Here's What $1,000 Invested Today Could Be Worth When It Does. The day Archer carries its first paying passengers could be a double-edged sword for shareholders.",
+        "url": "https://www.fool.com/investing/2026/12/27/prediction-archer-aviation-carries-paying-passengers-in-2027-heres-what-1000-invested-today-could-be-worth-when-it-does/"
       },
       {
         "title": "Forget NuScale: BWX Technologies Is the Smarter Nuclear Stock to Buy for 2027 Nuclear power is back, and the long-term forecasts keep getting bigger.",
@@ -265,12 +309,16 @@
         "url": "https://www.fool.com/investing/2026/12/27/vertex-is-building-5-potential-billion-dollar-drug-franchises-heres-why-investors-should-pay-attention/"
       },
       {
-        "title": "Prosper Junior Bakiny",
-        "url": "https://www.fool.com/author/20111/"
+        "title": "Fantastic News for SpaceX Stock Investors The company is clearly highly innovative, but that might not be enough to make the stock a buy.",
+        "url": "https://www.fool.com/investing/2026/12/27/fantastic-news-for-spacex-stock-investors/"
       },
       {
         "title": "Top 3 New Year's Resolutions for Investors in 2027 Want to have a more calm, confident, peaceful year of investing in 2027? These three tips could help.",
         "url": "https://www.fool.com/investing/2026/12/27/top-3-new-year-s-resolutions-for-investors-in-2027/"
+      },
+      {
+        "title": "Tesla Stock Has Started 3 Years in a Row With a Double-Digit Drop. History Says How the Year Usually Ends. Investors who wait until the end of March to buy shares may be surprised by how much waiting has cost them in the past.",
+        "url": "https://www.fool.com/investing/2026/12/27/tesla-stock-has-started-3-years-in-a-row-with-a-double-digit-drop-history-says-how-the-year-usually-ends/"
       },
       {
         "title": "Crypto Market Today, Dec. 27: Bitcoin Holds Near $50,000 as Crypto Markets Search for Direction Ahead of 2027 Bitcoin's recent stability and improving ETF demand offer some encouragement, but lingering economic uncertainty and selling pressure could shape crypto markets heading into the new year.",
@@ -283,65 +331,61 @@
       {
         "title": "Will the S&P 500 End 2026 as a \"Bad\" Year, or a \"Normal\" Year? History Shows 1 Important Lesson for Investors. A few weeks ago, the S&P 500 seemed headed for a bad year, with a nearly 0% return in 2026. But suddenly, the stock market is looking surprisingly normal.",
         "url": "https://www.fool.com/investing/2026/12/27/will-the-s-and-p-500-end-2026-as-a-bad-year-or-a-normal-year-history-shows-1-important-lesson-for-investors/"
-      },
-      {
-        "title": "Prediction: When SpaceX Retires the Falcon 9, It Will Create a Bonanza for Boeing SpaceX had a monopoly on crewed spaceflight in the U.S. Now it plans to hand it to Boeing.",
-        "url": "https://www.fool.com/investing/2026/12/27/prediction-when-spacex-retires-the-falcon-9-it-will-create-a-bonanza-for-boeing/"
-      },
-      {
-        "title": "The Motley Fool Team",
-        "url": "https://www.fool.com/author/20646/"
-      },
-      {
-        "title": "Innoviz Lowers 2026 Revenue Guidance Innoviz is leaning on higher-priced defense sales through Perciz as an automaker pushes its production start into 2027.",
-        "url": "https://www.fool.com/earnings/takeaways/2026/12/27/innoviz-3-key-takeaways-for-long-term-investors/"
-      },
-      {
-        "title": "RADCOM Q3: Revenue Rises 19.4% From Q2 RADCOM says its software can lower operators' total cost of ownership as server costs delay network upgrades.",
-        "url": "https://www.fool.com/earnings/takeaways/2026/12/27/radcom-3-key-takeaways-for-long-term-investors/"
-      },
-      {
-        "title": "If You'd Invested $10,000 in Each of These 5 Space Stocks at the Start of 2026, Here's How Much You'd Have Today Most space stocks crashed after the Space Exploration Technologies IPO -- but Wall Street still loves space stocks in 2027.",
-        "url": "https://www.fool.com/investing/2026/12/27/if-youd-invested-10000-in-each-of-these-5-space-stocks-at-the-start-of-2026-heres-how-much-youd-have-today/"
-      },
-      {
-        "title": "Is Procter & Gamble Stock a Buy Before 2027? Procter & Gamble is a firm hold, but that may not be enough to attract buyers.",
-        "url": "https://www.fool.com/investing/2026/12/27/is-procter-gamble-stock-a-buy-before-2027/"
-      },
-      {
-        "title": "Prediction: $5,000 Invested in Nvidia Will Be Worth This Much by 2030 Perhaps the market is underestimating Nvidia far too much.",
-        "url": "https://www.fool.com/investing/2026/12/27/prediction-usd5-000-invested-in-nvidia-will-be-worth-this-much-by-2030/"
-      },
-      {
-        "title": "The Stock Market Is Doing Something for the First Time in Decades. Here's What History Says Comes Next. Brace yourself: 2027 could be a wild ride.",
-        "url": "https://www.fool.com/investing/2026/12/27/the-stock-market-is-doing-something-for-the-first-time-in-decades-heres-what-history-says-comes-next/"
-      },
-      {
-        "title": "Prediction: These 2 Biotech Stocks Will Deliver Market-Beating Returns Over the Next 5 Years One thing they have in common: They have attractive pipelines.",
-        "url": "https://www.fool.com/investing/2026/12/27/prediction-these-2-biotech-stocks-will-deliver-market-beating-returns-over-the-next-5-years/"
-      },
-      {
-        "title": "I Own Alphabet Stock. Do I Really Need to Buy SpaceX and Anthropic in 2027? Alphabet's investments in two of the market's hottest stocks are worth around $365 billion. I crunched the numbers to see how much they could actually move the needle for my portfolio.",
-        "url": "https://www.fool.com/investing/2026/12/27/i-own-alphabet-stock-do-i-really-need-to-buy-spacex-and-anthropic-in-2027/"
-      },
-      {
-        "title": "2 ETFs I'm Buying in 2027 and Holding Forever VOO and QQQM are no-brainer buys for 2027 and beyond.",
-        "url": "https://www.fool.com/investing/2026/12/27/2-etfs-i-m-buying-in-2027-and-holding-forever/"
       }
     ],
-    "collected": "2026-12-27T23:00:10+00:00"
+    "collected": "2026-12-28T02:58:43+00:00"
   },
   "Finviz": {
-    "checked": "2026-12-27T23:00:10+00:00",
+    "checked": "2026-12-28T02:58:43+00:00",
     "status": "Available",
     "rows": [
       {
-        "title": "Trump won't sign chip export control bill after all",
-        "url": "https://finance.yahoo.com/markets/article/trump-wont-sign-chip-export-control-bill-saying-it-does-serious-damage-to-us-china-relations-221512574.html"
+        "title": "Singapore becomes first country to charge Megaspeed in Nvidia chip scandal",
+        "url": "https://www.bbc.co.uk/news/articles/c6wyy9080x2mo?at_medium=RSS&at_campaign=rss"
       },
       {
-        "title": "Asian Stocks Set for Cautious Start, Bitcoin Gains: Markets Wrap",
+        "title": "Indian shares likely to open higher on steady oil",
+        "url": "https://www.reuters.com/world/india/indian-shares-likely-open-higher-steady-oil-2026-12-28/"
+      },
+      {
+        "title": "The Federal Reserve is the 'most dangerous enemy' of the U.S., Trump says, calling for lower rates",
+        "url": "https://www.cnbc.com/2026/12/28/trump-fed-rates-inflation-warsh.html"
+      },
+      {
+        "title": "Asian Stocks, Nasdaq Futures Drop on Chip Concerns: Markets Wrap",
         "url": "https://www.bloomberg.com/news/articles/2026-12-27/asian-stocks-set-for-cautious-start-bitcoin-gains-markets-wrap"
+      },
+      {
+        "title": "Wall St Week Ahead Investors eye Fed minutes to close out volatile US stocks year",
+        "url": "https://www.reuters.com/business/wall-st-week-ahead-investors-eye-fed-minutes-close-out-volatile-us-stocks-year-2026-12-28/"
+      },
+      {
+        "title": "Stocks hesitant as US bill to curb China's chip access casts shadow",
+        "url": "https://www.reuters.com/world/china/global-markets-wrapup-1-2026-12-28/"
+      },
+      {
+        "title": "Stock futures are slightly lower ahead of final trading week of 2026",
+        "url": "https://www.cnbc.com/2026/12/27/stock-market-today-live-updates.html"
+      },
+      {
+        "title": "Japan’s SBI Leapfrogs Wall Street Giants to No. 2 Spot in IPOs",
+        "url": "https://www.bloomberg.com/news/articles/2026-12-27/japan-s-sbi-leapfrogs-wall-street-giants-to-no-2-spot-in-ipos"
+      },
+      {
+        "title": "Oil Edges Lower With Hormuz Flows and Tanker Attacks in Focus",
+        "url": "https://www.bloomberg.com/news/articles/2026-12-27/latest-oil-market-news-and-analysis-for-dec-28"
+      },
+      {
+        "title": "Malaysia’s Anwar Faces a Shorter Runway to Win Back Voters as Coalition Rift Deepens",
+        "url": "https://www.bloomberg.com/news/articles/2026-12-27/malaysia-pm-anwar-faces-coalition-turmoil-as-zahid-pushes-for-early-elections"
+      },
+      {
+        "title": "Bangladesh Calls in Army as Violence Flares, Hasina Vows Return",
+        "url": "https://www.bloomberg.com/news/articles/2026-12-27/bangladesh-calls-in-army-as-violence-flares-hasina-vows-return"
+      },
+      {
+        "title": "Trump won't sign chip export control bill after all",
+        "url": "https://finance.yahoo.com/markets/article/trump-wont-sign-chip-export-control-bill-saying-it-does-serious-damage-to-us-china-relations-221512574.html"
       },
       {
         "title": "Trump says he will not sign bill that puts tight limits on AI chip exports",
@@ -356,8 +400,16 @@
         "url": "https://www.bloomberg.com/news/features/2026-12-27/12-defining-market-trades-of-2026-iran-war-bets-ai-riches-polymarket-profit"
       },
       {
+        "title": "Japan Life Insurers Revamp Products in Battle for Savings",
+        "url": "https://www.bloomberg.com/news/articles/2026-12-27/japan-life-insurers-revamp-products-in-battle-for-savings"
+      },
+      {
         "title": "Guyana to Decide Whether to Downgrade Cuba Ties After Summit",
         "url": "https://www.bloomberg.com/news/articles/2026-12-27/guyana-to-decide-whether-to-downgrade-cuba-ties-after-summit"
+      },
+      {
+        "title": "US Bond Market Focus Turns to Fed Minutes in Last Week of Year",
+        "url": "https://www.bloomberg.com/news/articles/2026-12-27/us-bond-market-focus-turns-to-fed-minutes-in-last-week-of-year"
       },
       {
         "title": "Elizabeth Holmes’s Longtime Lawyers Will No Longer Represent Her",
@@ -386,62 +438,30 @@
       {
         "title": "One session in, and Wall Street is already anxious about its ‘Santa Claus rally’",
         "url": "https://www.marketwatch.com/bulletins/redirect/go?g=cbe37581-1f04-4acb-9cc1-1b84faac1226&mod=mw_rss_bulletins"
-      },
-      {
-        "title": "Wall St Week Ahead: Investors eye Fed minutes to close out volatile US stocks year",
-        "url": "https://www.reuters.com/business/wall-st-week-ahead-investors-eye-fed-minutes-close-out-volatile-us-stocks-year-2026-12-24/"
-      },
-      {
-        "title": "Don’t worry too much about a broad stock-market crash. But these two hot sectors are another story.",
-        "url": "https://www.marketwatch.com/story/dont-worry-too-much-about-a-broad-stock-market-crash-but-these-two-hot-sectors-are-another-story-8d6a9507"
-      },
-      {
-        "title": "Economic calendar: New Year’s Eve brings jobless-claims data",
-        "url": "https://www.marketwatch.com/bulletins/redirect/go?g=b128a44a-18a1-47bf-a167-9d622d525edc&mod=mw_rss_bulletins"
-      },
-      {
-        "title": "Russia Struggles to Restore Heating and Water in Key Arctic Port",
-        "url": "https://www.bloomberg.com/news/articles/2026-12-27/russia-struggles-to-restore-heating-and-water-in-key-arctic-port"
-      },
-      {
-        "title": "Israel Protest Violence Escalates, Putting Eisenkot to Test",
-        "url": "https://www.bloomberg.com/news/articles/2026-12-27/israel-s-eisenkot-vows-crackdown-after-protests-leave-120-injured"
-      },
-      {
-        "title": "Israel Kills Hezbollah Military Chief as Mideast Tensions Flare",
-        "url": "https://www.bloomberg.com/news/articles/2026-12-27/israel-kills-hezbollah-military-chief-as-mideast-tensions-flare"
-      },
-      {
-        "title": "What you should be worrying about instead of a stock-market-wide crash",
-        "url": "https://www.marketwatch.com/bulletins/redirect/go?g=3e9a5c93-75e2-427b-b6df-85b7dc02d536&mod=mw_rss_bulletins"
-      },
-      {
-        "title": "The stock market's biggest 2027 trap could be hiding behind the S&P 500 rally",
-        "url": "https://finance.yahoo.com/markets/article/the-stock-markets-biggest-2027-trap-could-be-hiding-behind-the-sp-500-rally-120000644.html"
-      },
-      {
-        "title": "Rail passengers urged not to travel as 'extremely busy' services expected",
-        "url": "https://www.bbc.co.uk/news/articles/c3qjjvvqk0zqo?at_medium=RSS&at_campaign=rss"
-      },
-      {
-        "title": "Luxury’s Hottest Growth Trend Is Off-Limits to Investors",
-        "url": "https://www.wsj.com/finance/investing/luxurys-hottest-growth-trend-is-off-limits-to-investors-27da6fdb?mod=rss_markets_main"
-      },
-      {
-        "title": "Private Credit Wants to Back Cult Movies, Garbage Trucks and Whiskey",
-        "url": "https://www.wsj.com/finance/investing/private-credit-wants-to-back-cult-movies-garbage-trucks-and-whiskey-3c9d989e?mod=rss_markets_main"
-      },
-      {
-        "title": "Warm Weather Disrupt Peru’s Potato Harvests, Forcing Restaurants to Ration",
-        "url": "https://www.nytimes.com/2026/12/27/world/americas/el-nino-weather-peru-potatoes.html"
       }
     ],
-    "collected": "2026-12-27T23:00:10+00:00"
+    "collected": "2026-12-28T02:58:43+00:00"
   },
   "Stocktwits": {
-    "checked": "2026-12-27T23:00:10+00:00",
+    "checked": "2026-12-28T02:58:43+00:00",
     "status": "Available",
     "rows": [
+      {
+        "title": "Bitcoin Nears Holders’ Average Buy Price As Whales Scoop Up 80,000 BTC — Is A Year-End Rally Coming?",
+        "url": "https://stocktwits.com/news-articles/markets/cryptocurrency/bitcoin-nears-holders-average-buy-price-as-whales-scoop-up-80-000-btc-is-a-year-end-rally-coming/cNdMEFiRaBw"
+      },
+      {
+        "title": "SPCX, GOOGL, AMZN, META, INTC— Why Retail Traders Couldn’t Take Their Eyes Off These Stocks Last Week",
+        "url": "https://stocktwits.com/news-articles/markets/equity/spcx-googl-amzn-meta-intc-why-retail-traders-couldnt-take-their-eyes-off-these-stocks-last-week/cNdM3F6RaBH"
+      },
+      {
+        "title": "SKHY Stock In Focus: South Korean Giant Starts Mass Production Of New Memory Chip Ahead Of Schedule",
+        "url": "https://stocktwits.com/news-articles/markets/equity/skhy-stock-in-focus-south-korean-giant-starts-mass-production-of-new-memory-chip-ahead-of-schedule/cNdM3iSRaBu"
+      },
+      {
+        "title": "Trump Says China Chip Bill Is ‘Bad And Dangerous’ But Will Let It Pass – NVDA, AMD, INTC Stocks Slip, While USAR, UUUU, MP Shares Gain",
+        "url": "https://stocktwits.com/news-articles/markets/equity/trump-wont-sign-china-chip-export-bill-usar-mp-uuuu-nvda-intc-amd-stocks/cNdMdcIRaBM"
+      },
       {
         "title": "Bitcoin Was A Smoother Ride Than Chip Stocks For Nearly Half Of 2026 — But Chips Made The Money",
         "url": "https://stocktwits.com/news-articles/markets/cryptocurrency/bitcoin-was-a-smoother-ride-than-chip-stocks-for-nearly-half-of-2026-but-chips-made-the-money/cNdAgQbRaBs"
@@ -525,24 +545,8 @@
       {
         "title": "Jimmy Panetta Responds To Elon Musk's 'Traitor' Attack, Vows Investigation Into Starlink Ukraine Throttling — 'Why Did They Keep It Secret?'",
         "url": "https://stocktwits.com/news-articles/markets/equity/rep-jimmy-panetta-elon-musk-traitor-attack-spacex-starlink-ukraine/cNd8DuTRaB3"
-      },
-      {
-        "title": "Boeing, RTX Rake Up Multi-Million-Dollar Contracts — But Ondas Is The Standout Pick This Week",
-        "url": "https://stocktwits.com/news-articles/markets/equity/boeing-rtx-rake-up-multi-million-dollar-contracts-but-ondas-is-the-standout-pick-this-week/cNdNCDPRaJ6"
-      },
-      {
-        "title": "The Weekly Bond Spread: Sticky Inflation Keeps Treasuries Boxed In This Week As Fed Rate-Hike Bets Hold Firm",
-        "url": "https://stocktwits.com/news-articles/markets/equity/the-weekly-bond-spread-sticky-inflation-keeps-treasuries-boxed-in-this-week-as-fed-rate-hike-bets-hold-firm/cNdN1JlRaJv"
-      },
-      {
-        "title": "S&P 500 Gains For Second Straight Week As Investors Brace For Year-End Rally — SPCX, MRNA, ANT, BE, VKTX In Focus",
-        "url": "https://stocktwits.com/news-articles/markets/equity/s-and-p-500-gains-for-second-straight-week-as-investors-brace-for-year-end-rally-spcx-mrna-ant-be-vktx-in-focus/cNdlBNYRaJH"
-      },
-      {
-        "title": "Ford Tells Drivers In Recalled SUVs To Get Fresh Air And Medical Attention Over Carbon Monoxide Risk Associated With Two Deaths",
-        "url": "https://stocktwits.com/news-articles/markets/equity/ford-tells-drivers-in-recalled-su-vs-to-get-fresh-air-and-medical-attention-over-carbon-monoxide-risk-associated-with-two-deaths/cNdlB0pRaJu"
       }
     ],
-    "collected": "2026-12-27T23:00:10+00:00"
+    "collected": "2026-12-28T02:58:43+00:00"
   }
 }
