@@ -49,14 +49,18 @@ def persist(tokens, account):
     if not account_hash:
         raise ValueError('Empty account')
     owner = digest('account', account_hash)
-    encrypted = seal(dict(tokens, received_at=int(time.time())))
+    expires=int(tokens['expires_in'])
+    if not 0<expires<=86400:raise ValueError('Invalid access token lifetime')
+    received=int(time.time())
+    encrypted = seal(dict(tokens, received_at=received))
     encrypted_hash = seal(account_hash)
     sql(f"""INSERT INTO rankfolio.broker_connection
-        (owner_id,encrypted_credentials,encrypted_account_hash,last_account_read)
-        VALUES ('{owner}',decode('{encrypted}','hex'),decode('{encrypted_hash}','hex'),now())
+        (owner_id,encrypted_credentials,encrypted_account_hash,last_account_read,authorized_at,access_expires_at,last_token_refresh_at)
+        VALUES ('{owner}',decode('{encrypted}','hex'),decode('{encrypted_hash}','hex'),now(),to_timestamp({received}),to_timestamp({received+expires}),now())
         ON CONFLICT(owner_id) DO UPDATE SET encrypted_credentials=excluded.encrypted_credentials,
         encrypted_account_hash=excluded.encrypted_account_hash,last_account_read=now(),
-        reconnect_required=false;""")
+        authorized_at=excluded.authorized_at,access_expires_at=excluded.access_expires_at,last_token_refresh_at=excluded.last_token_refresh_at,
+        reauthorized_at=now(),reconnect_at=NULL,reconnect_required=false;""")
     return owner
 
 DEVICE_SECONDS = 365 * 86400
@@ -235,6 +239,9 @@ def dashboard(handler):
             save(owner,fields)
             saved='<p role="status">Trading settings saved on the server.</p>'
         p=settings(owner)
+        from connection_manager import status as connection_status, settings_markup as connection_markup
+        try:manager=connection_status(owner,key)
+        except (OSError,ValueError,subprocess.SubprocessError):manager={}
         risk = json.loads(sql(f"SELECT row_to_json(v) FROM rankfolio.portfolio_risk_usage v WHERE owner_id='{owner}';") or '{}')
         connection = json.loads(sql(f"""SELECT json_build_object('reconnect',reconnect_required,
             'verified',coalesce(last_account_read >= now()-interval '6 minutes',false))
@@ -272,7 +279,7 @@ def dashboard(handler):
                 v3_status = 'Enabled · recent verified scan; awaiting qualifying entry' if active else 'Enabled · awaiting fresh verified scan'
             except (OSError,subprocess.SubprocessError):
                 v3_status = 'Scanner status unavailable'
-    return page(handler,200,saved+f"""<p><strong style="color:{color}">{status}</strong></p>
+    return page(handler,200,saved+connection_markup(manager)+f"""<p><strong style="color:{color}">{status}</strong></p>
         <form method="post">{csrf_input}<fieldset><legend>Standard order sizing (when portfolio manager is off)</legend><label>Size each live order by <select name="mode">{options}</select></label>
         <label>Whole shares <input name="shares" type="number" min="1" required value="{p['shares'] or 1}"></label>
         <label>Investment dollars <input name="dollars" type="number" step=".01" min=".01" required value="{p['dollars'] or 10000}"></label></fieldset>

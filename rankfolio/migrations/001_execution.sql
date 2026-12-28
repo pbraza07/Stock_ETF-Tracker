@@ -251,3 +251,26 @@ FROM (
   WHERE i.side='BUY' AND i.terminal_at IS NULL
 ) active GROUP BY owner_id;
 COMMIT;
+
+-- Authorization lifecycle metadata, separate from encrypted grants and trading settings.
+BEGIN;
+ALTER TABLE rankfolio.broker_connection ADD COLUMN IF NOT EXISTS authorized_at timestamptz;
+ALTER TABLE rankfolio.broker_connection ADD COLUMN IF NOT EXISTS access_expires_at timestamptz;
+ALTER TABLE rankfolio.broker_connection ADD COLUMN IF NOT EXISTS last_token_refresh_at timestamptz;
+ALTER TABLE rankfolio.broker_connection ADD COLUMN IF NOT EXISTS reconnect_at timestamptz;
+ALTER TABLE rankfolio.broker_connection ADD COLUMN IF NOT EXISTS reauthorized_at timestamptz;
+CREATE TABLE IF NOT EXISTS rankfolio.connection_alert_device (
+    device_id text PRIMARY KEY,
+    owner_id text NOT NULL REFERENCES rankfolio.broker_connection(owner_id) ON DELETE CASCADE,
+    device_key text NOT NULL REFERENCES rankfolio.remembered_device(token_hash) ON DELETE CASCADE,
+    enabled boolean NOT NULL,
+    bound_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS rankfolio.connection_alert_delivery (
+    device_id text NOT NULL REFERENCES rankfolio.connection_alert_device(device_id) ON DELETE CASCADE,
+    event_id text NOT NULL,
+    attempted_at timestamptz NOT NULL DEFAULT now(),
+    sent_at timestamptz,
+    PRIMARY KEY(device_id,event_id)
+);
+COMMIT;

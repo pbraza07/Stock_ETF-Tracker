@@ -166,7 +166,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_OPTIONS(self):
-        if self.path in ('/api/schwab/card-quotes','/api/schwab/card-cache','/api/schwab/fundamentals','/api/schwab/fundamental-grades','/api/schwab/option-research','/api/schwab/stream-live','/api/schwab/history-research','/api/schwab/v3-scorecard','/api/schwab/saved-settings'):
+        if self.path in ('/api/schwab/card-quotes','/api/schwab/card-cache','/api/schwab/fundamentals','/api/schwab/fundamental-grades','/api/schwab/option-research','/api/schwab/stream-live','/api/schwab/history-research','/api/schwab/v3-scorecard','/api/schwab/saved-settings','/api/schwab/connection-alerts'):
             from schwab_card_quotes import ORIGIN, reply
             return reply(self,204 if self.headers.get('Origin')==ORIGIN else 403)
         self.send_response(204)
@@ -176,6 +176,9 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_POST(self):
+        if self.path == '/api/schwab/connection-alerts':
+            from connection_manager import bind_request
+            return bind_request(self)
         if self.path == '/api/schwab/saved-settings':
             from saved_settings import request
             return request(self)
@@ -413,6 +416,8 @@ if __name__=='__main__':
         from independent_paper import run as run_independent
         threading.Thread(target=run_independent,daemon=True).start()
         from order_worker import run
+        from connection_manager import run as connection_run
+        threading.Thread(target=connection_run,daemon=True).start()
         from v4_schwab import run as run_v4
         threading.Thread(target=run_v4,args=(chart,),daemon=True).start()
         from v3_forward import run as run_v3

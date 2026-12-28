@@ -20,6 +20,9 @@ def request(handler):
         saved=settings(owner,saved_only=True)
         match=TOKEN.fullmatch(token)
         renewal=quote_session(match[1],now) if int(match[2])-now<=RENEW_BEFORE_SECONDS else None
-        return reply(handler,200,dict(saved=saved,sectors=SECTORS),renewed_session=renewal)
+        from connection_manager import status
+        try:connection=status(owner,match[1])
+        except ERRORS:connection=None
+        return reply(handler,200,dict(saved=saved,sectors=SECTORS,connection=connection),renewed_session=renewal)
     except ERRORS:
         return reply(handler,503,{'error':'Saved settings unavailable'})

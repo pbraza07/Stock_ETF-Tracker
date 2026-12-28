@@ -106,14 +106,23 @@ def _broker_for(config):
                       flush=True)
                 sql(f"""UPDATE rankfolio.broker_connection SET reconnect_required=true
                         WHERE owner_id='{owner}' AND encrypted_credentials=decode('{cipher}','hex');""")
+                try:
+                    sql(f"UPDATE rankfolio.broker_connection SET reconnect_at=coalesce(reconnect_at,now()) WHERE owner_id='{owner}' AND reconnect_required AND encrypted_credentials=decode('{cipher}','hex');")
+                except (OSError,subprocess.SubprocessError):pass
             raise
         update.setdefault('refresh_token',grant['refresh_token'])
         if not update['access_token'] or not update['expires_in']:
             raise ValueError('Incomplete token refresh')
         update['received_at'] = int(time.time())
-        if not sql(f"""UPDATE rankfolio.broker_connection SET encrypted_credentials=decode('{seal(update)}','hex')
+        new_cipher=seal(update)
+        if not sql(f"""UPDATE rankfolio.broker_connection SET encrypted_credentials=decode('{new_cipher}','hex')
                    WHERE owner_id='{owner}' AND encrypted_credentials=decode('{cipher}','hex') RETURNING 1;"""):
             raise RuntimeError('Authorization changed')
+        # Optional status telemetry: a metadata failure cannot invalidate a freshly saved token.
+        try:
+            expiry=update['received_at']+int(update['expires_in'])
+            sql(f"UPDATE rankfolio.broker_connection SET access_expires_at=to_timestamp({expiry}),last_token_refresh_at=now() WHERE owner_id='{owner}' AND encrypted_credentials=decode('{new_cipher}','hex');")
+        except (OSError,ValueError,subprocess.SubprocessError):pass
         grant = update
     return EquityOrders(account,grant['access_token'])
 
