@@ -424,12 +424,14 @@ function scoreBox(symbol,expanded=false){
  const summary='<span class="technicalGrade '+tone+'"><small>Technical grade</small><strong>'+label+' · '+score+'/100</strong><small>'+available.length+'/'+readings.length+' selected timeframes scored</small></span>';
  if(!expanded)return summary;
 
- return summary+'<p class="small">Selected timeframes count equally. Scores measure technical conditions on closed bars. Missing volume is scored as neutral.</p>'+readings.map(([frame,r])=>{
+ return summary+'<p class="small">Selected timeframes count equally. Scores measure completed candles. Current published technical-grade candles use Yahoo Finance; Schwab live quotes are a separate feed. Compare grades only at the same candle close and model. Missing volume is scored as neutral.</p>'+readings.map(([frame,r])=>{
    if(!r)return '<p>'+frame+' · Insufficient data</p>';
    const n=Math.round(r.score),[grade,color]=scoreGrade(n);
    const weights=Object.entries(r.weights||scoreWeights);
+   const model=r.weights?.RSI===10&&r.weights?.['Room to resistance']===15?'Current directional model':r.weights?.RSI===15||!r.weights?'Legacy model':'Other model';
+   const source=r.provider==='Schwab'?'Schwab':'Yahoo Finance';
    const dmi=Number.isFinite(r.adx)?'<p class="small">ADX '+r.adx+' · '+'+DI '+r.plusDI+' · −DI '+r.minusDI+'</p>':'';
-   return '<details class="scoreBreakdown"><summary class="'+color+'">'+frame+' · '+grade+' · '+n+'/100</summary><p class="small">Bar closed '+esc(chartTime(r.time))+'</p>'+dmi+'<dl>'+weights.map(([name,weight])=>'<dt>'+name+' ('+weight+'%)</dt><dd>'+esc(r.components[name]??'Unavailable')+'</dd>').join('')+'</dl></details>';
+   return '<details class="scoreBreakdown"><summary class="'+color+'">'+frame+' · '+grade+' · '+n+'/100</summary><p class="small">Bar closed '+esc(chartTime(r.time))+' · OHLCV: '+esc(source)+' · '+esc(model)+'</p>'+dmi+'<dl>'+weights.map(([name,weight])=>'<dt>'+name+' ('+weight+'%)</dt><dd>'+esc(r.components[name]??'Unavailable')+'</dd>').join('')+'</dl></details>';
  }).join('');
 }
 const strategyNames={call:'Covered Call',put:'Cash-Secured Put'};
