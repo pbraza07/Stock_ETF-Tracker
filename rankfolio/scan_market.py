@@ -24,16 +24,17 @@ SOURCES=[(5,'5m','60d'),(60,'60m','2y'),(1440,'1d','10y')]
 
 STOP=Event()
 SCHWAB_MODE=os.getenv('RANKFOLIO_SCANNER_PROVIDER','yahoo')=='schwab'
+SCANNER_MODEL=os.getenv('RANKFOLIO_SCANNER_MODEL','current-directional')
 
 def schwab_scan(symbol, now):
     from schwab_scanner_inputs import fetch, build
     try:
         payload=fetch(symbol)
-        result=build(symbol,payload,int(time.time()))
+        result=build(symbol,payload,int(time.time()),model=SCANNER_MODEL)
         if any(result['frames'][f]['status']!='ready' for f in ('30M','1H','4H')):
             wide=fetch(symbol,'wide')
             payload['wide']=wide['wide']
-            result=build(symbol,payload,int(time.time()))
+            result=build(symbol,payload,int(time.time()),model=SCANNER_MODEL)
         scores=result['scores']
         return symbol,len(scores),result['events'],scores,result['weekly'],{},result['daily'],result['legacy']
     except HTTPError as exc:
@@ -237,8 +238,8 @@ def main():
                 previous_scores=score_index.setdefault(symbol,{})
                 detected_at=int(time.time())
                 prior_provider=(previous_scores.get('15M') or {}).get('provider')
-                baseline=SCHWAB_MODE and prior_provider!='Schwab'
-                previous_for_rules={f:r for f,r in previous_scores.items() if r and r.get('provider')=='Schwab'} if SCHWAB_MODE else previous_scores
+                baseline=SCHWAB_MODE and (prior_provider!='Schwab' or (previous_scores.get('15M') or {}).get('model')!=SCANNER_MODEL)
+                previous_for_rules={f:r for f,r in previous_scores.items() if r and r.get('provider')=='Schwab' and r.get('model')==SCANNER_MODEL} if SCHWAB_MODE else previous_scores
                 if SCHWAB_MODE:
                     # On a new provider, preserve the old confirmation ID for dedupe,
                     # but don't combine old grades with new scores or compare transitions.

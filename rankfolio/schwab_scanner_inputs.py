@@ -57,7 +57,7 @@ def tail(series, expected):
         result.append(by_stamp[stamp])
     return list(reversed(result))
 
-def build(symbol, payload, now, sessions=None):
+def build(symbol, payload, now, sessions=None, *, model="current-directional"):
     """Re-use the verified model and unchanged V1/V2 rule inputs.
     Missing/stale data never falls back to Yahoo or old grades for new entries."""
     if payload.get('provider')!='Schwab' or payload.get('symbol')!=symbol:
@@ -68,7 +68,8 @@ def build(symbol, payload, now, sessions=None):
     minute=as_payload(payload['minute'])
     daily=as_payload(payload['daily'])
     wide=as_payload(payload['wide']) if 'wide' in payload else None
-    preview=calculate(minute,daily,sessions,now,wide)
+    if model not in ('current-directional','tos-compatible-rfmodel'):raise ValueError('Invalid scanner scoring model')
+    preview=calculate(minute,daily,sessions,now,wide,compare_tos=model=='tos-compatible-rfmodel')
     ticks=normalize(minute,now)
     daily_map=daily_bars(normalize(daily,now),sessions,now)
     bars={f:intraday_bars(ticks,sessions,w,now) for f,w in FRAMES.items()}
@@ -81,10 +82,11 @@ def build(symbol, payload, now, sessions=None):
     bars['1W']=long_bars(daily_map,sessions,'1W',now)
     bars['1Mo']=long_bars(daily_map,sessions,'1Mo',now)
     expected=expected_series(sessions,now)
-    scores={f:dict(frame['grade'],provider='Schwab') for f,frame in preview['frames'].items()
-            if frame['status']=='ready'}
+    grade_key='tosGrade' if model=='tos-compatible-rfmodel' else 'grade'
+    scores={f:dict(frame[grade_key],provider='Schwab',model=model) for f,frame in preview['frames'].items()
+            if frame['status']=='ready' and frame.get(grade_key)}
     legacy={f:legacy_score(tail(bars[f],expected[f])) for f in ('15M','1H','1D','1W') if f in scores}
-    legacy={f:dict(g,provider='Schwab') for f,g in legacy.items() if g}
+    legacy={f:dict(g,provider='Schwab',model='legacy-v1') for f,g in legacy.items() if g}
     raw=as_raw(payload['minute'])
     high=max((b[1] for day,b in daily_map.items() if day<day_of(now)),default=None)
     for version,book,context_fn in (('V1',legacy,legacy_context),('V2',scores,entry_context)):

@@ -22,6 +22,18 @@ class ScannerTest(TestCase):
         from technical_score_v1 import WEIGHTS
         self.assertEqual(WEIGHTS['RSI'],15)
         self.assertEqual(got['scores']['1H']['weights']['RSI'],10)
+    def test_tos_model_selects_only_tos_grades_and_preserves_legacy(self):
+        now,sessions,m,d=fixture()
+        data={'symbol':'MO','provider':'Schwab','asOf':now,'minute':encode(m),'daily':encode(d)}
+        original=build('MO',data,now,sessions)
+        tos=build('MO',data,now,sessions,model='tos-compatible-rfmodel')
+        preview=calculate(m,d,sessions,now,compare_tos=True)
+        self.assertEqual(tos['legacy'],original['legacy'])
+        self.assertTrue(tos['ready'])
+        for f in ALL_FRAMES:
+            self.assertEqual(tos['scores'][f]['score'],preview['frames'][f]['tosGrade']['score'])
+            self.assertEqual(tos['scores'][f]['model'],'tos-compatible-rfmodel')
+        with self.assertRaises(ValueError):build('MO',data,now,sessions,model='unknown')
     def test_gaps_and_stale_inputs(self):
         now,sessions,m,d=fixture()
         data={'symbol':'MO','provider':'Schwab','asOf':now,'minute':encode(m)[:-20],'daily':encode(d)}
