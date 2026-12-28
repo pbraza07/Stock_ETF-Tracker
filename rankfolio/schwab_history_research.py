@@ -207,7 +207,7 @@ def request(handler):
                 from schwab_technical_grades import snapshot
                 # Let the existing connection manager handle token refresh; never refresh from the grade panel.
                 _,access=authorized_grant(owner)
-                result=snapshot(provider(access),symbol,int(time.time()))
+                result=snapshot(provider(access),symbol,int(time.time()),compare_tos=True)
             finally:LIMIT.release()
         elif action in ('chart','series') and isinstance(symbol,str) and STOCK.fullmatch(symbol):
             if not LIMIT.acquire(blocking=False):return reply(handler,429,{'error':'Historical research busy; retry shortly'})
@@ -263,3 +263,4 @@ def backtest_job(owner,symbol,sector,days,job):
         with JOB_LOCK:job['status']='authorization required'
     except (HTTPError,*ERRORS):
         with JOB_LOCK:job['status']='unavailable'
+

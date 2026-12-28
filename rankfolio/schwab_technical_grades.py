@@ -180,7 +180,7 @@ def expected_series(sessions, now):
                     if int(datetime.combine(period_key(day,f),clock(),ET).timestamp())<=now})
     return out
 
-def calculate(minute_payload,daily_payload,sessions,now,wide_payload=None):
+def calculate(minute_payload,daily_payload,sessions,now,wide_payload=None,*,compare_tos=False):
     intraday=normalize(minute_payload,now)
     daily=daily_bars(normalize(daily_payload,now),sessions,now)
     bars={f:intraday_bars(intraday,sessions,w,now) for f,w in FRAMES.items()}
@@ -202,10 +202,16 @@ def calculate(minute_payload,daily_payload,sessions,now,wide_payload=None):
             if stamp not in by_stamp:break
             tail.append(by_stamp[stamp])
         grade=score_bars(list(reversed(tail))) if fresh else None
-        return {"provider":"Schwab","sourceResolution":input_resolution,"barCount":len(series),"contiguousBarCount":len(tail),"time":latest,
+        result = {"provider":"Schwab","sourceResolution":input_resolution,"barCount":len(series),"contiguousBarCount":len(tail),"time":latest,
                        "expectedClose":expected_close,"fresh":fresh,
                        "status":"ready" if grade else "stale" if not fresh and latest else "insufficient_history",
                        "grade":grade}
+        if compare_tos:
+            from tos_compatible_score import score_tos
+            tos_grade=score_tos(list(reversed(tail))) if grade else None
+            result["tosGrade"]=tos_grade
+            result["tosDelta"]=round(tos_grade["score"]-grade["score"],2) if tos_grade and grade else None
+        return result
     for frame,series in bars.items():
         primary=summarize(frame,series,"5m" if frame in FRAMES else "daily")
         alternate=wide_bars.get(frame)
@@ -221,9 +227,14 @@ def calculate(minute_payload,daily_payload,sessions,now,wide_payload=None):
                 candidate=summarize(frame,alternate,"30m")
                 if candidate["status"]=="ready":primary=candidate
         result[frame]=primary
-    return {"provider":"Schwab","model":"current-directional","asOf":now,"routingEligible":False,"frames":result}
+    response={"provider":"Schwab","model":"current-directional","asOf":now,"routingEligible":False,"frames":result}
+    if compare_tos:
+        response["tosComparison"]={"model":"tos-compatible-rfmodel","nativeTosVerified":False,
+            "dataSource":"Schwab regular-session completed candles","routingEligible":False,
+            "note":"Formula-equivalent estimate; native chart parity requires a synchronized TOS observation."}
+    return response
 
-def snapshot(get,symbol,now,sessions=None):
+def snapshot(get,symbol,now,sessions=None,*,compare_tos=False):
     # Use one 5-minute request for all intraday frames and one daily request
     # for 1D, 1W, and 1Mo; stay within provider coverage and never fabricate grades.
     minute=get("/marketdata/v1/pricehistory",dict(symbol=symbol.replace("-","/"),
@@ -232,7 +243,7 @@ def snapshot(get,symbol,now,sessions=None):
     daily=get("/marketdata/v1/pricehistory",dict(symbol=symbol.replace("-","/"),
         periodType="year",period=20,frequencyType="daily",frequency=1,needExtendedHoursData="false"))
     resolved=sessions if sessions is not None else sessions_for_day(day_of(now))
-    result=calculate(minute,daily,resolved,now)
+    result=calculate(minute,daily,resolved,now,compare_tos=compare_tos)
     if any(result["frames"][f]["status"]!="ready" for f in ("30M","1H","4H")):
         # Only try a third market-data GET when coverage is lacking; no live order APIs.
         from urllib.error import HTTPError
@@ -243,7 +254,8 @@ def snapshot(get,symbol,now,sessions=None):
         except (HTTPError, OSError, ValueError):
             return result
         try:
-            return calculate(minute,daily,resolved,now,wide)
+            return calculate(minute,daily,resolved,now,wide,compare_tos=compare_tos)
         except ValueError:
             return result
     return result
+
