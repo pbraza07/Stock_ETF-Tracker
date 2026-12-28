@@ -10,6 +10,7 @@ from schwab_technical_grades import (
     ALL_FRAMES, FRAMES, normalize, calculate, expected_series, sessions_for_day, day_of,
 )
 from tos_candle_audit import CT, provider_clock_audit
+from session_pair import align_pair
 
 MODEL = "extended-chart-clock-rfmodel"
 
@@ -75,11 +76,13 @@ def assess_payload(symbol, minute, daily, cutoff, sessions=None):
             scoreAvailable=bool(grade),fresh=row["fresh"],
             coverageVerified=bool(grade and row["fresh"] and row["contiguousBarCount"]>=200),
             components=grade["components"] if grade else None)
+    previous = align_pair(frames, long, rows, sessions, cutoff)
     score_count=sum(v["scoreAvailable"] for v in frames.values())
     coverage_count=sum(v["coverageVerified"] for v in frames.values())
     clock_mismatch=[f for f in ("15M","30M","1H")
         if frames[f]["time"] != frames[f]["strategyExpectedClose"]]
-    return dict(symbol=symbol,provider="Schwab",model=MODEL,asOf=cutoff,
+    return dict(symbol=symbol,provider="Schwab",model="rfmodel-session-pair-v1",asOf=cutoff,
+        priorClockFrames=previous,priorClockModel=MODEL,
         frames=frames,scoreCount=score_count,coverageCount=coverage_count,
         strategyClockMismatches=clock_mismatch,allEightScores=score_count==len(ALL_FRAMES),
         allEightCovered=coverage_count==len(ALL_FRAMES),routingEligible=False)

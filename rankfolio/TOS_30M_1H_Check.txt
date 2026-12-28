@@ -1,0 +1,112 @@
+declare upper;
+# Apply on a 30-minute or 1-hour chart. Read the previous completed bar.
+script RFClip {
+    input x = 0.0;
+    plot out = Max(-1, Min(1, x));
+}
+
+# Remove EMA influence from bars before the latest 400, when available.
+# Equivalent to starting EMA at the oldest close within that window.
+script RFEMA400 {
+    input price = close;
+    input length = 20;
+    def fullEMA = ExpAverage(price, length);
+    def decay = Power(1 - 2.0 / (length + 1), 399);
+    plot out = if !IsNaN(price[399]) and !IsNaN(fullEMA[399])
+        then fullEMA + decay * (price[399] - fullEMA[399])
+        else fullEMA;
+}
+
+script RFModel {
+    input c = close;
+    input h = high;
+    input l = low;
+    input v = volume;
+
+    def move = c - c[1];
+    def gain = WildersAverage(Max(0, move), 14);
+    def loss = WildersAverage(Max(0, -move), 14);
+    def rawRSI = if gain + loss > 0 then 100 * gain / (gain + loss) else 50;
+
+    def rawMACD = ExpAverage(c, 12) - ExpAverage(c, 26);
+    def hist = rawMACD - ExpAverage(rawMACD, 9);
+
+    def tr = Max(h - l, Max(AbsValue(h - c[1]), AbsValue(l - c[1])));
+    def atr = WildersAverage(tr, 14);
+    def scale = if atr > 0 then atr else c * 0.001;
+
+    def e20 = RFEMA400(c, 20);
+    def e50 = RFEMA400(c, 50);
+    def e200 = RFEMA400(c, 200);
+
+    def averageVolume = Average(v[1], 20);
+    def volumeOK = !IsNaN(v) and !IsNaN(averageVolume) and averageVolume > 0;
+    def volumeDirection = if volumeOK
+        then Max(0, RFClip(v / averageVolume - 1)) * RFClip(move / scale)
+        else 0;
+
+    def middle = Average(c, 20);
+    def deviation = StDev(c, 20);
+
+    # Swing high: center of a five-bar window, ties allowed.
+    # Offsets 2 through 57 are eligible: 56 centers in the last 60 bars.
+    def swing = if h[2] == Highest(h, 5) then h[2] else 0;
+    def nearest = fold i = 0 to 56 with best = Double.POSITIVE_INFINITY
+        do if GetValue(swing, i, 55) > c
+           then Min(best, GetValue(swing, i, 55))
+           else best;
+    def room = if nearest < Double.POSITIVE_INFINITY then nearest / c - 1 else 0;
+    def roomDirection = if nearest < Double.POSITIVE_INFINITY
+        then RFClip(2 * room / 0.01 - 1) else 1;
+
+    def up = h - h[1];
+    def down = l[1] - l;
+    def plus = WildersAverage(if up > Max(0, down) then up else 0, 14);
+    def minus = WildersAverage(if down > Max(0, up) then down else 0, 14);
+    def balance = if plus + minus > 0 then (plus - minus) / (plus + minus) else 0;
+    def adx = WildersAverage(100 * AbsValue(balance), 14);
+
+    def loRSI = Lowest(rawRSI, 14);
+    def hiRSI = Highest(rawRSI, 14);
+
+    def ok = !IsNaN(c) and !IsNaN(c[199]) and c > 0 and scale > 0
+        and !IsNaN(e200) and !IsNaN(atr) and !IsNaN(adx);
+
+    plot RSIScore = Round(50 * (1 + RFClip((rawRSI - 50) / 20)), 1);
+    plot MACDScore = Round(50 * (1 + RFClip(hist / (0.3 * scale))), 1);
+    plot EMAScore = Round(50 * (1 + (RFClip((c - e20) / scale)
+        + RFClip((e20 - e50) / scale) + RFClip((e50 - e200) / scale)) / 3), 1);
+    plot VolumeScore = Round(50 * (1 + volumeDirection), 1);
+    plot BBScore = Round(50 * (1 + (if deviation > 0
+        then RFClip((c - middle) / (2 * deviation)) else 0)), 1);
+    plot ResistanceScore = Round(50 * (1 + roomDirection), 1);
+    plot ADXScore = Round(50 * (1 + RFClip(adx / 35) * RFClip(2 * balance)), 1);
+    plot StochScore = Round(if hiRSI > loRSI
+        then 100 * (rawRSI - loRSI) / (hiRSI - loRSI) else 50, 1);
+
+    plot Grade = if ok then Round(
+        0.10 * RSIScore + 0.20 * MACDScore + 0.20 * EMAScore
+        + 0.20 * VolumeScore + 0.05 * BBScore + 0.15 * ResistanceScore
+        + 0.05 * ADXScore + 0.05 * StochScore, 2) else Double.NaN;
+    plot ResistancePrice = if nearest < Double.POSITIVE_INFINITY then nearest else Double.NaN;
+    plot VolumeAvailable = volumeOK;
+    plot RelativeVolume = if volumeOK then v / averageVolume else Double.NaN;
+    plot RawADX = adx;
+    plot PlusDI = if atr > 0 then 100 * plus / atr else 0;
+    plot MinusDI = if atr > 0 then 100 * minus / atr else 0;
+}
+
+
+def allowed = GetAggregationPeriod() == AggregationPeriod.THIRTY_MIN or GetAggregationPeriod() == AggregationPeriod.HOUR;
+def gradeClosed = RFModel(close[1], high[1], low[1], volume[1]).Grade;
+AddLabel(!allowed, "Select 30M or 1H", Color.YELLOW);
+AddLabel(allowed, GetSymbol() + " " + GetAggregationPeriod()/60000 + "m | closed grade " + gradeClosed + " | start epoch seconds " + AsText(GetTime()[1]/1000, NumberFormat.NO_DECIMAL_PLACES), Color.WHITE);
+AddLabel(allowed, "O " + open[1] + " H " + high[1] + " L " + low[1] + " C " + close[1] + " V " + volume[1], Color.WHITE);
+AddLabel(allowed, "RSIScore " + RFModel(close[1], high[1], low[1], volume[1]).RSIScore, Color.WHITE);
+AddLabel(allowed, "MACDScore " + RFModel(close[1], high[1], low[1], volume[1]).MACDScore, Color.WHITE);
+AddLabel(allowed, "EMAScore " + RFModel(close[1], high[1], low[1], volume[1]).EMAScore, Color.WHITE);
+AddLabel(allowed, "VolumeScore " + RFModel(close[1], high[1], low[1], volume[1]).VolumeScore, Color.WHITE);
+AddLabel(allowed, "BBScore " + RFModel(close[1], high[1], low[1], volume[1]).BBScore, Color.WHITE);
+AddLabel(allowed, "ResistanceScore " + RFModel(close[1], high[1], low[1], volume[1]).ResistanceScore, Color.WHITE);
+AddLabel(allowed, "ADXScore " + RFModel(close[1], high[1], low[1], volume[1]).ADXScore, Color.WHITE);
+AddLabel(allowed, "StochScore " + RFModel(close[1], high[1], low[1], volume[1]).StochScore, Color.WHITE);
