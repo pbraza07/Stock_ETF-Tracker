@@ -126,7 +126,7 @@ def combine(stamp, values):
     return (stamp,max(v[0] for v in values),min(v[1] for v in values),
             values[-1][2],sum(v[3] for v in values) if all(v[3] is not None for v in values) else None)
 
-def intraday_bars(rows, sessions, width, now):
+def intraday_bars(rows, sessions, width, now, input_width=300):
     # Strict continuity per regular-session candle, including early closes.
     result=[]
     first=min(rows,default=now)
@@ -137,7 +137,7 @@ def intraday_bars(rows, sessions, width, now):
             close=min(start_bar+width,end)
             if close>now:
                 break
-            ticks=[rows.get(t) for t in range(start_bar,close,300)]
+            ticks=[rows.get(t) for t in range(start_bar,close,input_width)]
             if ticks and all(v is not None for v in ticks):
                 result.append(combine(close,ticks))
     return result
@@ -180,16 +180,18 @@ def expected_series(sessions, now):
                     if int(datetime.combine(period_key(day,f),clock(),ET).timestamp())<=now})
     return out
 
-def calculate(minute_payload,daily_payload,sessions,now):
+def calculate(minute_payload,daily_payload,sessions,now,wide_payload=None):
     intraday=normalize(minute_payload,now)
     daily=daily_bars(normalize(daily_payload,now),sessions,now)
     bars={f:intraday_bars(intraday,sessions,w,now) for f,w in FRAMES.items()}
+    wide = normalize(wide_payload,now) if wide_payload is not None else {}
+    wide_bars={f:intraday_bars(wide,sessions,FRAMES[f],now,1800) for f in ("30M","1H","4H")} if wide else {}
     bars["1D"]=list(daily.values())
     bars["1W"]=long_bars(daily,sessions,"1W",now)
     bars["1Mo"]=long_bars(daily,sessions,"1Mo",now)
     expected=expected_series(sessions,now)
     result={}
-    for frame,series in bars.items():
+    def summarize(frame,series,input_resolution):
         latest=series[-1][0] if series else None
         expected_close=expected[frame][-1] if expected[frame] else None
         fresh=bool(latest is not None and latest==expected_close)
@@ -200,10 +202,25 @@ def calculate(minute_payload,daily_payload,sessions,now):
             if stamp not in by_stamp:break
             tail.append(by_stamp[stamp])
         grade=score_bars(list(reversed(tail))) if fresh else None
-        result[frame]={"provider":"Schwab","barCount":len(series),"contiguousBarCount":len(tail),"time":latest,
+        return {"provider":"Schwab","sourceResolution":input_resolution,"barCount":len(series),"contiguousBarCount":len(tail),"time":latest,
                        "expectedClose":expected_close,"fresh":fresh,
                        "status":"ready" if grade else "stale" if not fresh and latest else "insufficient_history",
                        "grade":grade}
+    for frame,series in bars.items():
+        primary=summarize(frame,series,"5m" if frame in FRAMES else "daily")
+        alternate=wide_bars.get(frame)
+        if primary["status"]!="ready" and alternate:
+            # Use one coherent source resolution, never splice or invent candles.
+            # Check shared most-recent bars (OHLC, close and volume) for agreement.
+            recent_primary={b[0]:b[1:] for b in series[-10:]}
+            overlap=[(recent_primary[b[0]], b[1:]) for b in alternate[-10:] if b[0] in recent_primary]
+            def agrees(a,b):
+                return all(x is not None and y is not None and abs(x-y)<=max(1e-6,abs(x)*1e-6)
+                           for x,y in zip(a[:3],b[:3])) and (a[3] is None or b[3] is None or a[3]==b[3])
+            if overlap and all(agrees(a,b) for a,b in overlap):
+                candidate=summarize(frame,alternate,"30m")
+                if candidate["status"]=="ready":primary=candidate
+        result[frame]=primary
     return {"provider":"Schwab","model":"current-directional","asOf":now,"routingEligible":False,"frames":result}
 
 def snapshot(get,symbol,now,sessions=None):
@@ -214,4 +231,19 @@ def snapshot(get,symbol,now,sessions=None):
         startDate=(now-240*86400)*1000,endDate=now*1000,needExtendedHoursData="false"))
     daily=get("/marketdata/v1/pricehistory",dict(symbol=symbol.replace("-","/"),
         periodType="year",period=20,frequencyType="daily",frequency=1,needExtendedHoursData="false"))
-    return calculate(minute,daily,sessions if sessions is not None else sessions_for_day(day_of(now)),now)
+    resolved=sessions if sessions is not None else sessions_for_day(day_of(now))
+    result=calculate(minute,daily,resolved,now)
+    if any(result["frames"][f]["status"]!="ready" for f in ("30M","1H","4H")):
+        # Only try a third market-data GET when coverage is lacking; no live order APIs.
+        from urllib.error import HTTPError
+        try:
+            wide=get("/marketdata/v1/pricehistory",dict(symbol=symbol.replace("-","/"),
+                periodType="day",frequencyType="minute",frequency=30,
+                startDate=(now-270*86400)*1000,endDate=now*1000,needExtendedHoursData="false"))
+        except (HTTPError, OSError, ValueError):
+            return result
+        try:
+            return calculate(minute,daily,resolved,now,wide)
+        except ValueError:
+            return result
+    return result
