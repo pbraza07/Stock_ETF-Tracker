@@ -5,7 +5,7 @@ import json
 import os
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from validate_schwab_grade_api import main
+from validate_extended_universe import main
 
 class Health(BaseHTTPRequestHandler):
     def do_GET(self):
@@ -20,7 +20,7 @@ class Health(BaseHTTPRequestHandler):
         pass
 
 def once():
-    if os.environ.get("RF_VALIDATION_RUN")!="1":
+    if os.environ.get("RF_VALIDATION_RUN")!="2":
         print("RF_VALIDATION_WAITING: secure configuration not activated",flush=True)
         return
     try:
