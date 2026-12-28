@@ -226,3 +226,28 @@ FROM (
 ) active
 GROUP BY owner_id;
 COMMIT;
+
+-- Shared portfolio risk mode for all live strategies (V1, V2, V3, V4, V4.1).
+-- Retain the saved V2 dollar/slot limits and preserve the legacy sizing fields.
+BEGIN;
+ALTER TABLE rankfolio.trading_settings ADD COLUMN IF NOT EXISTS portfolio_risk_enabled boolean NOT NULL DEFAULT true;
+CREATE OR REPLACE VIEW rankfolio.portfolio_risk_usage AS
+SELECT owner_id, count(*) AS slots, coalesce(sum(committed),0) AS committed,
+       count(*) FILTER (WHERE committed IS NULL) AS unverified,
+       coalesce(sum(CASE WHEN status IN ('FILLED','CANCELED','EXPIRED','REJECTED','Linked exits working','Waiting for linked exits to settle','Closing order pending','Verify linked exits') THEN 0 ELSE committed END),0) AS pending
+FROM (
+  SELECT i.owner_id, i.broker_snapshot->>'status' AS status,
+    CASE
+      WHEN i.exit_signal->>'buyOrderType'='LIMIT'
+        OR (i.signal_id LIKE 'v41/%' AND i.exit_signal->'order'->>'orderType'='LIMIT') THEN
+        -- Keep the full bounded buy reservation until the verified exit closes it.
+        greatest(i.quantity*i.limit_price, coalesce((i.broker_snapshot->>'filledCost')::numeric,0))
+      WHEN i.broker_snapshot->>'status' IN ('FILLED','CANCELED','EXPIRED','REJECTED')
+         AND i.broker_snapshot->>'filledCost' IS NOT NULL THEN
+        (i.broker_snapshot->>'filledCost')::numeric
+      ELSE NULL
+    END AS committed
+  FROM rankfolio.routing_intent i
+  WHERE i.side='BUY' AND i.terminal_at IS NULL
+) active GROUP BY owner_id;
+COMMIT;

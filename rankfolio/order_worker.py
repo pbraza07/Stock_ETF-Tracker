@@ -17,7 +17,7 @@ from routing_inbox import READY
 from routing_profit import EASTERN, one_percent_profit_plan, profit_exit_plan
 from routing_submission import submit_selected_entry
 from ath_guard import entry_gate
-from v2_risk import cash_only, filled_cost
+from v2_risk import cash_only, filled_cost, entry_quantity
 from schwab_orders import EquityOrders, NoRedirect, account_http_detail, limit_order, read_linked_account
 
 transport = build_opener(NoRedirect())
@@ -244,6 +244,7 @@ def cycle(c,broker,chart):
     active_symbols = {order['symbol'] for order in working}
     remaining = None
     cash_remaining = None
+    portfolio_enabled=c.get('portfolio_risk_enabled') is not False
     for row in signals:
         signal = row['payload']
         symbol = signal['symbol']
@@ -278,12 +279,11 @@ def cycle(c,broker,chart):
             price=Decimal(limit_order(symbol,'BUY',1,verified[1])['price'])
         else:
             price = Decimal(limit_order(symbol,'BUY',1,meta['regularMarketPrice'])['price'])
-        is_v2=row['cohort']=='live'
-        if is_v2:
-            # The final fresh Schwab ask sets V2's executable price and size below.
+        if portfolio_enabled:
+            # The final fresh Schwab ask sets the executable price and size below.
             qty=1
         else:
-            qty = c['shares'] if c['sizing_mode']=='shares' else int(Decimal(str(c['dollars']))//price)
+            qty = entry_quantity(c,price,False)
         account = account_state(broker)
         balances = account['currentBalances']
         cash = Decimal(str(balances.get('buyingPower',balances.get('cashAvailableForTrading',0))))
@@ -317,17 +317,19 @@ def cycle(c,broker,chart):
                 or time.time()-verified[2]/1000>120):
             print(f'RankFolio ATH guard blocked {symbol} {version}: record-high grade or quote verification',flush=True)
             continue
-        if is_v2:
+        if portfolio_enabled:
             # A market buy cannot guarantee the maximum committed dollar amount.
             # Use a marketable DAY limit at the verified ask, never above it.
+            # Keep the V3/V4 entry-price qualification; never chase above it.
+            if row['cohort'] in ('v3-live','v4-live') and Decimal(str(verified[1]))>price:continue
             price=Decimal(limit_order(symbol,'BUY',1,verified[1])['price'])
-            qty=int(Decimal(str(c['v2_dollars']))//price)
+            qty=entry_quantity(c,price,True)
             if qty<1 or price*qty>min(cash_remaining,remaining):
-                print('V2 entry blocked: insufficient verified cash or per-trade allowance',flush=True)
+                print('Portfolio entry blocked: insufficient verified cash or per-trade allowance',flush=True)
                 continue
-            exit_price=target(chart,signal,price,int(stamp))
+            exit_price=signal['profitExitPrice'] if row['cohort']=='v4-live' else target(chart,signal,price,int(stamp))
             if exit_price is None or Decimal(str(exit_price))<=price:continue
-        if submit_selected_entry(owner,signal['id'],row['cohort'],symbol,sector,qty,price,broker,exit_price,ath_verified=True,v2_cash=cash_remaining if is_v2 else None):
+        if submit_selected_entry(owner,signal['id'],row['cohort'],symbol,sector,qty,price,broker,exit_price,ath_verified=True,portfolio_enabled=portfolio_enabled,portfolio_cash=available_cash if portfolio_enabled else None):
             remaining -= price*qty
             cash_remaining -= price*qty
             active_symbols.add(symbol)

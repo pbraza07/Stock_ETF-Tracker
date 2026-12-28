@@ -6,10 +6,11 @@ from time import monotonic
 
 from broker_settings import sql
 from sale_guard import allow_entry
+from v2_risk import reservation_clause, owner_lock, portfolio_cash_valid
 from schwab_orders import ReconciliationRequired, limit_order
 
 
-def submit_selected_entry(owner, signal_id, cohort, symbol, sector, quantity, price, broker, exit_price, *, ath_verified=False, v2_cash=None):
+def submit_selected_entry(owner, signal_id, cohort, symbol, sector, quantity, price, broker, exit_price, *, ath_verified=False, portfolio_enabled=True, portfolio_cash=None):
     """Called after account, open-position, buying-power and exit-plan checks."""
     if not re.fullmatch('[0-9a-f]{64}', owner):
         raise ValueError('Invalid owner')
@@ -25,30 +26,18 @@ def submit_selected_entry(owner, signal_id, cohort, symbol, sector, quantity, pr
         raise ValueError('Profit target must exceed entry limit')
     payload = json.dumps(dict(signal_id=signal_id, symbol=symbol, sector=sector,
                               reservedProfitExitPrice=exit_price)).encode().hex()
-    if version=='V2':
-        # V2's limit price makes the maximum execution commitment enforceable.
-        if not isinstance(v2_cash,Decimal) or not v2_cash.is_finite() or v2_cash<limit_price*quantity:
-            return None
-        risk_clause=f"""AND {quantity}=floor(s.v2_dollars/{limit_price})
-          AND (SELECT coalesce(max(slots),0) FROM rankfolio.v2_risk_usage WHERE owner_id=s.owner_id)<s.v2_max_positions
-          AND (SELECT coalesce(max(unverified),0) FROM rankfolio.v2_risk_usage WHERE owner_id=s.owner_id)=0
-          AND (SELECT coalesce(max(committed),0) FROM rankfolio.v2_risk_usage WHERE owner_id=s.owner_id)+{quantity}*{limit_price}<=s.v2_max_exposure
-          AND (SELECT coalesce(max(pending),0) FROM rankfolio.v2_risk_usage WHERE owner_id=s.owner_id)+{quantity}*{limit_price}<={v2_cash}"""
-        # Acquire the owner row lock BEFORE the INSERT statement snapshot so two
-        # concurrent reservations cannot both see the same remaining allocation.
-        locked=f"BEGIN; DO $$ BEGIN PERFORM 1 FROM rankfolio.trading_settings WHERE owner_id='{owner}' FOR UPDATE; END $$;"
-        end="COMMIT;"
-    else:
-        risk_clause=f"""AND ((s.sizing_mode='shares' AND s.shares={quantity}) OR
-               (s.sizing_mode='dollars' AND floor(s.dollars/{limit_price})={quantity}))"""
-        locked=end=""
+    if portfolio_enabled and not portfolio_cash_valid(portfolio_cash, quantity, limit_price):
+        return None
+    risk_clause=reservation_clause('s',quantity,limit_price,portfolio_enabled,portfolio_cash)
+    locked=owner_lock(owner)
+    end="COMMIT;"
     if not allow_entry(owner,symbol,broker):return None
     reservation = sql(f"""{locked} WITH input AS (
             SELECT convert_from(decode('{payload}','hex'),'UTF8')::jsonb AS j
         )
         INSERT INTO rankfolio.routing_intent
             (owner_id,signal_id,symbol,side,quantity,limit_price,exit_signal)
-        SELECT s.owner_id,i.signal_id,j->>'symbol','BUY',{quantity},{limit_price},i.payload || jsonb_build_object('reservedProfitExitPrice', j->>'reservedProfitExitPrice','buyOrderType','{'LIMIT' if version=='V2' else 'MARKET'}')
+        SELECT s.owner_id,i.signal_id,j->>'symbol','BUY',{quantity},{limit_price},i.payload || jsonb_build_object('reservedProfitExitPrice', j->>'reservedProfitExitPrice','buyOrderType','{'LIMIT' if portfolio_enabled else 'MARKET'}')
         FROM (SELECT * FROM rankfolio.trading_settings WHERE owner_id='{owner}' FOR UPDATE) s
         JOIN rankfolio.broker_connection b USING(owner_id)
         CROSS JOIN input
@@ -76,12 +65,12 @@ def submit_selected_entry(owner, signal_id, cohort, symbol, sector, quantity, pr
           {risk_clause}
         ON CONFLICT DO NOTHING RETURNING id; {end}""")
     if not reservation:
-        if version=='V2':print('V2 entry not reserved: portfolio, cash, or eligibility limit',flush=True)
+        if portfolio_enabled:print('Portfolio entry not reserved: shared capital, cash, slot, or eligibility limit',flush=True)
         return None
     reservation_id = int(reservation)
     # If this call times out or the process dies, the reservation prevents a retry.
     started = monotonic()
-    broker_id = broker.submit(symbol, 'BUY', quantity, limit_price if version=='V2' else None)
+    broker_id = broker.submit(symbol, 'BUY', quantity, limit_price if portfolio_enabled else None)
     if not re.fullmatch('[0-9]+', str(broker_id)):
         raise ReconciliationRequired('Missing broker ID after submission')
     attached = sql(f"""UPDATE rankfolio.routing_intent SET broker_order_id='{broker_id}'

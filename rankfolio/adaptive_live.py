@@ -7,6 +7,7 @@ from broker_settings import sql
 from sale_guard import allow_entry, record_sale
 from routing_profit import EASTERN
 from schwab_orders import limit_order
+from v2_risk import cash_only, entry_quantity, reservation_clause, owner_lock
 from adaptive_paper import eligible, prices, FEED, adaptive_entry_gate
 from schwab_live_view import provider
 from order_worker import account_state, position, categories, read
@@ -125,6 +126,7 @@ def enter(c,broker,chart,working):
     feed=read(FEED+'?slot='+str(now//900))
     if not eligible(feed,session,now):return
     owner=c['owner_id']
+    portfolio_enabled=c.get('portfolio_risk_enabled') is not False
     if not re.fullmatch('[0-9a-f]{64}',owner):raise ValueError('Owner')
     day=datetime.fromtimestamp(now,EASTERN).date().isoformat()
     active={i['symbol'] for i in working}
@@ -148,16 +150,18 @@ def enter(c,broker,chart,working):
         if not adaptive_entry_gate(chart,s,max(ask,data['quote']['lastPrice']),time.time()):
             print(f'RankFolio ATH guard blocked {s} V4.1',flush=True);continue
         price=Decimal(limit_order(s,'BUY',1,ask)['price'])
-        qty=c['shares'] if c['sizing_mode']=='shares' else int(Decimal(str(c['dollars']))//price)
+        qty=entry_quantity(c,price,portfolio_enabled)
         bal=account['currentBalances']
-        if qty<1 or price*qty>Decimal(str(bal.get('cashAvailableForTrading',0))):continue
+        cash=cash_only(bal) if portfolio_enabled else Decimal(str(bal.get('cashAvailableForTrading',0)))
+        if qty<1 or price*qty>cash:continue
         body=bracket(s,qty,price,item['dailyVol'])
         start=now//900*900
         if not start<=time.time()<start+120:return
         payload=json.dumps(dict(rule=RULE,close=int(session['end']),expires=start+180,
-            sector=sector,order=body)).encode().hex()
+            sector=sector,order=body,buyOrderType='LIMIT')).encode().hex()
         # Same unique active-symbol index as V1-V4. Recheck settings inside reservation.
-        rid=sql(f"""WITH cfg AS (SELECT * FROM rankfolio.trading_settings WHERE owner_id='{owner}' FOR UPDATE),
+        risk_clause=reservation_clause("cfg",qty,price,portfolio_enabled,cash)
+        rid=sql(f"""{owner_lock(owner)} WITH cfg AS (SELECT * FROM rankfolio.trading_settings WHERE owner_id='{owner}' FOR UPDATE),
             p AS (SELECT convert_from(decode('{payload}','hex'),'UTF8')::jsonb AS plan)
             INSERT INTO rankfolio.routing_intent(owner_id,signal_id,symbol,side,quantity,limit_price,exit_signal)
             SELECT cfg.owner_id,'v41/{day}/{s}','{s}','BUY',{qty},{price},plan FROM cfg
@@ -167,9 +171,8 @@ def enter(c,broker,chart,working):
             AND cfg.v41_live_enabled_at<to_timestamp({start})
             AND now() BETWEEN to_timestamp({start}) AND to_timestamp({start+120})
             AND ('{s}'=ANY(cfg.symbols) OR plan->>'sector'=ANY(cfg.sectors))
-            AND ((cfg.sizing_mode='shares' AND cfg.shares={qty}) OR
-                (cfg.sizing_mode='dollars' AND floor(cfg.dollars/{price})={qty}))
-            ON CONFLICT DO NOTHING RETURNING id;""")
+            {risk_clause}
+            ON CONFLICT DO NOTHING RETURNING id; COMMIT;""")
         if not rid:continue
         oid=submit(broker,body)
         sql(f"UPDATE rankfolio.routing_intent SET broker_order_id='{oid}' WHERE id={int(rid)};")
