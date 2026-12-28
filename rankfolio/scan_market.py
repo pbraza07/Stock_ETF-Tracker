@@ -23,6 +23,24 @@ STATE=Path(os.getenv('RF_STATE','signal-data'))
 SOURCES=[(5,'5m','60d'),(60,'60m','2y'),(1440,'1d','10y')]
 
 STOP=Event()
+SCHWAB_MODE=os.getenv('RANKFOLIO_SCANNER_PROVIDER','yahoo')=='schwab'
+
+def schwab_scan(symbol, now):
+    from schwab_scanner_inputs import fetch, build
+    try:
+        payload=fetch(symbol)
+        result=build(symbol,payload,int(time.time()))
+        if any(result['frames'][f]['status']!='ready' for f in ('30M','1H','4H')):
+            wide=fetch(symbol,'wide')
+            payload['wide']=wide['wide']
+            result=build(symbol,payload,int(time.time()))
+        scores=result['scores']
+        return symbol,len(scores),result['events'],scores,result['weekly'],{},result['daily'],result['legacy']
+    except HTTPError as exc:
+        if exc.code==429:STOP.set()
+    except (OSError,ValueError,KeyError,TypeError,IndexError):pass
+    return symbol,0,[],{},[],{},[],{}
+
 
 SECTOR_ETFS = {
     'communication services': 'XLC', 'telecommunications': 'XLC', 'consumer cyclical': 'XLY', 'consumer discretionary': 'XLY',
@@ -35,6 +53,9 @@ SECTOR_ETFS = {
 
 def benchmark_direction(symbol, now):
     try:
+        if SCHWAB_MODE:
+            from schwab_scanner_inputs import benchmark
+            return benchmark(symbol,now)
         raw = chart(symbol, '1d', '3mo', now//300)
         closes = [close for _, close in closed_bars(raw,1440,1440,now)]
         if len(closes) < 21:
@@ -54,6 +75,7 @@ def performance_daily(raw, now):
 def scan(symbol, previous_monthly=None, track_performance=False):
     if STOP.is_set():return symbol,-1,[],{},[],{},[],{}
     now=time.time()
+    if SCHWAB_MODE:return schwab_scan(symbol,now)
     events=[]
     frames=0
     scores={}
@@ -167,7 +189,7 @@ def main():
     after=previous.get('cursor','')
     offset=next((i for i,s in enumerate(symbols) if s>after),0)
     symbols=symbols[offset:]+symbols[:offset]
-    status={'cursor':after,'deferred':0,'started':int(now.timestamp()),'universe':len(symbols),'complete':0,'partial':0,'failed':[]}
+    status={'cursor':after,'deferred':0,'started':int(now.timestamp()),'universe':len(symbols),'provider':'Schwab' if SCHWAB_MODE else 'Yahoo','complete':0,'partial':0,'failed':[]}
     day=now.tz_convert('America/New_York').date().isoformat()
     zone=ZoneInfo('America/New_York')
     daily_signals={'BUY':[],'SELL':[]}
@@ -200,10 +222,34 @@ def main():
         for symbol,frames,events,scores,weekly_bars,trade_bars,daily_bars,legacy in pool.map(
                 scan,symbols,monthly_scores,(s in tracked for s in symbols)):
             if symbol in tracked:
-                update_symbol(orders[symbol],trade_bars,int(time.time()),daily_bars)
+                if SCHWAB_MODE:
+                    # Preserve mark/exit observations for existing ledger rows; only
+                    # the scanner's new-entry assessment uses the replacement feed.
+                    try:
+                        at=int(time.time())
+                        tracked_raw=chart(symbol,'5m','60d',at//300)
+                        tracked_daily=chart(symbol,'1d','10y',at//300)
+                        update_symbol(orders[symbol],observations(tracked_raw),at,performance_daily(tracked_daily,at))
+                    except (OSError,ValueError,KeyError,TypeError,IndexError):pass
+                else:
+                    update_symbol(orders[symbol],trade_bars,int(time.time()),daily_bars)
             if scores:
                 previous_scores=score_index.setdefault(symbol,{})
                 detected_at=int(time.time())
+                prior_provider=(previous_scores.get('15M') or {}).get('provider')
+                baseline=SCHWAB_MODE and prior_provider!='Schwab'
+                previous_for_rules={f:r for f,r in previous_scores.items() if r and r.get('provider')=='Schwab'} if SCHWAB_MODE else previous_scores
+                if SCHWAB_MODE:
+                    # On a new provider, preserve the old confirmation ID for dedupe,
+                    # but don't combine old grades with new scores or compare transitions.
+                    if baseline:
+                        prior_confirmation=(previous_scores.get('15M') or {}).get('confirmation')
+                        previous_scores.clear()
+                        if prior_confirmation and scores.get('15M'):
+                            scores['15M']['confirmation']=prior_confirmation
+                    # Missing current frames must not inherit grades from the previous run.
+                    previous_for_rules={f:r for f,r in previous_for_rules.items() if f in scores}
+
                 if scores.get('15M'):
                     context = (legacy.get('15M') or {}).get('entry')
                     trigger = entry_setup_v1.confirmed_breakout(legacy, detected_at) if context else None
@@ -215,9 +261,9 @@ def main():
                         market={etf: directions.get(etf) for etf in ('SPY', 'QQQ', sector_etf) if etf},
                         sectorETF=sector_etf,
                     )
-                grade_event=grade_change(symbol,previous_scores,scores,detected_at)
-                entry_event=entry_confirmation(symbol,previous_scores,scores,detected_at,weekly_bars) if market_session else None
-                if market_session:
+                grade_event=None if baseline else grade_change(symbol,previous_for_rules,scores,detected_at)
+                entry_event=entry_confirmation(symbol,previous_for_rules,scores,detected_at,weekly_bars) if market_session and not baseline else None
+                if market_session and not baseline:
                     old_event=entry_setup_v1.entry_confirmation(symbol,{},legacy,detected_at,weekly_bars)
                     if old_event:
                         daily_confirmation_plan(old_event,daily_bars)
@@ -226,15 +272,18 @@ def main():
                 if entry_event:
                     daily_confirmation_plan(entry_event,daily_bars)
                     candidates.append(('live', entry_event))
-                if market_session:
-                    lower=entry_confirmation(symbol,previous_scores,scores,detected_at,weekly_bars,minimum_score=70)
+                if market_session and not baseline:
+                    lower=entry_confirmation(symbol,previous_for_rules,scores,detected_at,weekly_bars,minimum_score=70)
                     if lower:
                         daily_confirmation_plan(lower,daily_bars)
                         candidates.append(('comparison', lower))
                 recent.extend(event for event in (grade_event,entry_event) if event)
-                previous_confirmation=(previous_scores.get('15M') or {}).get('confirmation')
+                previous_confirmation=(scores.get('15M') or {}).get('confirmation') or (previous_scores.get('15M') or {}).get('confirmation')
                 if scores.get('15M') and (confirmation:=entry_event or previous_confirmation):
                     scores['15M']['confirmation']=confirmation
+                if SCHWAB_MODE:
+                    for frame in list(previous_scores):
+                        if frame not in scores:previous_scores.pop(frame)
                 for frame,reading in scores.items():
                     if reading and (previous_scores.get(frame) or {}).get('time',0)<=reading['time']:
                         previous_scores[frame]=reading
@@ -296,4 +345,5 @@ def main():
     print(json.dumps(status))
 
 if __name__=='__main__':main()
+
 
