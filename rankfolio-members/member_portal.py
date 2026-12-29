@@ -287,8 +287,8 @@ class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs): return None
 
 PRIVATE_URLS = {
-    'market': 'https://api.github.com/repos/pbraza07/Stock_ETF-Tracker/contents/rankfolio-dist/market.json?ref=rankfolio-static-release',
-    'performance': 'https://api.github.com/repos/pbraza07/Stock_ETF-Tracker/contents/entry-performance.json?ref=rankfolio-signals',
+    'market': 'https://api.github.com/repos/pbraza07/rankfolio-private-publications/contents/market.json?ref=main',
+    'performance': 'https://api.github.com/repos/pbraza07/rankfolio-private-publications/contents/entry-performance.json?ref=main',
 }
 
 class PublishedData:
