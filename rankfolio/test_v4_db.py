@@ -32,7 +32,11 @@ if __name__=='__main__':
     fake=Mock()
     fake.submit.return_value='123'
     def send():
-        # Test the database's real same-day, authorization and reservation gates.\n        # Mock the external read-only Schwab sales response; never call brokerage APIs.\n        with patch('sale_guard.broker_sales',return_value=set()):\n            return submit_selected_entry(owner,j['id'],'v4-live','GE','Industrials',1,100,fake,102,\n                ath_verified=True,portfolio_enabled=False)
+        # Test the database's real same-day, authorization and reservation gates.
+        # Mock the external read-only Schwab sales response; never call brokerage APIs.
+        with patch('sale_guard.broker_sales',return_value=set()):
+            return submit_selected_entry(owner,j['id'],'v4-live','GE','Industrials',1,100,fake,102,
+                ath_verified=True,portfolio_enabled=False)
     save(owner,fields)
     assert send() is None
     fake.submit.assert_not_called()
