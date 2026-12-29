@@ -79,4 +79,15 @@ class PostgresTest(unittest.TestCase):
         self.store.change(ADMIN,'reader2','disable');self.assertIsNone(self.store.session(token))
         with self.assertRaises(PermissionError):self.store.create('reader2','rogue','ReaderPass123')
 
+    def test_z_admin_rotation(self):
+        token=self.store.login(ADMIN,'FakeAdminPass123','203.0.113.1','Unknown')
+        self.assertIsNotNone(token)
+        self.store.create(ADMIN,'reader3','ReadOnlyPass123')
+        reader=self.store.login('reader3','ReadOnlyPass123','203.0.113.1','Unknown')
+        self.store.rotate_admin_password(ADMIN,token,'FakeAdminPass123','NewFakeAdminPass123','NewFakeAdminPass123','203.0.113.1')
+        self.assertIsNone(self.store.session(token))
+        self.assertIsNotNone(self.store.session(reader))
+        self.assertIsNone(self.store.login(ADMIN,'FakeAdminPass123','203.0.113.1','Unknown'))
+        self.assertIsNotNone(self.store.login(ADMIN,'NewFakeAdminPass123','203.0.113.1','Unknown'))
+
 if __name__=='__main__':unittest.main()

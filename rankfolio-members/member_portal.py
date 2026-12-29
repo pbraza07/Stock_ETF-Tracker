@@ -245,6 +245,37 @@ class Store:
             else: db.execute('UPDATE users SET active=? WHERE username=? AND role=\'reader\'',(int(action=='enable'),name))
             db.execute('DELETE FROM sessions WHERE username=?',(name,))
 
+    def rotate_admin_password(self, actor, token, current, replacement, confirmation, ip):
+        # No role, permission, trading or account-name change. Existing session
+        # and current password are both required. All old sessions are revoked.
+        if actor != ADMIN or replacement != confirmation:
+            raise ValueError('Password confirmation does not match.')
+        password_bytes(replacement)
+        if replacement == current:
+            raise ValueError('Choose a different password.')
+        now=int(self.clock())
+        with self.db() as db:
+            self.begin_write(db);self._admin(db,actor)
+            active=db.execute('SELECT 1 FROM sessions WHERE token_hash=? AND username=? AND expires>?',(token_hash(token),actor,now)).fetchone()
+            if not active:raise PermissionError('Sign in again.')
+            db.execute('DELETE FROM login_attempts WHERE at<?',(now-LOGIN_WINDOW,))
+            if db.execute('SELECT count(*) AS n FROM login_attempts WHERE username=?',(actor,)).fetchone()['n']>=6:
+                raise ValueError('Too many attempts. Wait before trying again.')
+            db.execute('INSERT INTO login_attempts VALUES (?,?,?)',(actor,ip,now))
+            row=db.execute('SELECT password_hash FROM users WHERE username=?',(actor,)).fetchone()
+        if not row or not self.match_fn(current,row['password_hash']):
+            raise ValueError('Current password is incorrect.')
+        new_hash=self.hash_fn(replacement)
+        with self.db() as db:
+            self.begin_write(db);self._admin(db,actor)
+            latest=db.execute('SELECT password_hash FROM users WHERE username=?',(actor,)).fetchone()
+            active=db.execute('SELECT 1 FROM sessions WHERE token_hash=? AND username=? AND expires>?',(token_hash(token),actor,int(self.clock()))).fetchone()
+            if not active or not latest or not hmac.compare_digest(latest['password_hash'],row['password_hash']):
+                raise PermissionError('Sign in again.')
+            db.execute('UPDATE users SET password_hash=? WHERE username=? AND role=\'admin\'',(new_hash,actor))
+            db.execute('DELETE FROM sessions WHERE username=?',(actor,))
+            db.execute('DELETE FROM login_attempts WHERE username=? AND ip=?',(actor,ip))
+
     def admin_data(self, actor):
         with self.db() as db:
             self._admin(db,actor)
@@ -255,18 +286,32 @@ class Store:
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs): return None
 
+PRIVATE_URLS = {
+    'market': 'https://api.github.com/repos/pbraza07/Stock_ETF-Tracker/contents/rankfolio-dist/market.json?ref=rankfolio-static-release',
+    'performance': 'https://api.github.com/repos/pbraza07/Stock_ETF-Tracker/contents/entry-performance.json?ref=rankfolio-signals',
+}
+
 class PublishedData:
-    def __init__(self, clock=time.time):
+    def __init__(self, clock=time.time, private_required=None, read_token=None, opener=None):
         self.clock=clock;self.cache={}
+        self.private_required=(os.environ.get('RF_PRIVATE_FEEDS_REQUIRED')=='1' if private_required is None else private_required)
+        self.read_token=os.environ.get('RF_GITHUB_READ_TOKEN','') if read_token is None else read_token
+        self.opener=opener or build_opener(NoRedirect())
     def get(self,key):
-        # Fixed, allowlisted public GET endpoints; no tokens, credentials or order calls.
-        now=self.clock();old=self.cache.get(key)
+        if key not in URLS:raise ValueError('Unrecognized snapshot')
+        # Private mode must not fall back to a public URL if auth fails.
+        private=self.private_required or bool(self.read_token)
+        if private and not self.read_token:raise ValueError('Private data access is not configured')
+        now=self.clock();old=self.cache.get((private,key))
         if old and now-old[0]<60:return old[1]
-        with build_opener(NoRedirect()).open(Request(URLS[key],headers={'User-Agent':'RankFolio member portal'}),timeout=8) as response:
+        headers={'User-Agent':'RankFolio member portal'}
+        if private:
+            headers.update({'Authorization':'Bearer '+self.read_token,'Accept':'application/vnd.github.raw+json','X-GitHub-Api-Version':'2022-11-28'})
+        with self.opener.open(Request((PRIVATE_URLS if private else URLS)[key],headers=headers),timeout=8) as response:
             raw=response.read(5*1024*1024+1)
             if len(raw)>5*1024*1024:raise ValueError('Snapshot too large')
             data=json.loads(raw)
-        self.cache[key]=(now,data)
+        self.cache[(private,key)]=(now,data)
         return data
 
 def number(v):
@@ -382,6 +427,13 @@ class App:
                 self.store.logout(token)
                 return redirect('/login',[('Set-Cookie',f'{COOKIE}=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0')])
             if session['role']!='admin':return fail('403 Forbidden','Read-only account')
+            if path=='/admin/password':
+                try:
+                    ip=client_ip(e.get('REMOTE_ADDR',''),e.get('HTTP_X_FORWARDED_FOR',''),self.trusted)
+                    self.store.rotate_admin_password(session['username'],token,f.get('current',''),f.get('replacement',''),f.get('confirm',''),ip)
+                except (ValueError,PermissionError) as exc:
+                    return fail('400 Bad Request',str(exc))
+                return redirect('/login',[('Set-Cookie',f'{COOKIE}=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0')])
             if path=='/admin/layout':
                 choice=f.get('layout')
                 destination=f.get('return','/')
@@ -435,7 +487,9 @@ class App:
             return reply('200 OK',page(body+'</section>',session,'scorecard'))
         if path=='/settings':
             body='<h1>Settings</h1><section class="panel"><h2>Account</h2><p>'+esc(session['username'])+' · '+('Administrator' if session['role']=='admin' else 'Read only')+'</p>'
-            if session['role']=='admin':body+='<p><a class="btn" href="/admin">Manage user accounts</a></p><p><a href="'+LEGACY_ADMIN+'">Open existing administrator workspace</a></p>'
+            if session['role']=='admin':
+                body+='<p><a class="btn" href="/admin">Manage user accounts</a></p><p><a href="'+LEGACY_ADMIN+'">Open existing administrator workspace</a></p>'
+                body+='<section class="panel"><h2>Change administrator password</h2><p>Changing it signs out every existing RankFolio member session for this administrator.</p><form class="admin" method="post" action="/admin/password">'+form_token(session)+'<label>Current password<input type="password" name="current" autocomplete="current-password" minlength="6" maxlength="128" required></label><label>New password<input type="password" name="replacement" autocomplete="new-password" minlength="6" maxlength="128" required></label><label>Confirm new password<input type="password" name="confirm" autocomplete="new-password" minlength="6" maxlength="128" required></label><button>Change password</button></form></section>'
             return reply('200 OK',page(body+'</section>',session,'settings'))
         if path=='/admin':
             if session['role']!='admin':return fail('403 Forbidden','Administrator access required')

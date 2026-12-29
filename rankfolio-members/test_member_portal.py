@@ -2,12 +2,14 @@ import hashlib
 import io
 import tempfile
 import unittest
+from unittest.mock import Mock
+from urllib.error import HTTPError
 from pathlib import Path
 from urllib.parse import urlencode
 from layouts import LAYOUT_COOKIE, presentation
 from setup_wsgi import SetupLocked
 from member_portal import (App, Store, ADMIN, COOKIE, client_ip, market_projection,
-                            performance_projection, password_hash, password_matches)
+                            performance_projection, password_hash, password_matches, PublishedData, PRIVATE_URLS, URLS)
 import ipaddress
 
 ORIGIN='https://members.example.test'
@@ -146,6 +148,41 @@ class PortalTest(unittest.TestCase):
         def start(status,headers):result['status']=status
         raw=b''.join(app({'PATH_INFO':'/health','REQUEST_METHOD':'GET'},start))
         self.assertTrue(result['status'].startswith('200'));self.assertIn(b'"memberReady":false',raw)
+    def test_admin_password_rotation(self):
+        admin,csrf=self.signed(ADMIN); other,_=self.signed(ADMIN); reader,r_csrf=self.signed()
+        form={'csrf':csrf,'current':'AdminStrongPass123','replacement':'DifferentSafePass123','confirm':'DifferentSafePass123'}
+        self.assertEqual(self.call('/admin/password','POST',dict(form,csrf=r_csrf),reader)['status'],403)
+        self.assertEqual(self.call('/admin/password','POST',form,admin,origin='https://evil.test')['status'],403)
+        self.assertEqual(self.call('/admin/password','POST',dict(form,csrf='bad'),admin)['status'],403)
+        for bad in (dict(form,current='WrongPass'),dict(form,confirm='different'),dict(form,replacement='12345',confirm='12345')):
+            self.assertEqual(self.call('/admin/password','POST',bad,admin)['status'],400)
+            self.assertIsNotNone(self.store.session(admin))
+        self.assertEqual(self.call('/admin/password','POST',form,admin)['status'],303)
+        self.assertIsNone(self.store.session(admin));self.assertIsNone(self.store.session(other))
+        self.assertIsNotNone(self.store.session(reader))
+        self.assertIsNone(self.store.login(ADMIN,'AdminStrongPass123','8.8.8.8','Unknown'))
+        self.assertIsNotNone(self.store.login(ADMIN,'DifferentSafePass123','8.8.8.8','Unknown'))
+
+    def test_private_feed_fixed_urls_and_fail_closed(self):
+        opener=Mock();opener.open.return_value=io.BytesIO(b'{"rows":[]}')
+        data=PublishedData(private_required=True,read_token='fixture-token',opener=opener)
+        self.assertEqual(data.get('performance'),{'rows':[]})
+        req=opener.open.call_args.args[0]
+        self.assertEqual(req.full_url,PRIVATE_URLS['performance'])
+        self.assertEqual(req.get_header('Authorization'),'Bearer fixture-token')
+        self.assertEqual(data.get('performance'),{'rows':[]});self.assertEqual(opener.open.call_count,1)
+        with self.assertRaises(ValueError):data.get('https://untrusted.example')
+        missing=Mock()
+        with self.assertRaises(ValueError):PublishedData(private_required=True,read_token='',opener=missing).get('market')
+        missing.open.assert_not_called()
+        denied=Mock();denied.open.side_effect=HTTPError(PRIVATE_URLS['market'],403,'Forbidden',{},None)
+        with self.assertRaises(HTTPError):PublishedData(private_required=True,read_token='fixture-token',opener=denied).get('market')
+        self.assertEqual(denied.open.call_count,1)
+        public=Mock();public.open.return_value=io.BytesIO(b'{}')
+        PublishedData(private_required=False,read_token='',opener=public).get('market')
+        self.assertEqual(public.open.call_args.args[0].full_url,URLS['market'])
+        self.assertIsNone(public.open.call_args.args[0].get_header('Authorization'))
+
     def test_real_password_hash(self):
         encoded=password_hash('123456');self.assertNotEqual(encoded,'123456');self.assertEqual(len(encoded.split(':')[1]),64)
         self.assertTrue(password_matches('123456',encoded));self.assertFalse(password_matches('123457',encoded))
