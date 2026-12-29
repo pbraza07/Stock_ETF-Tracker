@@ -396,7 +396,9 @@ class App:
             pref=cookie[LAYOUT_COOKIE].value if LAYOUT_COOKIE in cookie else 'institutional'
             session=dict(session,layout=pref if pref in ADMIN_LAYOUTS else 'institutional')
         headers=[('Cache-Control','no-store'),('X-Content-Type-Options','nosniff'),
-                 ('Referrer-Policy','no-referrer'),('X-Frame-Options','DENY'),
+                 # Same-origin HTML form POSTs need the real Origin header.
+                 # no-referrer produces Origin: null in navigation-mode browsers.
+                 ('Referrer-Policy','same-origin'),('X-Frame-Options','DENY'),
                  ('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"),
                  ('Strict-Transport-Security','max-age=31536000')]
         def reply(status,body='',extra=()):
@@ -410,7 +412,8 @@ class App:
         if path=='/health' and method=='GET':return reply('200 OK','ok')
         if method not in ('GET','POST'):return fail('405 Method Not Allowed','Method not allowed')
         if method=='POST':
-            if e.get('HTTP_ORIGIN')!=self.origin:return fail('403 Forbidden','Request origin rejected')
+            if e.get('HTTP_ORIGIN')!=self.origin:
+                return reply('403 Forbidden',page('<div class="panel"><h1>Request origin rejected</h1><p>Open a fresh RankFolio page before submitting again.</p><p><a href="/login">Return to sign in</a></p></div>',session))
             if e.get('CONTENT_TYPE','').split(';')[0]!='application/x-www-form-urlencoded':return fail('415 Unsupported Media Type','Invalid form')
             try:
                 n=int(e.get('CONTENT_LENGTH') or 0)

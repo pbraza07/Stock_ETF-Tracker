@@ -90,6 +90,28 @@ class PortalTest(unittest.TestCase):
         self.assertEqual(self.call('/admin/create','POST',{'csrf':'bad','username':'evil','password':'123456'},token)['status'],403)
         self.assertEqual(self.call('/admin/create','POST',{'csrf':csrf,'username':'evil','password':'123456'},token,origin='https://evil.test')['status'],403)
         self.assertEqual(self.call('/login','POST',{'username':ADMIN,'password':'AdminStrongPass123'},origin=None)['status'],403)
+    def test_native_same_origin_form_policy(self):
+        # Native navigation-mode form submissions can send Origin: null under
+        # no-referrer. Preserve the exact origin requirement; correct the policy
+        # on every page containing a form, including failed logins.
+        login=self.call('/login')
+        self.assertEqual(login['headers']['Referrer-Policy'],'same-origin')
+        form={'username':ADMIN,'password':'AdminStrongPass123'}
+        for origin in (None,'null','https://evil.test',ORIGIN+'.evil.test','http://members.example.test'):
+            rejected=self.call('/login','POST',form,origin=origin)
+            self.assertEqual(rejected['status'],403)
+            self.assertIn('Return to sign in',rejected['body'])
+        invalid=self.call('/login','POST',dict(form,password='WrongPass123'))
+        self.assertEqual(invalid['status'],401)
+        self.assertEqual(invalid['headers']['Referrer-Policy'],'same-origin')
+        self.assertIn('Sign in failed',invalid['body'])
+        token,csrf=self.signed(ADMIN)
+        for path in ('/','/admin','/settings','/scorecard'):
+            self.assertEqual(self.call(path,token=token)['headers']['Referrer-Policy'],'same-origin')
+        self.assertEqual(self.call('/logout','POST',{'csrf':csrf},token,origin='null')['status'],403)
+        self.assertIsNotNone(self.store.session(token))
+        self.assertEqual(self.call('/logout','POST',{'csrf':csrf},token)['status'],303)
+
     def test_disable_reset_revokes_session(self):
         token,csrf=self.signed(ADMIN);read,_=self.signed()
         self.assertEqual(self.call('/admin/change','POST',{'csrf':csrf,'username':'reader1','action':'disable'},token)['status'],303)
