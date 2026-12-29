@@ -1,12 +1,19 @@
 from unittest import TestCase
 from unittest.mock import patch
 from urllib.error import HTTPError
-from validate_extended_universe import run,symbols,CUTOFF,after_hours,MAX_GETS
+from validate_extended_universe import run,symbols,CUTOFF,after_hours,MAX_GETS,selected_batch
 class FullUniverseTest(TestCase):
     def test_pinned_162(self):
         self.assertEqual(len(symbols()),162)
         self.assertEqual(MAX_GETS,324)
         self.assertIn("ISRG",symbols())
+    def test_batches_partition_all_162_without_duplicates(self):
+        names=symbols()
+        batches=[selected_batch(names,i) for i in range(4)]
+        self.assertEqual([len(batch) for batch in batches],[41,41,41,39])
+        self.assertEqual([s for group in batches for s in group],names)
+        with self.assertRaises(Exception):selected_batch(names,4)
+        with self.assertRaises(Exception):selected_batch(names,-1)
     def test_429_stops_without_retry(self):
         seen=[]
         def get(path,p):
