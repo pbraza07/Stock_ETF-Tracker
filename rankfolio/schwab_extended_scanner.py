@@ -13,6 +13,7 @@ from tos_candle_audit import CT, provider_clock_audit
 from session_pair import session_diagnostics
 
 MODEL = "extended-chart-clock-rfmodel"
+STRATEGY_MODEL = "rfmodel-market-open-1h"
 
 def expected_clock(sessions, width, cutoff):
     # Last fully elapsed chart-clock bucket intersecting a regular session.
@@ -79,11 +80,23 @@ def assess_payload(symbol, minute, daily, cutoff, sessions=None):
     diagnostics = session_diagnostics(long, rows, sessions, cutoff)
     score_count=sum(v["scoreAvailable"] for v in frames.values())
     coverage_count=sum(v["coverageVerified"] for v in frames.values())
-    clock_mismatch=[f for f in ("15M","30M","1H")
+    # Preserve the accepted native-chart comparison exactly. The existing entry
+    # rules expect hours beginning at 09:30 ET, not clock hours. Recompute that
+    # input from complete regular-session candles; never relabel a chart score.
+    strategy_frames = {f: dict(v) for f, v in frames.items()}
+    strategy_frames["1H"] = dict(diagnostics["1H"], model=STRATEGY_MODEL)
+    chart_clock_mismatch = [f for f in ("15M", "30M", "1H")
         if frames[f]["time"] != frames[f]["strategyExpectedClose"]]
+    clock_mismatch = [f for f in ("15M", "30M", "1H")
+        if not strategy_frames[f]["coverageVerified"]
+        or strategy_frames[f]["time"] is None
+        or strategy_frames[f]["time"] != strategy_frames[f]["strategyExpectedClose"]]
+    strategy_coverage = sum(v["coverageVerified"] for v in strategy_frames.values())
     return dict(symbol=symbol,provider="Schwab",model=MODEL,asOf=cutoff,
         sessionDiagnostics=diagnostics,
-        frames=frames,scoreCount=score_count,coverageCount=coverage_count,
+        frames=frames,strategyFrames=strategy_frames,chartClockMismatches=chart_clock_mismatch,
+        strategyCoverageCount=strategy_coverage,allEightStrategyCovered=strategy_coverage==len(ALL_FRAMES),
+        scoreCount=score_count,coverageCount=coverage_count,
         strategyClockMismatches=clock_mismatch,allEightScores=score_count==len(ALL_FRAMES),
         allEightCovered=coverage_count==len(ALL_FRAMES),routingEligible=False)
 
