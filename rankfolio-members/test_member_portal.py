@@ -2,14 +2,16 @@ import hashlib
 import io
 import tempfile
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
+from types import SimpleNamespace, ModuleType
+import sys
 from urllib.error import HTTPError
 from pathlib import Path
 from urllib.parse import urlencode
 from layouts import LAYOUT_COOKIE, presentation
 from setup_wsgi import SetupLocked
 from member_portal import (App, Store, ADMIN, COOKIE, client_ip, market_projection,
-                            performance_projection, password_hash, password_matches, PublishedData, PRIVATE_URLS, URLS)
+                            performance_projection, password_hash, password_matches, PublishedData, PRIVATE_URLS, URLS, region_for)
 import ipaddress
 
 ORIGIN='https://members.example.test'
@@ -37,10 +39,11 @@ class PortalTest(unittest.TestCase):
         self.store.create(ADMIN,'reader1','ReaderStrongPass123')
         self.app=App(self.store,ORIGIN,data=Fixture())
     def tearDown(self):self.tmp.cleanup()
-    def call(self,path='/',method='GET',form=None,token=None,origin=ORIGIN,query='',layout=None):
+    def call(self,path='/',method='GET',form=None,token=None,origin=ORIGIN,query='',layout=None,peer='203.0.113.17',forwarded=None):
         body=urlencode(form or {}).encode();out={}
         env={'PATH_INFO':path,'REQUEST_METHOD':method,'QUERY_STRING':query,'CONTENT_LENGTH':str(len(body)),
-             'CONTENT_TYPE':'application/x-www-form-urlencoded','wsgi.input':io.BytesIO(body),'REMOTE_ADDR':'203.0.113.17'}
+             'CONTENT_TYPE':'application/x-www-form-urlencoded','wsgi.input':io.BytesIO(body),'REMOTE_ADDR':peer}
+        if forwarded is not None:env['HTTP_X_FORWARDED_FOR']=forwarded
         if origin:env['HTTP_ORIGIN']=origin
         if token:env['HTTP_COOKIE']=COOKIE+'='+token
         if layout:env['HTTP_COOKIE']=env.get('HTTP_COOKIE','')+'; '+LAYOUT_COOKIE+'='+layout
@@ -116,9 +119,36 @@ class PortalTest(unittest.TestCase):
         self.assertIsNone(self.store.session(token))
     def test_ip_forwarding_does_not_trust_user_supplied_address(self):
         proxy=[ipaddress.ip_network('10.0.0.0/8')]
-        self.assertEqual(client_ip('203.0.113.7','8.8.8.8',proxy),'203.0.113.7')
+        self.assertEqual(client_ip('9.9.9.9','8.8.8.8',proxy),'9.9.9.9')
+        self.assertEqual(client_ip('10.0.0.5','8.8.8.8',[]),'Unknown')
+        self.assertEqual(client_ip('203.0.113.7','8.8.8.8',proxy),'Unknown')
+        self.assertEqual(client_ip('10.0.0.5','8.8.8.8, 192.168.1.1',proxy),'Unknown')
+        self.assertEqual(client_ip('10.0.0.5','224.0.0.5',proxy),'Unknown')
         self.assertEqual(client_ip('10.0.0.5','1.1.1.1, 8.8.8.8, 10.0.0.6',proxy),'8.8.8.8')
         self.assertEqual(client_ip('10.0.0.5','not-an-ip',proxy),'Unknown')
+    def test_region_lookup_and_authenticated_audit_path(self):
+        # Synthetic resolver only: no external IP lookup or real visitor data.
+        mock=Mock()
+        mock.__enter__=Mock(return_value=mock)
+        mock.__exit__=Mock(return_value=False)
+        mock.city.return_value=SimpleNamespace(subdivisions=SimpleNamespace(most_specific=SimpleNamespace(name='Test Region')),country=SimpleNamespace(name='Test Country'))
+        pkg=ModuleType('geoip2'); dbmod=ModuleType('geoip2.database')
+        dbmod.Reader=Mock(return_value=mock);pkg.database=dbmod
+        self.app=App(self.store,ORIGIN,data=Fixture(),trusted=['10.0.0.0/24'],geo_db='fixture.mmdb')
+        with patch.dict(sys.modules,{'geoip2':pkg,'geoip2.database':dbmod}):
+            self.assertEqual(region_for('10.0.0.5','fixture.mmdb'),'Unknown')
+            self.assertEqual(region_for('8.8.8.8',None),'Unknown')
+            reply=self.call('/login','POST',{'username':ADMIN,'password':'AdminStrongPass123'},peer='10.0.0.5',forwarded='1.1.1.1, 8.8.8.8')
+            self.assertEqual(reply['status'],303)
+            token=reply['headers']['Set-Cookie'].split(';')[0].split('=',1)[1]
+            _,logs=self.store.admin_data(ADMIN)
+            self.assertEqual(logs[0]['ip'],'8.8.8.8')
+            self.assertEqual(logs[0]['region'],'Test Region, Test Country')
+            mock.city.assert_called_once_with('8.8.8.8')
+            self.assertIn('Test Region, Test Country',self.call('/admin',token=token)['body'])
+            mock.city.side_effect=OSError('test')
+            self.assertEqual(region_for('8.8.8.8','fixture.mmdb'),'Unknown')
+
     def test_role_specific_layouts_and_global_original(self):
         admin,csrf=self.signed(ADMIN);reader,_=self.signed()
         b=self.call(token=admin)['body'];self.assertIn('data-layout="institutional"',b);self.assertIn('Original layout',b)

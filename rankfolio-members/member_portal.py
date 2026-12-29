@@ -90,13 +90,16 @@ def safe_ip(value):
     except (ValueError, AttributeError):
         return None
 
+def public_unicast(ip):
+    return bool(ip and ip.is_global and not ip.is_multicast and not ip.is_reserved)
+
 def client_ip(peer, forwarded, trusted):
     """Only walk XFF when the direct peer is in an operator-verified proxy CIDR."""
     ip = safe_ip(peer)
     if ip is None:
         return 'Unknown'
     if not any(ip in n for n in trusted):
-        return str(ip)
+        return str(ip) if public_unicast(ip) else 'Unknown'
     if not forwarded or len(forwarded) > 4096:
         return 'Unknown'
     chain = [safe_ip(x) for x in forwarded.split(',')]
@@ -104,12 +107,12 @@ def client_ip(peer, forwarded, trusted):
         return 'Unknown'
     for hop in reversed(chain):
         if not any(hop in n for n in trusted):
-            return str(hop)
+            return str(hop) if public_unicast(hop) else 'Unknown'
     return 'Unknown'
 
 def region_for(ip, dbpath):
     address = safe_ip(ip)
-    if not address or not address.is_global or not dbpath:
+    if not public_unicast(address) or not dbpath:
         return 'Unknown'
     try:
         import geoip2.database
@@ -500,7 +503,7 @@ class App:
                 if u['role']=='reader':
                     name=esc(u['username']);action='disable' if u['active'] else 'enable'
                     body+='<form class="inline" method="post" action="/admin/change">'+csrf+'<input type="hidden" name="username" value="'+name+'"><button class="subtle" name="action" value="'+action+'">'+action.title()+'</button></form><form class="row" method="post" action="/admin/change">'+csrf+'<input type="hidden" name="username" value="'+name+'"><input type="password" name="password" required minlength="6" maxlength="128" autocomplete="new-password" placeholder="New password" aria-label="New password for '+name+'"><button name="action" value="reset">Reset password</button></form>'
-            body+='</section><section class="panel"><h2>Login activity</h2><p class="muted">Successful sign-ins. IP regions are approximate; unknown if not verified. Retention: 90 days.</p>'+table(['Username','Time (UTC)','IP address','Region'],[[r['username'],stamp(r['at']),r['ip'],r['region']] for r in logs])+'</section>'
+            body+='</section><section class="panel"><h2>Login activity</h2><p class="muted">Successful sign-ins. IP regions are approximate; unknown if not verified. Retention: 90 days.</p>'+table(['Username','Time (UTC)','IP address','Region'],[[r['username'],stamp(r['at']),r['ip'],r['region']] for r in logs])+'<p class="muted">Proxy trust: '+('Configured; requires verified ingress' if self.trusted else 'Not configured; internal proxy addresses are not visitor IPs')+'. Region database: '+('Configured; lookups may be unavailable' if self.geo_db else 'Not configured')+'.</p></section>'
             return reply('200 OK',page(body,session,'admin'))
         return fail('404 Not Found','Page not found')
 
