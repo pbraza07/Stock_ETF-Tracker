@@ -45,7 +45,11 @@ def revoke(sql,owner):
 def dashboard(handler,*,identity=None,digest=None,sql=None,page=None):
     if None in (identity,digest,sql,page):
         from broker_settings import identity as existing_identity, digest as existing_digest, sql as existing_sql, page as existing_page
-        identity=identity or existing_identity;digest=digest or existing_digest;sql=sql or existing_sql;page=page or existing_page
+        identity=identity or existing_identity;digest=digest or existing_digest;sql=sql or existing_sql
+        # no-referrer causes native same-origin form POSTs to send Origin: null.
+        # Preserve exact-origin and device-bound CSRF checks; never send a
+        # referrer to other origins.
+        page=page or (lambda h,status,body:existing_page(h,status,body,referrer_policy='same-origin'))
     try:
         session=identity(handler,renew=False)
         if not session:return page(handler,401,'<p>Connect to Schwab using your existing account.</p><a href="/api/schwab/connect">Connect Schwab</a>')
