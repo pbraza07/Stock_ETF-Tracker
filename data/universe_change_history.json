@@ -9886,5 +9886,53 @@
     "from": "Included >$100B universe",
     "to": "Outside >$100B universe",
     "source": "Yahoo Finance US Stock Screener"
+  },
+  {
+    "occurred_at_et": "2026-12-29T12:10:12.859198-05:00",
+    "occurred_at_display_et": "Dec 29, 2026 12:10:12 PM EST",
+    "first_detected_at_et": "2026-12-29T12:10:12.859198-05:00",
+    "first_detected_display_et": "Dec 29, 2026 12:10:12 PM EST",
+    "change_type": "Stock Added",
+    "symbol": "MPC",
+    "name": "Marathon Petroleum Corporation",
+    "from": "Outside >$100B universe",
+    "to": "Included >$100B universe",
+    "source": "Yahoo Finance US Stock Screener"
+  },
+  {
+    "occurred_at_et": "2026-12-29T12:10:12.859198-05:00",
+    "occurred_at_display_et": "Dec 29, 2026 12:10:12 PM EST",
+    "first_detected_at_et": "2026-12-29T12:10:12.859198-05:00",
+    "first_detected_display_et": "Dec 29, 2026 12:10:12 PM EST",
+    "change_type": "Stock Added",
+    "symbol": "MRNA",
+    "name": "Moderna, Inc.",
+    "from": "Outside >$100B universe",
+    "to": "Included >$100B universe",
+    "source": "Yahoo Finance US Stock Screener"
+  },
+  {
+    "occurred_at_et": "2026-12-29T12:10:12.859198-05:00",
+    "occurred_at_display_et": "Dec 29, 2026 12:10:12 PM EST",
+    "first_detected_at_et": "2026-12-29T12:10:12.859198-05:00",
+    "first_detected_display_et": "Dec 29, 2026 12:10:12 PM EST",
+    "change_type": "Stock Added",
+    "symbol": "PSX",
+    "name": "Phillips 66",
+    "from": "Outside >$100B universe",
+    "to": "Included >$100B universe",
+    "source": "Yahoo Finance US Stock Screener"
+  },
+  {
+    "occurred_at_et": "2026-12-29T12:10:12.859198-05:00",
+    "occurred_at_display_et": "Dec 29, 2026 12:10:12 PM EST",
+    "first_detected_at_et": "2026-12-29T12:10:12.859198-05:00",
+    "first_detected_display_et": "Dec 29, 2026 12:10:12 PM EST",
+    "change_type": "Stock Removed",
+    "symbol": "DUK",
+    "name": "Duke Energy Corporation",
+    "from": "Included >$100B universe",
+    "to": "Outside >$100B universe",
+    "source": "Yahoo Finance US Stock Screener"
   }
 ]
