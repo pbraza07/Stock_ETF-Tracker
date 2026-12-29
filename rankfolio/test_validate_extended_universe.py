@@ -14,6 +14,8 @@ class FullUniverseTest(TestCase):
         self.assertEqual([s for group in batches for s in group],names)
         with self.assertRaises(Exception):selected_batch(names,4)
         with self.assertRaises(Exception):selected_batch(names,-1)
+        self.assertEqual(selected_batch(names,1,8),names[49:82])
+        with self.assertRaises(Exception):selected_batch(names,1,41)
     def test_429_stops_without_retry(self):
         seen=[]
         def get(path,p):
