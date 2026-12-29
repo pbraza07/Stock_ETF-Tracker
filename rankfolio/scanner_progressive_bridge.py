@@ -10,6 +10,7 @@ import time
 from collections import deque
 from urllib.error import HTTPError
 from progressive_schwab import evidence, snapshot
+from progressive_history_cache import cached_daily
 
 OWNER = re.compile(r'[a-f0-9]{64}')
 SYMBOL = re.compile(r'[A-Z][A-Z0-9.-]{0,14}')
@@ -21,7 +22,7 @@ GETS_PER_MINUTE = 6
 
 class BudgetExhausted(Exception): pass
 
-def bounded(get, *, monotonic=time.monotonic):
+def bounded(get, *, monotonic=time.monotonic, limit=GETS_PER_MINUTE):
     def read(path, params):
         global BLOCKED_UNTIL
         if path != '/marketdata/v1/pricehistory':
@@ -29,7 +30,7 @@ def bounded(get, *, monotonic=time.monotonic):
         now=monotonic()
         if now < BLOCKED_UNTIL: raise BudgetExhausted()
         while CALLS and CALLS[0] <= now-60: CALLS.popleft()
-        if len(CALLS) >= GETS_PER_MINUTE: raise BudgetExhausted()
+        if len(CALLS) >= limit: raise BudgetExhausted()
         CALLS.append(now)
         try: return get(path, params)
         except HTTPError as exc:
@@ -44,6 +45,11 @@ def request(handler, *, verify=None, grant=None, provider_factory=None, environ=
     reply=handler.send_json
     if env.get('RF_PROGRESSIVE_SCANNER_SHADOW') != '1':
         return reply(503, {'error':'Progressive scanner shadow disabled','routingEligible':False})
+    # Raise only after the operator has verified shared quota/headroom.
+    raw_budget=env.get('RF_SCANNER_HISTORY_GETS_PER_MINUTE','6')
+    if not re.fullmatch(r'(?:[6-9]|1[0-2])',raw_budget):
+        return reply(503, {'error':'Invalid shadow request budget','routingEligible':False})
+    budget=int(raw_budget)
     owner=env.get('RF_SCANNER_MARKET_OWNER','')
     if not OWNER.fullmatch(owner):
         return reply(503, {'error':'Market-data grant not explicitly configured','routingEligible':False})
@@ -73,7 +79,9 @@ def request(handler, *, verify=None, grant=None, provider_factory=None, environ=
             from schwab_card_quotes import provider
             provider_factory=provider
         _,access=grant(owner) # Existing grant only, no refresh.
-        result=snapshot(bounded(provider_factory(access)),symbol,int(clock()),clock=clock)
+        cutoff=int(clock())
+        get=cached_daily(bounded(provider_factory(access),limit=budget),owner,cutoff)
+        result=snapshot(get,symbol,cutoff,clock=clock)
         if result.get('routingEligible') is not False or result.get('publishedGradesChanged') is not False:
             raise ValueError('Invalid shadow result')
         return reply(200,result)
