@@ -1,4 +1,5 @@
-import io,unittest
+import io,unittest,types,sys
+from unittest.mock import patch
 from urllib.parse import urlencode
 from progressive_bridge_settings import dashboard,authorize,current_owner,revoke
 import scanner_progressive_bridge as bridge
@@ -26,6 +27,8 @@ class SettingsTests(unittest.TestCase):
     def test_csrf_origin_and_unauthenticated_rejected(self):
         self.assertEqual(self.call(Form('authorize',csrf='bad'))[0],403)
         self.assertEqual(self.call(Form('authorize',origin='https://other.invalid'))[0],403)
+        self.assertEqual(self.call(Form('authorize',origin='null'))[0],403)
+        self.assertEqual(self.call(Form('authorize',origin=None))[0],403)
         self.assertEqual(self.call(Form('authorize'),session=False)[0],401)
         self.assertEqual(self.statements,[])
     def test_owner_binding_and_revoke_only_new_table(self):
@@ -35,6 +38,15 @@ class SettingsTests(unittest.TestCase):
         self.assertEqual(self.call(Form('revoke'))[0],200)
         self.assertTrue(any('UPDATE rankfolio.progressive_bridge_binding' in s for s in self.statements))
         self.assertFalse(any('UPDATE rankfolio.broker_connection' in s or 'UPDATE rankfolio.trading_settings' in s for s in self.statements))
+    def test_native_form_policy_scoped(self):
+        seen=[]
+        settings=types.SimpleNamespace(
+            identity=lambda h,renew=False:(OWNER,None,'device'),
+            digest=lambda p,v:'valid',sql=self.sql,
+            page=lambda h,status,body,**kw:(seen.append(kw) or (status,body)))
+        with patch.dict(sys.modules,{'broker_settings':settings}):
+            self.assertEqual(dashboard(Form())[0],200)
+        self.assertEqual(seen,[{'referrer_policy':'same-origin'}])
     def test_missing_or_bad_binding(self):
         self.assertIsNone(current_owner(lambda q:'f'))
         with self.assertRaises(ValueError):authorize(self.sql,"bad' owner")
