@@ -21,10 +21,13 @@ DELAY = 5.0  # <=12 additional price-history GETs/minute
 MAX_RUNTIME = 13*60
 BATCH_SIZE = 41
 
-def selected_batch(universe, index):
+def selected_batch(universe, index, offset=0):
     if type(index) is not int or not 0 <= index < (len(universe)+BATCH_SIZE-1)//BATCH_SIZE:
         raise ValidationUnavailable("Invalid batch index")
-    return universe[index*BATCH_SIZE:(index+1)*BATCH_SIZE]
+    batch = universe[index*BATCH_SIZE:(index+1)*BATCH_SIZE]
+    if type(offset) is not int or not 0 <= offset < len(batch):
+        raise ValidationUnavailable("Invalid batch offset")
+    return batch[offset:]
 
 
 def after_hours(now):
@@ -55,7 +58,11 @@ class BoundedHistory:
         time.sleep(max(0,DELAY-(time.monotonic()-self.last)))
         if self.getter is None or time.monotonic()-self.token_time>=60:
             # Reads the existing grant only; never refreshes, never logs it.
-            self.getter=PriceHistoryOnly(existing_access_token(),delay=0)
+            try:
+                token=existing_access_token()
+            except Exception:
+                raise ValidationUnavailable("FRESH_GRANT_UNAVAILABLE") from None
+            self.getter=PriceHistoryOnly(token,delay=0)
             self.token_time=time.monotonic()
         self.last=time.monotonic()
         self.calls+=1
@@ -90,6 +97,10 @@ def run(get, universe, cutoff=CUTOFF, emit=print):
             row={"symbol":symbol,"error":"Schwab HTTP "+str(exc.code)}
             failed.append(symbol)
             if exc.code in (401,403,429) or exc.code>=500:stop="provider unavailable; no retries"
+        except ValidationUnavailable as exc:
+            reason = "fresh existing grant unavailable" if str(exc)=="FRESH_GRANT_UNAVAILABLE" else "validation limit or configuration unavailable"
+            row={"symbol":symbol,"error":reason}
+            failed.append(symbol);stop=reason
         except Exception:
             row={"symbol":symbol,"error":"Validation unavailable"}
             failed.append(symbol);stop="validation or authorization error"
@@ -109,8 +120,9 @@ def main():
     try:
         universe=symbols()
         batch=int(os.environ.get("RF_VALIDATION_BATCH","0"))
-        selected=selected_batch(universe,batch)
-        print("RF_BATCH_START "+json.dumps(dict(index=batch,count=len(selected),symbols=selected,cutoff=CUTOFF)),flush=True)
+        offset=int(os.environ.get("RF_VALIDATION_OFFSET","0"))
+        selected=selected_batch(universe,batch,offset)
+        print("RF_BATCH_START "+json.dumps(dict(index=batch,offset=offset,count=len(selected),symbols=selected,cutoff=CUTOFF)),flush=True)
         result=run(BoundedHistory(),selected,emit=lambda line:print(line,flush=True))
         return 0 if result["allEightStrategyCovered"]==len(selected) and result["clockCompatible"]==len(selected) and not result["interrupted"] else 2
     except Exception:
