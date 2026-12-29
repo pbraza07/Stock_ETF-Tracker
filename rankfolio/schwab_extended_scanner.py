@@ -14,6 +14,7 @@ from session_pair import session_diagnostics
 
 MODEL = "extended-chart-clock-rfmodel"
 STRATEGY_MODEL = "rfmodel-market-open-1h"
+STRATEGY_4H_MODEL = "rfmodel-market-open-4h"
 
 def expected_clock(sessions, width, cutoff):
     # Last fully elapsed chart-clock bucket intersecting a regular session.
@@ -85,6 +86,23 @@ def assess_payload(symbol, minute, daily, cutoff, sessions=None, *, wide=None):
     # input from complete regular-session candles; never relabel a chart score.
     strategy_frames = {f: dict(v) for f, v in frames.items()}
     strategy_frames["1H"] = dict(diagnostics["1H"], model=STRATEGY_MODEL)
+    # The native chart-clock 4H bucket may end after the regular session.
+    # Use the already-calculated, closed regular-session series for a
+    # separate strategy-aligned research candidate. No additional API call.
+    r4 = long["frames"]["4H"]
+    g4 = r4.get("tosGrade")
+    end4 = r4["expectedClose"]
+    ready4 = bool(g4 and r4["fresh"] and g4["time"] == end4
+                  and r4["contiguousBarCount"] >= 200)
+    strategy_frames["4H"] = dict(
+        score=g4["score"] if ready4 else None,
+        components=g4["components"] if ready4 else None,
+        time=r4["time"], expectedClose=end4, strategyExpectedClose=end4,
+        bars=r4["contiguousBarCount"], scoreAvailable=ready4,
+        fresh=r4["fresh"], coverageVerified=ready4,
+        alignment="regular-market-open", model=STRATEGY_4H_MODEL,
+        outsideSessionRecords=0, nativeOvernightVerified=False)
+
     recovery = None
     # Strict alternate resolution is opt-in for the shadow validator only.
     # It never replaces the existing chart comparison or a valid primary score.
