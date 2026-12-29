@@ -53,7 +53,7 @@ def provision_on_connection(conn,member_password,admin_password,share=False,expe
         conn.execute(migration_body('001_member_schema.sql'))
         conn.execute(sql.SQL('CREATE ROLE {} NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS IN ROLE rankfolio_members_access').format(sql.Identifier(LOGIN)))
         unexpected=conn.execute("""SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
-            WHERE c.relkind IN ('r','v','m','p') AND n.nspname NOT LIKE 'pg_%'
+            WHERE c.relkind IN ('r','v','m','p') AND left(n.nspname,3)<>'pg_'
               AND n.nspname NOT IN ('information_schema','rankfolio_members')
               AND NOT (n.nspname='public' AND c.relname IN ('pg_stat_statements','pg_stat_statements_info'))
               AND has_schema_privilege(%s,n.oid,'USAGE')
