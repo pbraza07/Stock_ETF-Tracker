@@ -1,6 +1,7 @@
 import unittest
 from datetime import date, datetime, time
 from schwab_technical_grades import ET, normalize, intraday_bars, daily_bars, long_bars, period_key
+from schwab_extended_scanner import assess_payload
 from schwab_coverage_recovery import hourly_candidate,long_candidate
 from test_schwab_technical_grades import fixture, candle
 
@@ -22,6 +23,13 @@ class Recovery(unittest.TestCase):
         result=hourly_candidate(m,wide,self.sessions,self.now)
         self.assertTrue(result["coverageVerified"])
         self.assertFalse(result["routingEligible"])
+        baseline=assess_payload("TEST",m,self.daily,self.now,self.sessions)
+        corrected=assess_payload("TEST",m,self.daily,self.now,self.sessions,wide=wide)
+        self.assertEqual(baseline["frames"],corrected["frames"])
+        self.assertFalse(baseline["strategyFrames"]["1H"]["coverageVerified"])
+        self.assertTrue(corrected["strategyFrames"]["1H"]["coverageVerified"])
+        self.assertEqual(corrected["strategyFrames"]["1H"]["score"],result["score"])
+        self.assertFalse(corrected["routingEligible"])
         wide["candles"][-3]["volume"]+=1
         self.assertFalse(hourly_candidate(m,wide,self.sessions,self.now)["coverageVerified"])
 
