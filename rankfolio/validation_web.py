@@ -20,11 +20,16 @@ class Health(BaseHTTPRequestHandler):
         pass
 
 def once():
-    if os.environ.get("RF_VALIDATION_RUN")!="2":
+    mode=os.environ.get("RF_VALIDATION_RUN")
+    if mode not in ("2","3"):
         print("RF_VALIDATION_WAITING: secure configuration not activated",flush=True)
         return
     try:
-        status=main()
+        if mode=="3":
+            from validate_coverage_probe import main as probe
+            status=probe()
+        else:
+            status=main()
         print("RF_VALIDATION_FINISHED:"+str(status),flush=True)
     except Exception:
         print("RF_VALIDATION_FINISHED:2",flush=True)
