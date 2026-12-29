@@ -7,6 +7,7 @@ import psycopg
 from psycopg.rows import dict_row
 from postgres_store import PostgresStore
 from member_portal import ADMIN
+from provision_members import provision_on_connection
 import time
 
 ADMIN_DSN=os.environ.get('RF_PG_ISOLATED_TEST_ADMIN_DSN')
@@ -36,9 +37,16 @@ class PostgresTest(unittest.TestCase):
             for sym in ('AAA','BBB','CCC','DDD','EEE'):
                 c.execute("INSERT INTO rankfolio.schwab_quote_cache VALUES ('fake-owner',%s,'{\"price\":110,\"realtime\":true}',(extract(epoch from now())*1000)::bigint,now())",(sym,))
             c.execute("UPDATE rankfolio.schwab_quote_cache SET source_ms=source_ms-3600000, observed_at=observed_at-interval '1 hour' WHERE symbol='CCC'")
-            c.execute(Path(__file__).with_name('001_member_schema.sql').read_text())
-            c.execute("CREATE ROLE rf_members_ci_app LOGIN PASSWORD 'ci-only-not-production' IN ROLE rankfolio_members_access")
-            c.execute(Path(__file__).with_name('002_enable_live_sharing.sql').read_text())
+            # Force a share precondition failure and verify the ENTIRE migration rolls back.
+            c.execute("INSERT INTO rankfolio.broker_connection VALUES ('second-fake-owner')")
+            with unittest.TestCase().assertRaises(psycopg.Error):
+                provision_on_connection(c,'ci-only-not-production-long','FakeAdminPass123',True,'rf_members_ci')
+            assert c.execute("SELECT to_regnamespace('rankfolio_members') IS NULL").fetchone()[0]
+            assert not c.execute("SELECT 1 FROM pg_roles WHERE rolname='rankfolio_members_login'").fetchone()
+            c.execute("DELETE FROM rankfolio.broker_connection WHERE owner_id='second-fake-owner'")
+            provision_on_connection(c,'ci-only-not-production-long','FakeAdminPass123',True,'rf_members_ci')
+            with unittest.TestCase().assertRaises(RuntimeError):
+                provision_on_connection(c,'ci-only-not-production-long','FakeAdminPass123',True,'rf_members_ci')
         cls.store=PostgresStore(MEMBER_DSN)
         cls.store.bootstrap('FakeAdminPass123')
 

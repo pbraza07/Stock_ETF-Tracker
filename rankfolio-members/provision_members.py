@@ -29,35 +29,52 @@ def check_dsn(dsn):
         raise ValueError('Use the exact existing database URL with TLS enabled.')
     return dsn
 
-def provision(dsn,member_password,admin_password,share=False):
-    # Hash pbraza password before database work; never write clear text.
+def migration_body(filename):
+    source=(ROOT/filename).read_text()
+    lines=source.splitlines()
+    if lines.count('BEGIN;')!=1 or lines.count('COMMIT;')!=1:
+        raise RuntimeError('Unexpected migration transaction framing.')
+    return '\n'.join(line for line in lines if line not in ('BEGIN;','COMMIT;'))
+
+def provision_on_connection(conn,member_password,admin_password,share=False,expected_db=DB_NAME):
+    if not 24<=len(member_password)<=128 or not 6<=len(admin_password)<=128:
+        raise ValueError('Password length is outside the allowed range.')
     hashed=password_hash(admin_password)
-    with psycopg.connect(check_dsn(dsn),connect_timeout=5,autocommit=True) as conn:
+    with conn.transaction():
+        conn.execute("SET LOCAL lock_timeout='2s'")
+        conn.execute("SET LOCAL statement_timeout='10s'")
+        if not conn.execute("SELECT pg_try_advisory_xact_lock(6374482199012111)").fetchone()[0]:
+            raise RuntimeError('Another member migration is running.')
         check=conn.execute("SELECT current_database(), to_regclass('rankfolio.routing_intent') IS NOT NULL, (SELECT rolcreaterole FROM pg_roles WHERE rolname=current_user)").fetchone()
-        if check!=(DB_NAME,True,True):raise RuntimeError('Unexpected database or insufficient privileges.')
-        if conn.execute("SELECT 1 FROM pg_roles WHERE rolname=%s",(LOGIN,)).fetchone():
-            raise RuntimeError('Runtime login already exists; use reviewed recovery, never replace it automatically.')
-        conn.execute((ROOT/'001_member_schema.sql').read_text())
-        with conn.transaction():
-            conn.execute('SET LOCAL lock_timeout = \'2s\'')
-            conn.execute('SET LOCAL statement_timeout = \'15s\'')
-            conn.execute(sql.SQL('CREATE ROLE {} NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS IN ROLE rankfolio_members_access').format(sql.Identifier(LOGIN)))
-            # Stop rather than granting or revoking unrelated application access.
-            unexpected=conn.execute("""SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+        if check!=(expected_db,True,True):
+            raise RuntimeError('Unexpected database or insufficient privileges.')
+        if conn.execute("SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('rankfolio_members_access','rankfolio_members_login')) OR EXISTS (SELECT 1 FROM pg_namespace WHERE nspname='rankfolio_members')").fetchone()[0]:
+            raise RuntimeError('Member schema or role already exists; stop for review.')
+        conn.execute(migration_body('001_member_schema.sql'))
+        conn.execute(sql.SQL('CREATE ROLE {} NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS IN ROLE rankfolio_members_access').format(sql.Identifier(LOGIN)))
+        unexpected=conn.execute("""SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
             WHERE c.relkind IN ('r','v','m','p') AND n.nspname NOT LIKE 'pg_%'
               AND n.nspname NOT IN ('information_schema','rankfolio_members')
               AND NOT (n.nspname='public' AND c.relname IN ('pg_stat_statements','pg_stat_statements_info'))
               AND has_schema_privilege(%s,n.oid,'USAGE')
               AND (has_table_privilege(%s,c.oid,'SELECT') OR has_table_privilege(%s,c.oid,'INSERT')
                  OR has_table_privilege(%s,c.oid,'UPDATE') OR has_table_privilege(%s,c.oid,'DELETE'))""",(LOGIN,)*5).fetchone()[0]
-            if unexpected:raise RuntimeError('Unexpected inherited access; role creation rolled back.')
-            if conn.execute("SELECT has_table_privilege(%s,'rankfolio_members.share_config','SELECT') OR has_table_privilege(%s,'rankfolio_members.share_config','UPDATE')",(LOGIN,LOGIN)).fetchone()[0]:
-                raise RuntimeError('Unexpected share-config access; role creation rolled back.')
-            verifier=conn.pgconn.encrypt_password(member_password.encode(),LOGIN.encode(),b'scram-sha-256').decode()
-            conn.execute(sql.SQL('ALTER ROLE {} LOGIN PASSWORD {}').format(sql.Identifier(LOGIN),sql.Literal(verifier)))
-            conn.execute("INSERT INTO rankfolio_members.users(username,password_hash,role,active,created) VALUES ('pbraza',%s,'admin',1,extract(epoch FROM now())::bigint) ON CONFLICT(username) DO NOTHING",(hashed,))
+        if unexpected:raise RuntimeError('Unexpected inherited access; all migration work rolled back.')
+        if conn.execute("SELECT has_table_privilege(%s,'rankfolio_members.share_config','SELECT') OR has_table_privilege(%s,'rankfolio_members.share_config','UPDATE')",(LOGIN,LOGIN)).fetchone()[0]:
+            raise RuntimeError('Unexpected share-config access; migration rolled back.')
+        verifier=conn.pgconn.encrypt_password(member_password.encode(),LOGIN.encode(),b'scram-sha-256').decode()
+        conn.execute(sql.SQL('ALTER ROLE {} LOGIN PASSWORD {}').format(sql.Identifier(LOGIN),sql.Literal(verifier)))
+        conn.execute("INSERT INTO rankfolio_members.users(username,password_hash,role,active,created) VALUES ('pbraza',%s,'admin',1,extract(epoch FROM now())::bigint)",(hashed,))
         if share:
-            conn.execute((ROOT/'002_enable_live_sharing.sql').read_text())
+            conn.execute(migration_body('002_enable_live_sharing.sql'))
+        assert conn.execute("SELECT count(*) FROM rankfolio_members.users WHERE username='pbraza' AND role='admin' AND active=1").fetchone()[0]==1
+        conn.execute("SELECT symbol FROM rankfolio_members.member_open_orders LIMIT 0")
+
+def provision(dsn,member_password,admin_password,share=False):
+    with psycopg.connect(check_dsn(dsn),connect_timeout=5,autocommit=True) as conn:
+        if not conn.pgconn.ssl_in_use:
+            raise RuntimeError('Database connection must use TLS.')
+        provision_on_connection(conn,member_password,admin_password,share)
 
 def main():
     print('RankFolio member provisioning (isolated schema only).')

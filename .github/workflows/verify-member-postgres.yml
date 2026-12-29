@@ -20,11 +20,11 @@ jobs:
           --health-timeout 5s --health-retries 10
     env:
       RF_PG_ISOLATED_TEST_ADMIN_DSN: postgresql://postgres:ci-only-admin@127.0.0.1:5432/rf_members_ci
-      RF_PG_ISOLATED_TEST_MEMBER_DSN: postgresql://rf_members_ci_app:ci-only-not-production@127.0.0.1:5432/rf_members_ci
+      RF_PG_ISOLATED_TEST_MEMBER_DSN: postgresql://rankfolio_members_login:ci-only-not-production-long@127.0.0.1:5432/rf_members_ci
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install -r rankfolio-members/requirements.txt
-      - run: cd rankfolio-members && python -m unittest -v
+      - run: pip install -r rankfolio-members/requirements-migration.txt
+      - run: cd rankfolio-members && python -m unittest -v && python -c "import migration_workflow"
