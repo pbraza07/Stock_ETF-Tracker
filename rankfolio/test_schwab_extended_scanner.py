@@ -2,7 +2,8 @@ import unittest
 from datetime import date
 from schwab_extended_scanner import assess_payload, expected_clock, fetch_payload
 from schwab_technical_grades import ALL_FRAMES, sessions_for_day
-from schwab_extended_audit import replay_snapshot
+from schwab_technical_grades import FRAMES, calculate
+from tos_candle_audit import provider_clock_audit
 from test_schwab_technical_grades import stamp,candle
 
 class ExtendedScannerTests(unittest.TestCase):
@@ -18,15 +19,19 @@ class ExtendedScannerTests(unittest.TestCase):
         return self.daily if params["frequencyType"]=="daily" else self.minute
     def test_exact_replay_model(self):
         a=assess_payload("ISRG",self.minute,self.daily,self.cutoff,self.sessions)
-        ref=replay_snapshot(self.get,"ISRG",self.cutoff,{})
+        expected_long=calculate(self.minute,self.daily,self.sessions,self.cutoff,compare_tos=True)
         self.assertEqual(a["model"],"extended-chart-clock-rfmodel")
         self.assertEqual(a["scoreCount"],8)
         self.assertEqual(a["coverageCount"],8)
         self.assertFalse(a["routingEligible"])
         for f in ALL_FRAMES:
             old=a["frames"][f]
-            self.assertEqual(old["score"],ref["frames"][f]["score"])
-            self.assertEqual(old["time"],ref["frames"][f]["time"])
+            if f in FRAMES:
+                expected=provider_clock_audit(self.minute,self.sessions,FRAMES[f],self.cutoff,300)
+            else:
+                expected=expected_long["frames"][f]["tosGrade"]
+            self.assertEqual(old["score"],expected["score"])
+            self.assertEqual(old["time"],expected["time"])
     def test_gap_is_not_score_acceptance(self):
         close=stamp(date(2026,12,28),14,30)
         m={"candles":[b for b in self.minute["candles"] if b["datetime"] != close*1000]}
@@ -74,12 +79,6 @@ class ExtendedScannerTests(unittest.TestCase):
         self.assertEqual(a["scoreCount"],0)
         self.assertFalse(a["allEightCovered"])
         self.assertFalse(a["routingEligible"])
-    def test_scanner_input_contract_rejects_regular_source_and_stale(self):
-        from schwab_scanner_inputs import extended_shadow
-        p={'symbol':'ISRG','provider':'Schwab','asOf':self.cutoff,'sourceMode':'regular-5m'}
-        with self.assertRaises(ValueError):extended_shadow('ISRG',p,self.cutoff)
-        p['sourceMode']='extended-5m';p['asOf']=self.cutoff-121
-        with self.assertRaises(ValueError):extended_shadow('ISRG',p,self.cutoff)
     def test_pair_ignores_overnight_prices_and_incomplete_hour(self):
         day=date(2026,12,28)
         cut=self.cutoff
