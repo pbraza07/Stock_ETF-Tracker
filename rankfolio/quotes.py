@@ -278,7 +278,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path in ('/api/schwab/card-connect','/api/schwab/card-auto-connect'):
             from schwab_card_quotes import connect
             return connect(self,automatic=self.path.endswith('/card-auto-connect'))
-        if self.path == '/api/schwab/progressive-settings':
+        if self.path.partition('?')[0] == '/api/schwab/progressive-settings':
             from progressive_bridge_settings import dashboard
             return dashboard(self)
         if self.path == broker_settings.PATH:
@@ -442,3 +442,4 @@ if __name__=='__main__':
         threading.Thread(target=stage_scanner_signals, daemon=True).start()
         threading.Thread(target=run_routing_restart_simulation, daemon=True).start()
     ThreadingHTTPServer(('0.0.0.0',int(os.environ.get('PORT','8001'))),Handler).serve_forever()
+
