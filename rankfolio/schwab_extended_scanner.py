@@ -27,7 +27,7 @@ def expected_clock(sessions, width, cutoff):
             return latest
     return None
 
-def assess_payload(symbol, minute, daily, cutoff, sessions=None):
+def assess_payload(symbol, minute, daily, cutoff, sessions=None, *, wide=None):
     sessions = sessions if sessions is not None else sessions_for_day(day_of(cutoff))
     rows = normalize(minute, cutoff)
     long = calculate(minute, daily, sessions, cutoff, compare_tos=True)
@@ -85,6 +85,19 @@ def assess_payload(symbol, minute, daily, cutoff, sessions=None):
     # input from complete regular-session candles; never relabel a chart score.
     strategy_frames = {f: dict(v) for f, v in frames.items()}
     strategy_frames["1H"] = dict(diagnostics["1H"], model=STRATEGY_MODEL)
+    recovery = None
+    # Strict alternate resolution is opt-in for the shadow validator only.
+    # It never replaces the existing chart comparison or a valid primary score.
+    if wide is not None and not strategy_frames["1H"]["coverageVerified"]:
+        from schwab_coverage_recovery import hourly_candidate
+        recovery = hourly_candidate(minute,wide,sessions,cutoff)
+        if recovery["coverageVerified"]:
+            strategy_frames["1H"] = dict(
+                recovery,model=STRATEGY_MODEL,alignment="regular-market-open",
+                strategyExpectedClose=recovery["expectedClose"],
+                bars=recovery["contiguousBars"],scoreAvailable=True,fresh=True,
+                missingRegularSourceBars=None, outsideSessionRecords=0,
+                routingEligible=False)
     chart_clock_mismatch = [f for f in ("15M", "30M", "1H")
         if frames[f]["time"] != frames[f]["strategyExpectedClose"]]
     clock_mismatch = [f for f in ("15M", "30M", "1H")
@@ -93,7 +106,7 @@ def assess_payload(symbol, minute, daily, cutoff, sessions=None):
         or strategy_frames[f]["time"] != strategy_frames[f]["strategyExpectedClose"]]
     strategy_coverage = sum(v["coverageVerified"] for v in strategy_frames.values())
     return dict(symbol=symbol,provider="Schwab",model=MODEL,asOf=cutoff,
-        sessionDiagnostics=diagnostics,
+        sessionDiagnostics=diagnostics,alternate1H=recovery,
         frames=frames,strategyFrames=strategy_frames,chartClockMismatches=chart_clock_mismatch,
         strategyCoverageCount=strategy_coverage,allEightStrategyCovered=strategy_coverage==len(ALL_FRAMES),
         scoreCount=score_count,coverageCount=coverage_count,
