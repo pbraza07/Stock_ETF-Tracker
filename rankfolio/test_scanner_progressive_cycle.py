@@ -2,7 +2,9 @@ import unittest
 from copy import deepcopy
 from datetime import datetime
 from zoneinfo import ZoneInfo
-from scanner_progressive_cycle import run
+from scanner_progressive_cycle import run, candidate, BRIDGE_TIMEOUT_SECONDS
+from unittest.mock import patch, MagicMock
+from urllib.error import HTTPError
 from schwab_technical_grades import ALL_FRAMES, expected_series, sessions_for_day, day_of
 
 class CycleTests(unittest.TestCase):
@@ -32,3 +34,24 @@ class CycleTests(unittest.TestCase):
         r=run(self.status,self.scores,self.now,fetch=fetch,clock=lambda:self.now)
         self.assertEqual(r['frameCounts']['5M']['schwabCandidate'],1);self.assertEqual(r['frameCounts']['15M']['publishedFallbackCurrent'],3)
         self.assertFalse(r['publishedGradesChanged'])
+
+    def test_timeout_budget_and_status(self):
+        with patch('scanner_progressive_cycle.identity',return_value='test-oidc'), patch('scanner_progressive_cycle.urlopen') as opener:
+            response=MagicMock()
+            response.read.return_value=b'{}'
+            opener.return_value.__enter__.return_value=response
+            self.assertEqual(candidate('AAPL'),{})
+            self.assertEqual(opener.call_args.kwargs['timeout'],BRIDGE_TIMEOUT_SECONDS)
+            self.assertGreater(BRIDGE_TIMEOUT_SECONDS,8)
+            self.assertLess(BRIDGE_TIMEOUT_SECONDS,50)
+        for code,label in ((401,'bridge-unauthenticated'),(403,'bridge-forbidden'),(429,'bridge-rate-limited'),(503,'bridge-service-unavailable')):
+            def fetch(symbol):raise HTTPError('https://example.invalid',code,'mock',None,None)
+            r=run(self.status,self.scores,self.now,fetch=fetch,clock=lambda:self.now)
+            self.assertEqual(r['bridgeStatus'],label)
+            self.assertEqual(r['bridgeHttpStatus'],code)
+            self.assertIsNotNone(r['bridgeLatencyMs'])
+            self.assertFalse(r['routingEligible'])
+        def timed_out(s):raise TimeoutError()
+        r=run(self.status,self.scores,self.now,fetch=timed_out,clock=lambda:self.now)
+        self.assertEqual(r['bridgeStatus'],'bridge-timeout')
+        self.assertIsNone(r['bridgeHttpStatus'])
