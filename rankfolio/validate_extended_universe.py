@@ -5,6 +5,7 @@ A fixed completed historical cutoff avoids comparing symbols at different times.
 Rate-limited after hours, no retries or automatic production activation.
 """
 import json
+import os
 import time
 from pathlib import Path
 from datetime import datetime
@@ -17,7 +18,14 @@ CUTOFF = 1798488480  # 2026-12-28 15:08 ET, accepted replay
 EXPECTED_COUNT = 162
 MAX_GETS = 2 * EXPECTED_COUNT
 DELAY = 5.0  # <=12 additional price-history GETs/minute
-MAX_RUNTIME = 45*60
+MAX_RUNTIME = 13*60
+BATCH_SIZE = 41
+
+def selected_batch(universe, index):
+    if type(index) is not int or not 0 <= index < (len(universe)+BATCH_SIZE-1)//BATCH_SIZE:
+        raise ValidationUnavailable("Invalid batch index")
+    return universe[index*BATCH_SIZE:(index+1)*BATCH_SIZE]
+
 
 def after_hours(now):
     local=datetime.fromtimestamp(now,ET)
@@ -54,7 +62,7 @@ class BoundedHistory:
         return self.getter(path,params)
 
 def run(get, universe, cutoff=CUTOFF, emit=print):
-    attempted=score_pass=coverage_pass=clock_pass=0
+    attempted=score_pass=coverage_pass=clock_pass=strategy_coverage_pass=0
     failed=[]; started=time.monotonic()
     stop=None
     for symbol in universe:
@@ -65,10 +73,15 @@ def run(get, universe, cutoff=CUTOFF, emit=print):
             score_pass+=int(result["allEightScores"])
             coverage_pass+=int(result["allEightCovered"])
             clock_pass+=int(not result["strategyClockMismatches"])
+            strategy_coverage_pass+=int(result.get("allEightStrategyCovered",False))
             row={"symbol":symbol,"scoreCount":result["scoreCount"],"coverageCount":result["coverageCount"],
                 "strategyClockMismatches":result["strategyClockMismatches"],
                 "frames":{f:{k:v.get(k) for k in ("score","time","expectedClose","bars","coverageVerified","missingRegularSourceBars")} for f,v in result["frames"].items()}}
             row["model"]=result.get("model")
+            row["chartClockMismatches"]=result.get("chartClockMismatches",[])
+            row["strategyCoverageCount"]=result.get("strategyCoverageCount",0)
+            row["strategy1H"]={k:v for k,v in result.get("strategyFrames",{}).get("1H",{}).items()
+                if k in ("score","time","expectedClose","bars","coverageVerified","model")}
             row["sessionDiagnostics"]={f:dict(score=v["score"],time=v["time"],
                 components=v["components"],lastBar=v["recent"][-1:])
                 for f,v in result.get("sessionDiagnostics",{}).items()}
@@ -83,7 +96,7 @@ def run(get, universe, cutoff=CUTOFF, emit=print):
         emit("RF_FULL_SYMBOL "+json.dumps(row,allow_nan=False))
         if stop:break
     summary=dict(universe=len(universe),attempted=attempted,allEightScores=score_pass,
-        allEightCovered=coverage_pass,clockCompatible=clock_pass,failedSymbols=failed,
+        allEightCovered=coverage_pass,allEightStrategyCovered=strategy_coverage_pass,clockCompatible=clock_pass,failedSymbols=failed,
         interrupted=bool(stop),stopReason=stop,marketDataGetRequests=getattr(get,"calls",None),
         elapsedSeconds=round(time.monotonic()-started,1),routingEligible=False)
     emit("RF_FULL_SUMMARY "+json.dumps(summary))
@@ -94,8 +107,12 @@ def main():
         print("RF_FULL_ABORT: outside validation window",flush=True)
         return 2
     try:
-        result=run(BoundedHistory(),symbols(),emit=lambda line:print(line,flush=True))
-        return 0 if result["allEightCovered"]==EXPECTED_COUNT and not result["interrupted"] else 2
+        universe=symbols()
+        batch=int(os.environ.get("RF_VALIDATION_BATCH","0"))
+        selected=selected_batch(universe,batch)
+        print("RF_BATCH_START "+json.dumps(dict(index=batch,count=len(selected),symbols=selected,cutoff=CUTOFF)),flush=True)
+        result=run(BoundedHistory(),selected,emit=lambda line:print(line,flush=True))
+        return 0 if result["allEightStrategyCovered"]==len(selected) and result["clockCompatible"]==len(selected) and not result["interrupted"] else 2
     except Exception:
         print("RF_FULL_ABORT: validation unavailable",flush=True)
         return 2
