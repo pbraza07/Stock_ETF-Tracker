@@ -10,7 +10,7 @@ if __name__=='__main__':
     from order_worker import cycle
     owner='a'*64
     sql(f"INSERT INTO rankfolio.broker_connection(owner_id,encrypted_credentials) VALUES ('{owner}','abc')")
-    fields=dict(mode=['shares'],shares=['1'],dollars=['100'],symbols=['GE'],v4_sim=['on'],live=['on'])
+    fields=dict(mode=['shares'],shares=['1'],dollars=['100'],symbols=['GE'],v4_sim=['on'],live=['on'],portfolio_risk_form=['1'])
     save(owner,fields)
     now=int(time.time())
     def age():
