@@ -67,3 +67,16 @@ jobs:
           name: rankfolio-encrypted-registry
           path: checkpoint.json
           retention-days: 30
+      - name: Progressive scoring shadow audit after existing publication
+        if: ${{ success() && hashFiles('signal-data/status.json') != '' }}
+        continue-on-error: true
+        timeout-minutes: 1
+        run: python rankfolio/scanner_progressive_cycle.py
+      - name: Preserve progressive validation summary
+        if: ${{ always() && hashFiles('progressive-cycle-audit.json') != '' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: rankfolio-progressive-cycle-validation
+          path: progressive-cycle-audit.json
+          retention-days: 7
