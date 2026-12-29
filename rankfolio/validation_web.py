@@ -33,7 +33,7 @@ def once():
     if mode not in ("2","3"):
         # Only synthetic data and the pinned historical report; no grant/DB access.
         global PROGRESSIVE
-        suite=unittest.defaultTestLoader.loadTestsFromName('test_progressive_schwab.ProgressiveTests')
+        suite=unittest.defaultTestLoader.loadTestsFromNames(['test_progressive_schwab.ProgressiveTests', 'test_scanner_progressive_bridge.BridgeTests'])
         result=unittest.TextTestRunner(verbosity=1).run(suite)
         history,_=evidence()
         counts=Counter(f for frames in history.values() for f,v in frames.items() if v)
