@@ -44,6 +44,12 @@ class BridgeTests(unittest.TestCase):
         with self.assertRaises(ValueError):get('/trader/v1/accounts',{})
         for _ in range(6):get('/marketdata/v1/pricehistory',{})
         with self.assertRaises(bridge.BudgetExhausted):get('/marketdata/v1/pricehistory',{})
+    def test_budget_configuration_is_explicit_and_bounded(self):
+        self.assertEqual(self.request(env=dict(self.env,RF_SCANNER_HISTORY_GETS_PER_MINUTE='120'))[0],503)
+        self.assertEqual(self.calls,[])
+        get=bridge.bounded(lambda p,q:None,monotonic=lambda:100,limit=12)
+        for _ in range(12):get('/marketdata/v1/pricehistory',{})
+        with self.assertRaises(bridge.BudgetExhausted):get('/marketdata/v1/pricehistory',{})
     def test_grant_failure_never_calls_provider(self):
         def fail(owner):raise ValueError()
         self.assertEqual(self.request(grant=fail)[0],503)
