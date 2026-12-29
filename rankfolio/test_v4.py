@@ -1,4 +1,5 @@
 import unittest
+from decimal import Decimal
 from unittest.mock import patch,Mock
 import broker_settings as settings
 import v4_schwab as v
@@ -33,11 +34,17 @@ class TestV4(unittest.TestCase):
     def test_no_reservation_no_order(self):
         broker=Mock()
         with patch.object(route,'allow_entry',return_value=True),patch.object(route,'sql',return_value='') as db:
-            route.submit_selected_entry('a'*64,'test','v4-live','GE','Industrials',1,100,broker,102,ath_verified=True)
+            route.submit_selected_entry('a'*64,'test','v4-live','GE','Industrials',1,100,broker,102,ath_verified=True,portfolio_cash=Decimal('1000'))
             broker.submit.assert_not_called()
             query=db.call_args.args[0]
             for gate in ['v4_live_enabled_at IS NOT NULL','enabled_at IS NOT NULL','ownerId','v4-precision-1','ON CONFLICT DO NOTHING']:
                 self.assertIn(gate,query)
+    def test_missing_verified_cash_does_not_reserve_or_route(self):
+        broker=Mock()
+        with patch.object(route,'allow_entry',return_value=True),patch.object(route,'sql') as db:
+            self.assertIsNone(route.submit_selected_entry('a'*64,'test','v4-live','GE','Industrials',1,100,broker,102,ath_verified=True))
+            db.assert_not_called()
+            broker.submit.assert_not_called()
     def test_private_paper(self):
         record=dict(payload=dict(symbol='GE',barAt=9000,publishedAt=9030,score=76),outcome=dict(entry=100,entryAt=9300,netReturn=.5))
         with patch.object(card,'rows',side_effect=[[],[record],[],[],[]]),patch.object(card,'sql',return_value='on'):
