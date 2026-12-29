@@ -8,7 +8,7 @@ import sys
 from urllib.error import HTTPError
 from pathlib import Path
 from urllib.parse import urlencode
-from layouts import LAYOUT_COOKIE, presentation
+LAYOUT_COOKIE='__Host-rf_layout'
 from setup_wsgi import SetupLocked
 from member_portal import (App, Store, ADMIN, COOKIE, client_ip, market_projection,
                             performance_projection, password_hash, password_matches, PublishedData, PRIVATE_URLS, URLS, region_for, render_edge_ip, ingress_probe)
@@ -184,23 +184,17 @@ class PortalTest(unittest.TestCase):
             mock.city.side_effect=OSError('test')
             self.assertEqual(region_for('8.8.8.8','fixture.mmdb'),'Unknown')
 
-    def test_role_specific_layouts_and_global_original(self):
-        admin,csrf=self.signed(ADMIN);reader,_=self.signed()
-        b=self.call(token=admin)['body'];self.assertIn('data-layout="institutional"',b);self.assertIn('Original layout',b)
-        r=self.call('/admin/layout','POST',{'csrf':csrf,'layout':'heatmap','return':'/'},admin)
-        self.assertEqual(r['status'],303);self.assertIn(LAYOUT_COOKIE+'=heatmap',r['headers']['Set-Cookie'])
-        b=self.call(token=admin,layout='heatmap')['body'];self.assertIn('data-layout="heatmap"',b);self.assertIn('Sector heatmap',b)
-        self.assertIn('1 of 1 with data',b)
-        for path in ('/','/settings','/admin','/scorecard'):
-            self.assertIn('data-layout="original"',self.call(path,token=admin,layout='original')['body'])
-        self.assertIn('data-layout="strategy"',self.call('/scorecard',token=admin,layout='heatmap')['body'])
-        self.assertIn('data-layout="member"',self.call(token=reader,layout='heatmap')['body'])
-        self.assertNotIn('Open original RankFolio workspace',self.call(token=reader)['body'])
-        self.assertIn('data-layout="strategy"',self.call('/scorecard',token=reader,layout='original')['body'])
-        self.assertIn('Average return across scored open records',self.call('/scorecard',token=reader)['body'])
-        self.assertEqual(self.call('/admin/layout','POST',{'csrf':self.store.session(reader)['csrf'],'layout':'original','return':'/'},reader)['status'],403)
-        self.assertEqual(self.call('/admin/layout','POST',{'csrf':csrf,'layout':'heatmap','return':'https://evil.test'},admin)['status'],400)
-        self.assertEqual(self.call('/admin/layout','POST',{'csrf':'invalid','layout':'heatmap','return':'/'},admin)['status'],403)
+    def test_original_only(self):
+        for username in [ADMIN,'reader1']:
+            token,csrf=self.signed(username)
+            for path in ('/','/settings','/scorecard'):
+                b=self.call(path,token=token,layout='heatmap')['body']
+                self.assertIn('data-layout="original"',b)
+                self.assertNotIn('/admin/layout',b)
+            b=self.call(token=token,query='sector=%40heat')['body']
+            self.assertIn('class="heat"',b)
+            self.assertNotIn('SOURCESECRET',b)
+            self.assertIn(self.call('/admin/layout','POST',{'csrf':csrf,'layout':'heatmap'},token)['status'],[403,404])
     def test_setup_locked_has_no_login_or_private_data(self):
         app=SetupLocked()
         for path in ('/','/login','/scorecard','/admin','/ready','/api/schwab/connect'):

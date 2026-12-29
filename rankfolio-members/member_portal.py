@@ -3,7 +3,7 @@
 This service is a staging candidate, not the authorization boundary for the
 legacy public RankFolio site. Do not replace that site's URL until migration.
 """
-from layouts import (ADMIN_LAYOUTS, LAYOUT_COOKIE, THEMES, presentation, market_metrics, sector_heatmap, strategy_metrics)
+from layouts import THEMES, market_cards, strategy_metrics, PERIODS, display_sector
 import hashlib
 import hmac
 import html
@@ -363,14 +363,17 @@ def market_projection(raw, mode):
     drivers, proprietary weights, strategy checks or raw snapshot to browsers."""
     groups=raw.get('groups',[]);stocks=raw.get('stocks',{})
     rows=[]
-    for item in groups[mode] if len(groups)>mode else []:
-        if not isinstance(item,dict):continue
-        sym=item.get('symbol'); stock=stocks.get(sym,{})
-        if not isinstance(sym,str) or not re.fullmatch(r'[A-Z0-9.-]{1,15}',sym) or not isinstance(stock,dict):continue
+    lookup={i.get('symbol'):i for i in (groups[mode] if len(groups)>mode else []) if isinstance(i,dict)}
+    scored=sorted(((-number(item['score']),sym) for sym,item in lookup.items() if sym in stocks and number(item.get('score')) is not None))
+    ranks={symbol:i for i,(_,symbol) in enumerate(scored,1)}
+    for sym,stock in stocks.items():
+        if not re.fullmatch(r'[A-Z0-9.-]{1,15}',sym) or not isinstance(stock,dict):continue
+        item=lookup.get(sym,{})
+        values=stock.get('periodReturns',{'1D':stock.get('change')})
         rows.append(dict(symbol=sym,name=str(stock.get('name') or sym)[:150],
-                         sector=str(item.get('sector') or stock.get('sector') or '')[:80],
-                         rank=number(item.get('rank')),price=number(stock.get('price')),
-                         change=number(stock.get('change'))))
+                         sector=display_sector(sym,stock)[:80],
+                         rank=ranks.get(sym,number(item.get('rank'))),price=number(stock.get('price')),
+                         change=number(stock.get('change')),periods={k:number(values.get(k)) for k in PERIODS}))
     return rows
 
 def performance_projection(raw):
@@ -391,19 +394,14 @@ def form_token(session):
 
 def page(body, session=None, section=''):
     nav=''; controls=''
-    layout=presentation(session['role'],session.get('layout'),section) if session else 'member'
+    layout='original'
     if session:
         nav='<nav><a href="/">Top stocks</a><a href="/scorecard">Scorecard</a><a href="/settings">Settings</a>'
         if session['role']=='admin':
             nav+='<a href="/admin">User accounts</a>'
-            pref=session.get('layout','institutional')
-            destination={'scorecard':'/scorecard','settings':'/settings','admin':'/admin'}.get(section,'/')
-            controls='<div class="layout-controls"><form method="post" action="/admin/layout">'+form_token(session)+'<input type="hidden" name="return" value="'+destination+'">'
-            for val,label in (('institutional','Institutional Pro'),('heatmap','Market Heatmap'),('original','Original layout')):
-                controls+='<button class="subtle" name="layout" value="'+val+'" aria-pressed="'+str(val==pref).lower()+'">'+label+'</button>'
-            controls+='</form><a class="legacy-link" href="'+LEGACY_ADMIN+'">Open original RankFolio workspace</a></div>'
+            nav+='<a href="'+LEGACY_ADMIN+'">Markets workspace</a>'
         nav+='<form method="post" action="/logout" class="inline">'+form_token(session)+'<button class="subtle">Sign out</button></form></nav>'
-    return ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RankFolio</title><style>'+CSS+THEMES+'</style></head><body data-layout="'+layout+'"><main><header><span class="brand"><b>▥</b> RankFolio</span>'+nav+'</header>'+controls+body+'</main></body></html>')
+    return ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RankFolio</title><style>'+CSS+THEMES+'</style></head><body data-layout="'+layout+'"><main><header><span class="brand"><b></b> RankFolio</span>'+nav+'</header>'+controls+body+'</main></body></html>')
 
 def table(headers, rows):
     return '<div class="scroll"><table><thead><tr>'+''.join('<th scope="col">'+esc(x)+'</th>' for x in headers)+'</tr></thead><tbody>'+''.join('<tr>'+''.join('<td>'+esc(v)+'</td>' for v in row)+'</tr>' for row in rows)+'</tbody></table></div>'
@@ -432,9 +430,6 @@ class App:
         except Exception:pass
         token=cookie[COOKIE].value if COOKIE in cookie else ''
         session=self.store.session(token)
-        if session and session['role']=='admin':
-            pref=cookie[LAYOUT_COOKIE].value if LAYOUT_COOKIE in cookie else 'institutional'
-            session=dict(session,layout=pref if pref in ADMIN_LAYOUTS else 'institutional')
         headers=[('Cache-Control','no-store'),('X-Content-Type-Options','nosniff'),
                  # Same-origin HTML form POSTs need the real Origin header.
                  # no-referrer produces Origin: null in navigation-mode browsers.
@@ -484,12 +479,6 @@ class App:
                 except (ValueError,PermissionError) as exc:
                     return fail('400 Bad Request',str(exc))
                 return redirect('/login',[('Set-Cookie',f'{COOKIE}=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0')])
-            if path=='/admin/layout':
-                choice=f.get('layout')
-                destination=f.get('return','/')
-                if choice not in ADMIN_LAYOUTS or destination not in ('/','/scorecard','/settings','/admin'):
-                    return fail('400 Bad Request','Invalid layout selection')
-                return redirect(destination,[('Set-Cookie',f'{LAYOUT_COOKIE}={choice}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=31536000')])
             try:
                 if path=='/admin/create':self.store.create(session['username'],f.get('username',''),f.get('password',''))
                 elif path=='/admin/change':self.store.change(session['username'],f.get('username',''),f.get('action',''),f.get('password'))
@@ -502,18 +491,12 @@ class App:
             query=parse_qs(e.get('QUERY_STRING','')); mode=query.get('mode',['0'])[0]
             mode=int(mode) if mode in ('0','1','2') else 0
             tabs='<div class="tabs">'+''.join('<a href="/?mode='+str(i)+'"'+(' aria-current="page"' if i==mode else '')+'>'+esc(item[0])+'</a>' for i,item in enumerate(MODES))+'</div>'
-            body='<h1>Top stocks</h1>'+tabs+'<section class="panel"><details><summary>How stocks are ranked</summary><p>'+esc(MODES[mode][1])+'</p></details></section>'
+            body='<h1>Top Stocks Today</h1>'+tabs+'<section class="panel"><details><summary>How stocks are ranked</summary><p>'+esc(MODES[mode][1])+'</p></details></section>'
             try:
                 raw=self.data.get('market');rows=market_projection(raw,mode)
                 search=query.get('search',[''])[0][:80]
                 sector=query.get('sector',[''])[0][:80]
-                layout=presentation(session['role'],session.get('layout'),'market')
-                if layout=='institutional':body+=market_metrics(rows)
-                if layout=='heatmap':body+=sector_heatmap(rows,mode,sector,search)
-                sectors=sorted({r['sector'] for r in rows if r['sector']})
-                body+='<section class="panel"><form class="row" method="get" action="/"><input type="hidden" name="mode" value="'+str(mode)+'"><input name="search" aria-label="Search stocks" placeholder="Search stocks" value="'+esc(search)+'"><select name="sector" aria-label="Sector"><option value="">All sectors</option>'+''.join('<option'+(' selected' if v==sector else '')+'>'+esc(v)+'</option>' for v in sectors)+'</select><button>Filter</button></form>'
-                rows=[r for r in rows if (not sector or r['sector']==sector) and (not search or search.casefold() in (r['symbol']+' '+r['name']).casefold())]
-                body+='<p class="muted">'+str(len(rows))+' stocks · Published market snapshot</p>'+table(['Rank','Symbol','Company','Sector','Price','Day'],[[r['rank'],r['symbol'],r['name'],r['sector'],fmt(r['price']),fmt(r['change'],'%')] for r in rows])+'</section>'
+                body+=market_cards(rows,mode,sector,search,query.get('period',['1D'])[0],query.get('order',['rank'])[0],raw.get('updated',''))
             except (OSError,ValueError,TypeError,KeyError,AttributeError):body+='<p class="notice">Rankings are temporarily unavailable.</p>'
             return reply('200 OK',page(body,session,'market'))
         if path=='/scorecard':
@@ -522,7 +505,7 @@ class App:
                 body+='<section class="panel"><h2>Actual tracked orders</h2><p class="muted">Recorded broker fills, matched to tracked orders. Not a complete brokerage-position reconciliation. Returns are estimated before costs; unavailable for stale marks or missing entry costs.</p>'
                 try:
                     actual=self.actual()
-                    if presentation(session['role'],session.get('layout'),'scorecard')=='strategy':body+=strategy_metrics(actual,'Actual tracked orders by strategy')
+                    body+=strategy_metrics(actual,'Actual tracked orders by strategy')
                     body+=table(['Symbol','Strategy','Entry','Last mark','Est. return','Mark time','Mark status'],[[r['symbol'],r['strategy'],fmt(r['entry']),fmt(r['mark']),fmt(r['pnl'],'%'),stamp(r['markAt']),r['markStatus']] for r in actual])
                     if not actual:body+='<p>No eligible tracked orders are available.</p>'
                 except Exception:body+='<p class="notice">Tracked-order performance is temporarily unavailable.</p>'
@@ -530,7 +513,7 @@ class App:
             body+='<section class="panel"><h2>Modeled scorecard</h2><p class="muted">Published modeled orders. These results do not confirm actual brokerage fills.</p>' 
             try:
                 raw=self.data.get('performance'); rows=performance_projection(raw)
-                if presentation(session['role'],session.get('layout'),'scorecard')=='strategy':body+=strategy_metrics(rows,'Modeled open orders by strategy')
+                body+=strategy_metrics(rows,'Modeled open orders by strategy')
                 body+='<p class="muted">Updated '+esc(stamp(raw.get('updatedAt')))+'</p>'+table(['Symbol','Strategy','Entry','Mark','Net return','Entry time','Mark time'],[[r['symbol'],r['strategy'],fmt(r['entry']),fmt(r['mark']),fmt(r['pnl'],'%'),stamp(r['entryAt']),stamp(r['markAt'])] for r in rows])
                 if not rows:body+='<p>No published open modeled orders.</p>'
             except (OSError,ValueError,TypeError,KeyError,AttributeError):body+='<p class="notice">Scorecard is temporarily unavailable.</p>'

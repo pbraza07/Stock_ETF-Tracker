@@ -1,72 +1,24 @@
-"""Role-specific RankFolio presentation. No trading or database side effects."""
+# Display fallback only. Keep source sectors and ranking inputs unchanged.
+DISPLAY_SECTORS={'BRK-A': 'Finance', 'BRK-B': 'Finance', 'BMO': 'Finance', 'COF': 'Finance', 'MRSH': 'Finance', 'ICE': 'Finance', 'PBR': 'Energy', 'VLO': 'Energy', 'MPC': 'Energy', 'PSX': 'Energy', 'CVS': 'Health Care', 'MRNA': 'Health Care', 'GD': 'Industrials', 'PWR': 'Industrials', 'RIO': 'Basic Materials', 'SNOW': 'Technology'}
+def display_sector(symbol,stock):
+    value=str(stock.get('sector') or '').strip()
+    return value if value and value.lower() not in ('unknown','unclassified') else DISPLAY_SECTORS.get(symbol,'Unclassified')
+
 from html import escape
-from collections import defaultdict
 from math import isfinite
-
-ADMIN_LAYOUTS=('institutional','heatmap','original')
-LAYOUT_COOKIE='__Host-rf_layout'
 STRATEGIES=('V1','V2','V3','V4','V4.1')
-
+PERIODS={'1D':'Day','5D':'Week','1M':'1M','YTD':'YTD','1Y':'1Y','2Y':'2Y','5Y':'5Y','10Y':'10Y'}
 THEMES="""
-/* Restrict theme styles to chosen presentation; Original uses the base CSS. */
-body[data-layout]{min-height:100vh}
-body[data-layout="institutional"],body[data-layout="heatmap"],body[data-layout="member"],body[data-layout="strategy"]{
-  background:var(--bg);color:var(--ink)
-}
-body[data-layout="institutional"]{--bg:#101d2b;--panel:#162737;--ink:#e9f1f8;--muted:#b2c4d5;--line:#30475a;--accent:#77dbb0;--button:#79d9af;--buttonink:#102d23;--soft:#23394b;--positive:#8be6b7;--negative:#ffad9d;--warn:#443c27;--warnink:#ffe4a8;color-scheme:dark}
-body[data-layout="heatmap"]{--bg:#10251d;--panel:#19352a;--ink:#e8f8eb;--muted:#b5d4bc;--line:#3b624e;--accent:#a4efbc;--button:#a4efbc;--buttonink:#132e21;--soft:#244737;--positive:#b9f2c8;--negative:#ffb7a5;--warn:#453b27;--warnink:#ffe4a8;color-scheme:dark}
-body[data-layout="member"]{--bg:#ecf3fb;--panel:#fff;--ink:#17365d;--muted:#4e6986;--line:#d6e4f4;--accent:#205da7;--button:#205da7;--buttonink:#fff;--soft:#dceafb;--positive:#08734a;--negative:#a92e38;--warn:#fff0d4;--warnink:#714814;color-scheme:light}
-body[data-layout="strategy"]{--bg:#eeebf8;--panel:#fff;--ink:#302650;--muted:#625778;--line:#ded7ef;--accent:#674aab;--button:#664aa7;--buttonink:#fff;--soft:#e8e1f7;--positive:#087354;--negative:#a2364d;--warn:#fff0d8;--warnink:#694b1c;color-scheme:light}
-body[data-layout]:not([data-layout="original"]) .panel{background:var(--panel);border-color:var(--line);box-shadow:none;color:var(--ink)}
-body[data-layout]:not([data-layout="original"]) header{border-bottom:1px solid var(--line);padding-bottom:16px;margin-bottom:24px}
-body[data-layout]:not([data-layout="original"]) .brand b,body[data-layout]:not([data-layout="original"]) a{color:var(--accent)}
-body[data-layout]:not([data-layout="original"]) .muted,body[data-layout]:not([data-layout="original"]) small{color:var(--muted)}
-body[data-layout]:not([data-layout="original"]) button,body[data-layout]:not([data-layout="original"]) .btn{background:var(--button);color:var(--buttonink)}
-body[data-layout]:not([data-layout="original"]) .subtle,body[data-layout]:not([data-layout="original"]) .tabs a{background:var(--soft);color:var(--ink)}
-body[data-layout]:not([data-layout="original"]) .tabs a[aria-current=page]{background:var(--button);color:var(--buttonink)}
-body[data-layout]:not([data-layout="original"]) input,body[data-layout]:not([data-layout="original"]) select{background:var(--panel);color:var(--ink);border-color:var(--line)}
-body[data-layout]:not([data-layout="original"]) th,body[data-layout]:not([data-layout="original"]) td{border-color:var(--line)}
-body[data-layout]:not([data-layout="original"]) .notice{background:var(--warn);color:var(--warnink)}
-body[data-layout]:not([data-layout="original"]) .positive{color:var(--positive)}
-body[data-layout]:not([data-layout="original"]) .negative{color:var(--negative)}
-body[data-layout="institutional"] main,body[data-layout="heatmap"] main{max-width:1380px}
-body[data-layout="member"] main{max-width:980px}
-body[data-layout="strategy"] main{max-width:1240px}
-.layout-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 22px}
-.layout-controls form{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
-.layout-controls button{font-size:13px}
-.layout-controls button[aria-pressed=true]{outline:2px solid currentColor;outline-offset:2px}
-.layout-controls .legacy-link{margin-left:auto;font-size:13px}
-.layout-metrics,.strategy-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 18px}
-.strategy-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
-.metric{border:1px solid var(--line,#d5e3e0);background:var(--panel,#fff);padding:15px;border-radius:12px;min-width:0}
-.metric strong{display:block;font-size:clamp(19px,2vw,27px);line-height:1.25;margin:4px 0;font-variant-numeric:tabular-nums}
-.metric small{display:block;line-height:1.4}
-.heatmap-panel{margin-bottom:18px}
-.heatmap-header{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:8px}
-.heatmap-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:10px;margin-top:12px}
-.heatmap-grid a.tile{display:flex;flex-direction:column;gap:5px;padding:16px;border-radius:10px;min-height:96px;border:1px solid white;color:#fff;font-weight:600}
-.heatmap-grid .tile strong{font-size:23px;color:#fff;line-height:1.3}
-.heatmap-grid .tile small{color:#f3f7f5}
-.heatmap-grid .gain-high{background:#176743}.heatmap-grid .gain{background:#285c46}
-.heatmap-grid .loss-high{background:#943d37}.heatmap-grid .loss{background:#75463a}
-.heatmap-grid .flat{background:#435c52}.heatmap-grid .missing{background:#48565a}
-.heatmap-grid a[aria-current=true]{outline:3px solid #f8e4ad;outline-offset:2px}
-.positive{color:#086e49}.negative{color:#ad2929}
-a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #e4ae50;outline-offset:3px}
-@media(max-width:740px){.strategy-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.layout-controls .legacy-link{margin-left:0}.heatmap-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:500px){.layout-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.metric{padding:11px}.layout-controls button{padding:9px}.heatmap-grid .tile{padding:12px}body[data-layout="member"] header{position:static}body[data-layout="member"] nav{gap:9px;font-size:14px}}
+body{background:#e5eff3;color:#16172d}main{background:white;min-height:100vh;max-width:1040px}
+.brand{font-size:30px;font-weight:900}.brand b{display:inline-block;width:9px;height:17px;background:#00a995;box-shadow:12px -7px #00a995,24px -14px #00a995;margin:16px 29px 0 0;border-radius:2px}
+.tabs a{flex:1;text-align:center;display:grid;place-items:center;min-width:0;font-size:clamp(12px,2vw,16px);padding:12px 3px;overflow-wrap:anywhere}
+.stock{border:1px solid #c4ddda;border-radius:14px;padding:14px;margin:10px 0;background:#f8fcfb}
+.stock:first-of-type{border:2px solid #007970}.stock h2{margin:0 0 5px}.stock strong{font-size:25px}
+.heat{display:grid;grid-template-columns:repeat(auto-fit,minmax(86px,1fr));gap:4px}
+.heat div{padding:12px 2px;border-radius:6px;text-align:center;font-variant-numeric:tabular-nums}
+.strategy-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}.metric{border:1px solid #c4ddda;padding:12px;border-radius:10px}.metric strong{display:block}
+.positive{color:#066843}.negative{color:#ad2929}.row>*{min-width:0}.filters{display:grid;grid-template-columns:1fr 1fr;gap:8px}.filters label{margin:0;min-width:0}.filters select,.filters input{padding:10px 5px;font-weight:400}
 """
-
-def presentation(role, preference, section):
-    # Layout selection cannot change access permissions. Scorecard 04 is
-    # automatic unless admin explicitly chooses Original for all portal pages.
-    if role=='admin':
-        if preference=='original':return 'original'
-        if section=='scorecard':return 'strategy'
-        return preference if preference in ('institutional','heatmap') else 'institutional'
-    return 'strategy' if role=='reader' and section=='scorecard' else 'member'
-
 def _num(v):
     return v if type(v) in (int,float) and isfinite(v) else None
 
@@ -78,25 +30,6 @@ def _e(v):return escape(str(v),quote=True)
 def _metric(label,value,detail='',polarity=''):
     return '<div class="metric"><small>'+_e(label)+'</small><strong class="'+polarity+'">'+_e(value)+'</strong><small>'+_e(detail)+'</small></div>'
 
-def market_metrics(rows):
-    changes=[r['change'] for r in rows if _num(r.get('change')) is not None]
-    if not rows:return ''
-    return '<div class="layout-metrics">'+_metric('Tracked stocks',len(rows),'Current ranking')+_metric('Advancing',sum(v>0 for v in changes),f'{len(changes)} stocks with day change','positive')+_metric('Declining',sum(v<0 for v in changes),f'{len(changes)} stocks with day change','negative')+'</div>'
-
-def sector_heatmap(rows,mode,selected,search=''):
-    from urllib.parse import urlencode
-    sectors=defaultdict(list)
-    for r in rows:
-        if r.get('sector'):sectors[r['sector']].append(_num(r.get('change')))
-    if not sectors:return ''
-    out=['<section class="panel heatmap-panel"><div class="heatmap-header"><h2>Sector heatmap</h2><small>Equal-weight average daily change of tracked stocks in this ranking</small></div><div class="heatmap-grid">']
-    for sector,values in sorted(sectors.items()):
-        known=[v for v in values if v is not None];mean=sum(known)/len(known) if known else None
-        cls='missing' if mean is None else 'gain-high' if mean>=1 else 'gain' if mean>0 else 'loss-high' if mean<=-1 else 'loss' if mean<0 else 'flat'
-        href='/?'+urlencode({'mode':mode,'sector':sector,'search':search})
-        out.append('<a class="tile '+cls+'" href="'+_e(href)+'"'+(' aria-current="true"' if selected==sector else '')+'><span>'+_e(sector)+'</span><strong>'+_fmt(mean)+'</strong><small>'+str(len(known))+' of '+str(len(values))+' with data</small></a>')
-    return ''.join(out)+'</div></section>'
-
 def strategy_metrics(rows, label):
     out=['<div class="strategy-grid" aria-label="'+_e(label)+'">']
     for strategy in STRATEGIES:
@@ -107,3 +40,43 @@ def strategy_metrics(rows, label):
         detail=f'{len(returns)} of {len(group)} with return'
         out.append(_metric(strategy,_fmt(avg),detail,pol))
     return ''.join(out)+'</div><p class="muted">Average return across scored open records, not capital-weighted portfolio performance.</p>'
+
+def market_cards(rows,mode,sector,search,period,order,updated):
+    def options(pairs,chosen):
+        return ''.join(f'<option value="{_e(k)}"{" selected" if k==chosen else ""}>{_e(v)}</option>' for k,v in pairs)
+    groups=sorted({r['sector'] for r in rows})
+    choices=[('','All sectors'),('@heat','All sectors · Heatmap')]+[(g,g) for g in groups]
+    heat=sector=='@heat'
+    orders=[('high','Highest first'),('low','Lowest first')]
+    if not heat:orders.insert(0,('rank','Model rank'))
+    if order not in dict(orders):order=orders[0][0]
+    if period not in PERIODS:period='1D'
+    form=f"""<form class="filters" method="get" action="/"><input type="hidden" name="mode" value="{mode}">
+    <input name="search" aria-label="Search stocks" placeholder="Search stocks, e.g. MSFT" value="{_e(search)}">
+    <select name="sector" aria-label="Sector">{options(choices,sector)}</select>
+    <label>Return period<select name="period">{options(PERIODS.items(),period)}</select></label>
+    <label>Sort by<select name="order">{options(orders,order)}</select></label><button>Apply</button></form>"""
+    rows=[r for r in rows if (heat or not sector or r['sector']==sector) and search.casefold() in (r['symbol']+' '+r['name']).casefold()]
+    def value(r):return _num(r['periods'].get(period))
+    if order!='rank':rows.sort(key=lambda r:(value(r) is None,(value(r) or 0)*(-1 if order=='high' else 1),r['symbol']))
+    else:rows.sort(key=lambda r:(r['rank'] is None,r['rank'] or 0,r['symbol']))
+    out=[form,f'<p class="muted">{len(rows)} stocks · {_e(updated)} · Week = 5 sessions · Long ranges may use prior month-end · — unavailable</p>']
+    for g in groups if heat else ['']:
+        items=[r for r in rows if not heat or r['sector']==g]
+        if not items:continue
+        if heat:out.append(f'<h2>{_e(g)} · {len(items)}</h2><div class="heat">')
+        for r in items:
+            v=value(r);symbol=_e(r['symbol']);name=_e(r['name'])
+            if heat:
+                scale=dict(zip(PERIODS,[4,8,15,30,45,75,150,300]))[period]
+                i=min(3,int(4*((abs(v or 0)/scale)**0.5)))
+                bg='#edf0f3' if v is None else '#d9e0e5' if not v else (['#d6f6e6','#8fdfb9','#137750','#06472e'] if v>0 else ['#ffe1df','#ffa7a2','#b43939','#731a28'])[i]
+                ink='white' if i>=2 else '#132332'
+                out.append(f'<div title="{name}" style="color:{ink};background:{bg}"><b>{symbol}</b><br>{_fmt(v)}</div>')
+            else:
+                price='—' if r['price'] is None else f"${r['price']:,.2f}"
+                tone='positive' if (v or 0)>0 else 'negative' if v else ''
+                rank='' if r['rank'] is None else f"#{r['rank']} "
+                out.append(f'<article class="stock"><h2>{rank}{name}</h2>{symbol} · {_e(r["sector"])}<p><strong>{price}</strong> &nbsp; {PERIODS[period]} <b class="{tone}">{_fmt(v)}</b></p></article>')
+        if heat:out.append('</div>')
+    return ''.join(out)
