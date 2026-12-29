@@ -4,6 +4,10 @@ Never starts RankFolio quotes, routing, notification or strategy workers.
 import json
 import os
 import threading
+import unittest
+from collections import Counter
+from progressive_schwab import evidence
+PROGRESSIVE = {'status':'pending','routingEligible':False}
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from validate_extended_universe import main
 
@@ -14,6 +18,11 @@ class Health(BaseHTTPRequestHandler):
             self.send_header("Content-Type","application/json")
             self.end_headers()
             self.wfile.write(b'{"ok":true,"mode":"validation-only"}')
+        elif self.path=="/progressive-validation":
+            self.send_response(200 if PROGRESSIVE['status']=='passed' else 503)
+            self.send_header("Content-Type","application/json")
+            self.end_headers()
+            self.wfile.write(json.dumps(PROGRESSIVE).encode())
         else:
             self.send_error(404)
     def log_message(self,*args):
@@ -22,7 +31,16 @@ class Health(BaseHTTPRequestHandler):
 def once():
     mode=os.environ.get("RF_VALIDATION_RUN")
     if mode not in ("2","3"):
-        print("RF_VALIDATION_WAITING: secure configuration not activated",flush=True)
+        # Only synthetic data and the pinned historical report; no grant/DB access.
+        global PROGRESSIVE
+        suite=unittest.defaultTestLoader.loadTestsFromName('test_progressive_schwab.ProgressiveTests')
+        result=unittest.TextTestRunner(verbosity=1).run(suite)
+        history,_=evidence()
+        counts=Counter(f for frames in history.values() for f,v in frames.items() if v)
+        PROGRESSIVE=dict(status='passed' if result.wasSuccessful() else 'failed',
+                         tests=result.testsRun,universe=len(history),historicalCoverage=dict(counts),
+                         routingEligible=False,authenticatedLiveRefresh=False)
+        print('RF_PROGRESSIVE_VALIDATION '+json.dumps(PROGRESSIVE),flush=True)
         return
     try:
         if mode=="3":
@@ -37,3 +55,4 @@ def once():
 if __name__=="__main__":
     threading.Thread(target=once,daemon=True).start()
     ThreadingHTTPServer(("0.0.0.0",int(os.environ.get("PORT","10000"))),Health).serve_forever()
+
