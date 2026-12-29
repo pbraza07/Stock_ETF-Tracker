@@ -37,7 +37,7 @@ class DailyCache:
 
 CACHE=DailyCache()
 
-def cached_daily(get, owner, cutoff, *, cache=CACHE):
+def cached_daily(get, owner, cutoff, *, cache=CACHE, on_hit=None):
     sessions=sessions_for_day(day_of(cutoff))
     days=[d for d,(_,end) in sessions.items() if end<=cutoff]
     latest=max(days,default=None)
@@ -51,7 +51,9 @@ def cached_daily(get, owner, cutoff, *, cache=CACHE):
             return get(path,params)
         key=(owner,params['symbol'],end)
         hit=cache.get(key,cutoff)
-        if hit is not None:return hit
+        if hit is not None:
+            if on_hit is not None:on_hit()
+            return hit
         payload=get(path,params)
         # A response missing the most recent completed session must be retried
         # on later cycles rather than cached. Ignore incomplete current-day bar.

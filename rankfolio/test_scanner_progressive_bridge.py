@@ -73,3 +73,25 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(r['frames']['1H']['published'],orig['1H'])
         r=compare('AAPL',p,sh,self.now+121);self.assertEqual(r['strategyAlignedCount'],0)
         self.assertEqual(p,orig)
+
+    def test_disconnect_is_single_reply_and_releases_lock(self):
+        class Disconnect(Handler):
+            def __init__(self):
+                super().__init__();self.statuses=[]
+            def send_json(self,status,payload):
+                self.statuses.append(status)
+                raise BrokenPipeError()
+        handler=Disconnect()
+        def fake(get,symbol,cutoff,clock):
+            get('/marketdata/v1/pricehistory',{'symbol':symbol})
+            return {'routingEligible':False,'publishedGradesChanged':False}
+        with patch.object(bridge,'snapshot',fake),patch('builtins.print') as printer:
+            self.assertIsNone(self.request(handler))
+            self.assertEqual(handler.statuses,[200])
+            line=printer.call_args.args[0]
+            self.assertIn('"delivered": false',line)
+            self.assertIn('"providerCalls": 1',line)
+            self.assertNotIn('mockAccess',line)
+            self.assertNotIn('pretend',line)
+        self.assertTrue(bridge.LIMIT.acquire(blocking=False))
+        bridge.LIMIT.release()

@@ -26,3 +26,11 @@ class CacheTests(unittest.TestCase):
     def test_lru_bound(self):
         cache=DailyCache(limit=100,entries=1);cache.put('a',{'x':1},1);cache.put('b',{'x':2},2)
         self.assertIsNone(cache.get('a',2));self.assertEqual(cache.get('b',2),{'x':2});self.assertLessEqual(cache.size,100)
+    def test_cache_hit_telemetry_only_on_real_hit(self):
+        hits=[]
+        get=cached_daily(self.get,'owner-a',self.cut,cache=self.cache,on_hit=lambda:hits.append(1))
+        get('/marketdata/v1/pricehistory',self.params)
+        self.assertEqual(hits,[])
+        get('/marketdata/v1/pricehistory',self.params)
+        self.assertEqual(hits,[1])
+        self.assertEqual(len(self.calls),1)

@@ -42,7 +42,23 @@ def bounded(get, *, monotonic=time.monotonic, limit=GETS_PER_MINUTE):
 def request(handler, *, verify=None, grant=None, provider_factory=None, environ=None, clock=time.time, binding=None):
     """Reuses existing GitHub OIDC validation, and reads only the pinned grant."""
     env = os.environ if environ is None else environ
-    reply=handler.send_json
+    started=time.monotonic()
+    metrics={'providerCalls':0,'dailyCacheHits':0}
+    phase='configuration'
+    def reply(status,payload):
+        # An HTTP response must be sent at most once. A disconnected client
+        # is not an upstream provider failure and cannot receive another reply.
+        delivered=False
+        try:
+            result=handler.send_json(status,payload)
+            delivered=True
+            return result
+        except (BrokenPipeError,ConnectionResetError,ConnectionAbortedError):
+            return None
+        finally:
+            print('Progressive bridge telemetry: '+json.dumps(dict(
+                status=status,delivered=delivered,phase=phase,
+                elapsedMs=round((time.monotonic()-started)*1000),**metrics)),flush=True)
     # Explicit off is an emergency stop. Without explicit override, only an
     # authenticated owner authorization can activate read-only access.
     flag=env.get('RF_PROGRESSIVE_SCANNER_SHADOW')
@@ -56,6 +72,7 @@ def request(handler, *, verify=None, grant=None, provider_factory=None, environ=
     owner=env.get('RF_SCANNER_MARKET_OWNER','')
     if flag=='1' and not OWNER.fullmatch(owner) and environ is not None and binding is None:
         return reply(503, {'error':'Market-data grant not explicitly configured','routingEligible':False})
+    phase='identity'
     auth=handler.headers.get('Authorization','')
     if not auth.startswith('Bearer ') or len(auth)>20000:
         return reply(401, {'error':'Scanner authorization required','routingEligible':False})
@@ -64,6 +81,7 @@ def request(handler, *, verify=None, grant=None, provider_factory=None, environ=
         verify=lambda token: push.crypto('worker', {'token':token})
     try: verify(auth[7:])
     except Exception: return reply(403, {'error':'Scanner authorization rejected','routingEligible':False})
+    phase='payload'
     try:
         length=int(handler.headers.get('Content-Length','0'))
         if not 0<length<=512: raise ValueError('size')
@@ -72,9 +90,11 @@ def request(handler, *, verify=None, grant=None, provider_factory=None, environ=
         symbol=obj['symbol']
         if symbol not in evidence()[0]: raise ValueError('outside validated universe')
     except (ValueError,TypeError,KeyError): return reply(400, {'error':'Invalid scanner symbol','routingEligible':False})
+    phase='budget-lock'
     if not LIMIT.acquire(blocking=False):
         return reply(429,{'error':'Shadow validation busy','routingEligible':False})
     try:
+        phase='binding'
         if flag!='1' or not OWNER.fullmatch(owner):
             if binding is None:
                 from broker_settings import sql
@@ -89,15 +109,25 @@ def request(handler, *, verify=None, grant=None, provider_factory=None, environ=
         if provider_factory is None:
             from schwab_card_quotes import provider
             provider_factory=provider
+        phase='grant'
         _,access=grant(owner) # Existing grant only, no refresh.
         cutoff=int(clock())
-        get=cached_daily(bounded(provider_factory(access),limit=budget),owner,cutoff)
+        provider_get=provider_factory(access)
+        def counted(path,params):
+            metrics['providerCalls']+=1
+            return provider_get(path,params)
+        def hit():
+            metrics['dailyCacheHits']+=1
+        phase='history'
+        get=cached_daily(bounded(counted,limit=budget),owner,cutoff,on_hit=hit)
         result=snapshot(get,symbol,cutoff,clock=clock)
         if result.get('routingEligible') is not False or result.get('publishedGradesChanged') is not False:
             raise ValueError('Invalid shadow result')
-        return reply(200,result)
     except BudgetExhausted: return reply(429, {'error':'Shadow request budget exhausted','routingEligible':False})
     except HTTPError as exc:
         return reply(429 if exc.code==429 else 503,{'error':'Schwab market history unavailable','routingEligible':False})
     except Exception: return reply(503,{'error':'Shadow validation unavailable','routingEligible':False})
     finally: LIMIT.release()
+    # Write the computed response outside the upstream-error try/except.
+    phase='complete'
+    return reply(200,result)
