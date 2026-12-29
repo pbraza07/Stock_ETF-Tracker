@@ -2,7 +2,7 @@
 
 const sectorPeriods = {
  '1D':'Day', '5D':'Week · 5 trading days', '1M':'1 month', YTD:'Year to date',
- '1Y':'1 year', '5Y':'5 years', '10Y':'10 years', '20Y':'20 years'
+ '1Y':'1 year', '2Y':'2 years', '5Y':'5 years', '10Y':'10 years'
 };
 const sectorPanel = $('sectorPerformance');
 const sectorRankPeriod = $('sectorRankPeriod');
@@ -40,7 +40,7 @@ function sectorReturns(session, latest, reference) {
    YTD:sectorBaseline(previous,priorYearEnd,7),
    '1Y':sectorBaseline(previous,sectorCutoff(session,12),7)
  };
- for(const years of [5,10,20]){
+ for(const years of [2,5,10]){
    const cutoff=sectorCutoff(session,years*12);
    bases[years+'Y']=sectorBaseline(monthly,cutoff,40);
  }
@@ -149,14 +149,14 @@ function renderSectorResults(){
  $('sectorReturnTiles').innerHTML=metrics;
  $('sectorHoldingsTable').innerHTML='<thead><tr><th scope="col">Stock</th>'+
    Object.values(sectorPeriods).map(label=>'<th scope="col">'+label+'</th>').join('')+'</tr></thead><tbody>'+
-   spotlight.holdings.map(({symbol,returns})=>'<tr><th scope="row"><strong>'+esc(symbol)+'</strong><small>'+
+   [...spotlight.holdings].sort((a,b)=>rfCompare(a.returns?.[period],b.returns?.[period],a.symbol,b.symbol,rfDirection.value)).map(({symbol,returns})=>'<tr><th scope="row"><strong>'+esc(symbol)+'</strong><small>'+
    esc(name(symbol))+'</small></th>'+Object.keys(sectorPeriods).map(key=>'<td class="'+performanceTone(returns?.[key])+'">'+
    formatSectorReturn(returns?.[key])+'</td>').join('')+'</tr>').join('')+'</tbody>';
 }
 
 function showSectorPerformance(){
  $('heading').textContent='Top Sectors';
- $('stamp').textContent='Compare the highest-ranked stocks in each sector.';
+ $('stamp').textContent='Compare all tracked stocks by sector.';
  if(sectorData){renderSectorResults();return}
  if(sectorLoading)return;
  const status=$('sectorLoadStatus');
@@ -185,7 +185,12 @@ function showSectorPerformance(){
  }).finally(()=>{sectorLoading=null});
 }
 for(const [key,label] of Object.entries(sectorPeriods))sectorRankPeriod.add(new Option(label,key));
-sectorPanel.addEventListener('change',renderSectorResults);
+const rfDirection=document.createElement('select');
+rfDirection.setAttribute('aria-label','Stock return order');
+rfDirection.add(new Option('Highest return first','High'));
+rfDirection.add(new Option('Lowest return first','Low'));
+sectorHoldingSelect.parentElement.after(rfDirection);
+sectorPanel.addEventListener('change' ,renderSectorResults);
 sectorPanel.addEventListener('click',event=>{
  const button=event.target.closest('button');
  if(button?.hasAttribute('data-sector-retry'))showSectorPerformance();
