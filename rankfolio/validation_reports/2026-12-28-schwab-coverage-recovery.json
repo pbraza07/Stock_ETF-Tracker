@@ -1,0 +1,267 @@
+{
+  "cutoffEastern": "2026-12-28 15:08",
+  "authenticatedProbeRevision": "b73c07eba4b3f4a8d7f29c7434fd8eb934876ae6",
+  "requests": 25,
+  "attempted": 11,
+  "verifiedAdditionalHourly": [
+    "BMO",
+    "PH",
+    "RY",
+    "TD"
+  ],
+  "nativeLongFramesAccepted": 0,
+  "routingEligible": false,
+  "results": [
+    {
+      "symbol": "ANT",
+      "frames": {
+        "1H": {
+          "coverageVerified": false,
+          "sourceResolution": "30m-regular",
+          "contiguousBars": 172,
+          "overlap": 171,
+          "disagreements": 171,
+          "reason": "not enough contiguous bars"
+        }
+      }
+    },
+    {
+      "symbol": "BMO",
+      "frames": {
+        "1H": {
+          "coverageVerified": true,
+          "sourceResolution": "30m-regular",
+          "contiguousBars": 400,
+          "overlap": 372,
+          "disagreements": 0,
+          "reason": "verified"
+        }
+      }
+    },
+    {
+      "symbol": "BRK-A",
+      "frames": {
+        "1H": {
+          "coverageVerified": false,
+          "sourceResolution": "30m-regular",
+          "contiguousBars": 11,
+          "overlap": 32,
+          "disagreements": 0,
+          "reason": "not enough contiguous bars"
+        }
+      }
+    },
+    {
+      "symbol": "PH",
+      "frames": {
+        "1H": {
+          "coverageVerified": true,
+          "sourceResolution": "30m-regular",
+          "contiguousBars": 400,
+          "overlap": 398,
+          "disagreements": 0,
+          "reason": "verified"
+        }
+      }
+    },
+    {
+      "symbol": "RY",
+      "frames": {
+        "1H": {
+          "coverageVerified": true,
+          "sourceResolution": "30m-regular",
+          "contiguousBars": 400,
+          "overlap": 396,
+          "disagreements": 0,
+          "reason": "verified"
+        }
+      }
+    },
+    {
+      "symbol": "TD",
+      "frames": {
+        "1H": {
+          "coverageVerified": true,
+          "sourceResolution": "30m-regular",
+          "contiguousBars": 400,
+          "overlap": 398,
+          "disagreements": 0,
+          "reason": "verified"
+        }
+      }
+    },
+    {
+      "symbol": "TM",
+      "frames": {
+        "1H": {
+          "coverageVerified": false,
+          "sourceResolution": "30m-regular",
+          "contiguousBars": 400,
+          "overlap": 323,
+          "disagreements": 1,
+          "reason": "overlap insufficient or inconsistent"
+        }
+      }
+    },
+    {
+      "symbol": "AAPL",
+      "frames": {
+        "1W": {
+          "coverageVerified": false,
+          "reason": "no verified native sequence",
+          "candidates": [
+            {
+              "labelConvention": "America/New_York:period-contains-label",
+              "contiguousBars": 400,
+              "overlap": 400,
+              "disagreements": 42,
+              "reason": "overlap insufficient or inconsistent"
+            },
+            {
+              "labelConvention": "America/New_York:next-period-boundary",
+              "contiguousBars": 0,
+              "overlap": 399,
+              "disagreements": 399,
+              "reason": "not enough contiguous bars"
+            }
+          ]
+        },
+        "1Mo": {
+          "coverageVerified": false,
+          "reason": "no verified native sequence",
+          "candidates": [
+            {
+              "labelConvention": "America/New_York:period-contains-label",
+              "contiguousBars": 239,
+              "overlap": 239,
+              "disagreements": 10,
+              "reason": "overlap insufficient or inconsistent"
+            },
+            {
+              "labelConvention": "America/New_York:next-period-boundary",
+              "contiguousBars": 240,
+              "overlap": 239,
+              "disagreements": 239,
+              "reason": "overlap insufficient or inconsistent"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "symbol": "JNJ",
+      "frames": {
+        "1W": {
+          "coverageVerified": false,
+          "reason": "no verified native sequence",
+          "candidates": [
+            {
+              "labelConvention": "America/New_York:period-contains-label",
+              "contiguousBars": 185,
+              "overlap": 399,
+              "disagreements": 44,
+              "reason": "not enough contiguous bars"
+            },
+            {
+              "labelConvention": "America/New_York:next-period-boundary",
+              "contiguousBars": 0,
+              "overlap": 397,
+              "disagreements": 397,
+              "reason": "not enough contiguous bars"
+            }
+          ]
+        },
+        "1Mo": {
+          "coverageVerified": false,
+          "reason": "no verified native sequence",
+          "candidates": [
+            {
+              "labelConvention": "America/New_York:period-contains-label",
+              "contiguousBars": 239,
+              "overlap": 238,
+              "disagreements": 11,
+              "reason": "overlap insufficient or inconsistent"
+            },
+            {
+              "labelConvention": "America/New_York:next-period-boundary",
+              "contiguousBars": 240,
+              "overlap": 238,
+              "disagreements": 238,
+              "reason": "overlap insufficient or inconsistent"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "symbol": "ARM",
+      "frames": {
+        "1W": {
+          "coverageVerified": false,
+          "reason": "no verified native sequence",
+          "candidates": [
+            {
+              "labelConvention": "America/New_York:period-contains-label",
+              "contiguousBars": 172,
+              "overlap": 171,
+              "disagreements": 44,
+              "reason": "not enough contiguous bars"
+            },
+            {
+              "labelConvention": "America/New_York:next-period-boundary",
+              "contiguousBars": 0,
+              "overlap": 170,
+              "disagreements": 170,
+              "reason": "not enough contiguous bars"
+            }
+          ]
+        },
+        "1Mo": {
+          "coverageVerified": false,
+          "reason": "no verified native sequence",
+          "candidates": [
+            {
+              "labelConvention": "America/New_York:period-contains-label",
+              "contiguousBars": 39,
+              "overlap": 38,
+              "disagreements": 10,
+              "reason": "not enough contiguous bars"
+            },
+            {
+              "labelConvention": "America/New_York:next-period-boundary",
+              "contiguousBars": 40,
+              "overlap": 38,
+              "disagreements": 38,
+              "reason": "not enough contiguous bars"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "symbol": "ABBV",
+      "frames": {
+        "1Mo": {
+          "coverageVerified": false,
+          "reason": "no verified native sequence",
+          "candidates": [
+            {
+              "labelConvention": "America/New_York:period-contains-label",
+              "contiguousBars": 167,
+              "overlap": 167,
+              "disagreements": 10,
+              "reason": "not enough contiguous bars"
+            },
+            {
+              "labelConvention": "America/New_York:next-period-boundary",
+              "contiguousBars": 168,
+              "overlap": 167,
+              "disagreements": 167,
+              "reason": "not enough contiguous bars"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
