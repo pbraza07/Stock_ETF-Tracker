@@ -191,7 +191,7 @@ def adaptive_summary(owner):
     for x in state.get('recent',[]):out.append(html.escape(f"{x['symbol']} · {x['reason']} · ${x['net']:.2f}")+'<br>')
     return ''.join(out)+'</details>'
 
-def page(handler, status, body, session_cookie=None):
+def page(handler, status, body, session_cookie=None, *, referrer_policy="no-referrer"):
     nonce=secrets.token_urlsafe(18)
     body=body.replace("<!--controls-->", '<script nonce="'+nonce+'">const form=document.querySelector("form");'+SECTOR_SCRIPT+'</script>')
     document = ('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
@@ -202,7 +202,7 @@ def page(handler, status, body, session_cookie=None):
         handler.send_header("Set-Cookie",session_cookie)
     for key,value in [('Content-Type','text/html; charset=utf-8'),('Cache-Control','no-store'),
                       ('Content-Security-Policy',f"default-src 'none'; script-src 'nonce-{nonce}'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'"),
-                      ('Referrer-Policy','no-referrer'),('Content-Length',str(len(document)))]:
+                      ('Referrer-Policy',referrer_policy),('Content-Length',str(len(document)))]:
         handler.send_header(key,value)
     handler.end_headers()
     handler.wfile.write(document)
@@ -343,5 +343,6 @@ def dashboard(handler):
         <p>Check quote coverage, minute bars, positions and recent orders. This check does not place orders.</p>
         <form method="post">{csrf_input}<button name="action" value="market-data-check">Check Schwab market data</button></form>
         <form method="post">{csrf_input}<button name="action" value="forget">Forget this device</button></form><!--controls-->""",header)
+
 
 
