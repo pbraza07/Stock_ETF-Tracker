@@ -1,0 +1,84 @@
+"""Authenticated, explicitly enabled read-only scanner bridge.
+Never selects a brokerage account implicitly. Never sends an order, persists a
+signal, refreshes a grant, or writes a database row. Disabled by default.
+"""
+import json
+import os
+import re
+import threading
+import time
+from collections import deque
+from urllib.error import HTTPError
+from progressive_schwab import evidence, snapshot
+
+OWNER = re.compile(r'[a-f0-9]{64}')
+SYMBOL = re.compile(r'[A-Z][A-Z0-9.-]{0,14}')
+LIMIT = threading.Lock()
+CALLS = deque()
+BLOCKED_UNTIL = 0.0
+# Intentionally modest; higher throughput requires measured shared API capacity.
+GETS_PER_MINUTE = 6
+
+class BudgetExhausted(Exception): pass
+
+def bounded(get, *, monotonic=time.monotonic):
+    def read(path, params):
+        global BLOCKED_UNTIL
+        if path != '/marketdata/v1/pricehistory':
+            raise ValueError('Non-marketdata request blocked')
+        now=monotonic()
+        if now < BLOCKED_UNTIL: raise BudgetExhausted()
+        while CALLS and CALLS[0] <= now-60: CALLS.popleft()
+        if len(CALLS) >= GETS_PER_MINUTE: raise BudgetExhausted()
+        CALLS.append(now)
+        try: return get(path, params)
+        except HTTPError as exc:
+            if exc.code == 429 or exc.code >= 500:
+                BLOCKED_UNTIL=now+60
+            raise
+    return read
+
+def request(handler, *, verify=None, grant=None, provider_factory=None, environ=None, clock=time.time):
+    """Reuses existing GitHub OIDC validation, and reads only the pinned grant."""
+    env = os.environ if environ is None else environ
+    reply=handler.send_json
+    if env.get('RF_PROGRESSIVE_SCANNER_SHADOW') != '1':
+        return reply(503, {'error':'Progressive scanner shadow disabled','routingEligible':False})
+    owner=env.get('RF_SCANNER_MARKET_OWNER','')
+    if not OWNER.fullmatch(owner):
+        return reply(503, {'error':'Market-data grant not explicitly configured','routingEligible':False})
+    auth=handler.headers.get('Authorization','')
+    if not auth.startswith('Bearer ') or len(auth)>20000:
+        return reply(401, {'error':'Scanner authorization required','routingEligible':False})
+    if verify is None:
+        import push_registry as push
+        verify=lambda token: push.crypto('worker', {'token':token})
+    try: verify(auth[7:])
+    except Exception: return reply(403, {'error':'Scanner authorization rejected','routingEligible':False})
+    try:
+        length=int(handler.headers.get('Content-Length','0'))
+        if not 0<length<=512: raise ValueError('size')
+        obj=json.loads(handler.rfile.read(length))
+        if not isinstance(obj,dict) or set(obj)!={'symbol'} or not isinstance(obj['symbol'],str) or not SYMBOL.fullmatch(obj['symbol']): raise ValueError('payload')
+        symbol=obj['symbol']
+        if symbol not in evidence()[0]: raise ValueError('outside validated universe')
+    except (ValueError,TypeError,KeyError): return reply(400, {'error':'Invalid scanner symbol','routingEligible':False})
+    if not LIMIT.acquire(blocking=False):
+        return reply(429,{'error':'Shadow validation busy','routingEligible':False})
+    try:
+        if grant is None:
+            from schwab_market_check import authorized_grant
+            grant=authorized_grant
+        if provider_factory is None:
+            from schwab_card_quotes import provider
+            provider_factory=provider
+        _,access=grant(owner) # Existing grant only, no refresh.
+        result=snapshot(bounded(provider_factory(access)),symbol,int(clock()),clock=clock)
+        if result.get('routingEligible') is not False or result.get('publishedGradesChanged') is not False:
+            raise ValueError('Invalid shadow result')
+        return reply(200,result)
+    except BudgetExhausted: return reply(429, {'error':'Shadow request budget exhausted','routingEligible':False})
+    except HTTPError as exc:
+        return reply(429 if exc.code==429 else 503,{'error':'Schwab market history unavailable','routingEligible':False})
+    except Exception: return reply(503,{'error':'Shadow validation unavailable','routingEligible':False})
+    finally: LIMIT.release()

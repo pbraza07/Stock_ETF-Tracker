@@ -210,6 +210,9 @@ class Handler(BaseHTTPRequestHandler):
             return broker_settings.dashboard(self)
         if self.path=='/api/schwab/callback':
             return schwab_connection.callback(self)
+        if self.path=='/api/scanner/progressive-preview':
+            from scanner_progressive_bridge import request
+            return request(self)
         if self.path=='/api/scanner/published':
             return self.receive_published_signals()
         try:

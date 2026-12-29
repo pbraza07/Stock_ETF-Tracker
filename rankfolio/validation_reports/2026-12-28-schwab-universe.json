@@ -1,0 +1,2806 @@
+{
+  "marketCutoffEastern": "2026-12-28 15:08",
+  "validationMode": "authenticated read-only Schwab price history",
+  "validatedRevisions": [
+    "9d9114340b6e94703a3298439a0de58677beb9b6",
+    "a64572669c6bb5456a345c9f7199e3ade6d22dfe"
+  ],
+  "universeCount": 162,
+  "authenticatedResults": 162,
+  "allEightChartScores": 83,
+  "allEightStrategyCoverage": 78,
+  "strategyClockCompatible": 155,
+  "frameCounts": {
+    "5M": {
+      "scored": 162,
+      "coverageVerified": 156
+    },
+    "15M": {
+      "scored": 162,
+      "coverageVerified": 156
+    },
+    "30M": {
+      "scored": 162,
+      "coverageVerified": 156
+    },
+    "1H": {
+      "scored": 162,
+      "coverageVerified": 155,
+      "strategyCoverageVerified": 155
+    },
+    "4H": {
+      "scored": 161,
+      "coverageVerified": 149
+    },
+    "1D": {
+      "scored": 158,
+      "coverageVerified": 158
+    },
+    "1W": {
+      "scored": 117,
+      "coverageVerified": 117
+    },
+    "1Mo": {
+      "scored": 83,
+      "coverageVerified": 83
+    }
+  },
+  "productionActivation": false,
+  "releaseGate": "blocked; incomplete coverage, native Thinkorswim parity and scanner routing/cadence not independently verified",
+  "symbols": [
+    {
+      "symbol": "AAPL",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "ABBV",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "ABNB",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "ABT",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "ACN",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "ADI",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "ADP",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "AMAT",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "AMD",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "AMGN",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "AMZN",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "ANET",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "ANT",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": false,
+        "1D": false,
+        "1W": false,
+        "1Mo": false
+      },
+      "strategy1HVerified": false,
+      "strategy1HContiguousBars": 171,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": false
+    },
+    {
+      "symbol": "APH",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": false,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "APP",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "ARM",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": false,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "ASML",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "AVGO",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "AXP",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": false,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "AZN",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "BA",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": false,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "BABA",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "BAC",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": false,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "BBVA",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": false,
+        "1D": true,
+        "1W": false,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "BHP",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "BKNG",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "BLK",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": false,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "BMO",
+      "frameCoverage": {
+        "5M": false,
+        "15M": false,
+        "30M": false,
+        "1H": false,
+        "4H": false,
+        "1D": true,
+        "1W": false,
+        "1Mo": false
+      },
+      "strategy1HVerified": false,
+      "strategy1HContiguousBars": 2,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": false
+    },
+    {
+      "symbol": "BMY",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "BP",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "BRK-A",
+      "frameCoverage": {
+        "5M": false,
+        "15M": false,
+        "30M": false,
+        "1H": false,
+        "4H": false,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": false,
+      "strategy1HContiguousBars": 0,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": false
+    },
+    {
+      "symbol": "BRK-B",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": false,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "BTI",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "BUD",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "C",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "CAT",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": false,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "CB",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "CME",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "COF",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": false,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "COP",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": false,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "COST",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "CRM",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "CRWD",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "CSCO",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "CVS",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": false,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "CVX",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": false,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "DE",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": false,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "DELL",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": false,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "DHR",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "DIS",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "DUK",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "ENB",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "EQIX",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": false,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "ETN",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": false,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "FTNT",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "GD",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "GE",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": false,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "GEV",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": false,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "GILD",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "GOOG",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "GOOGL",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "GS",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "HCA",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "HD",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "HDB",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": false,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "HSBC",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "IBM",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "IBN",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": false,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "ICE",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "INTC",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "ISRG",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "JNJ",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": false,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "JPM",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": false,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "KLAC",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "KO",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "LIN",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "LLY",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "LMT",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "LOW",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "LRCX",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "MA",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "MAR",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "MCD",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "MCK",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": false,
+        "4H": false,
+        "1D": true,
+        "1W": false,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 205,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "MDT",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "META",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "MFG",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": false,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "MO",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "MRK",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "MRSH",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "MRVL",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "MS",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "MSFT",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "MU",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "MUFG",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "NEE",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "NEM",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "NET",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "NFLX",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "NVDA",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "NVO",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": false,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "NVS",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "ORCL",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "PANW",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "PBR",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": false,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "PDD",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "PEP",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "PFE",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "PG",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "PGR",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "PH",
+      "frameCoverage": {
+        "5M": false,
+        "15M": false,
+        "30M": false,
+        "1H": false,
+        "4H": false,
+        "1D": true,
+        "1W": false,
+        "1Mo": false
+      },
+      "strategy1HVerified": false,
+      "strategy1HContiguousBars": 2,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": false
+    },
+    {
+      "symbol": "PLD",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "PLTR",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "PM",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": false,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "PWR",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": false,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "QCOM",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "REGN",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": false,
+        "1D": true,
+        "1W": true,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "RIO",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "RTX",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "RY",
+      "frameCoverage": {
+        "5M": false,
+        "15M": false,
+        "30M": false,
+        "1H": false,
+        "4H": false,
+        "1D": true,
+        "1W": false,
+        "1Mo": false
+      },
+      "strategy1HVerified": false,
+      "strategy1HContiguousBars": 1,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": false
+    },
+    {
+      "symbol": "SAN",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "SAP",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": false,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "SBUX",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "SCCO",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": false,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "SCHW",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "SHEL",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "SHOP",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "SKHY",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": false,
+        "1W": false,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "SMFG",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "SNOW",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "SNY",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "SO",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "SONY",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "SPCX",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": false,
+        "1W": false,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "SPGI",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "SPOT",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": false,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "STX",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "SYK",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": false,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "T",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "TD",
+      "frameCoverage": {
+        "5M": false,
+        "15M": false,
+        "30M": false,
+        "1H": false,
+        "4H": false,
+        "1D": true,
+        "1W": false,
+        "1Mo": false
+      },
+      "strategy1HVerified": false,
+      "strategy1HContiguousBars": 2,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": false
+    },
+    {
+      "symbol": "TJX",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": false,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "TM",
+      "frameCoverage": {
+        "5M": false,
+        "15M": false,
+        "30M": false,
+        "1H": false,
+        "4H": false,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": false,
+      "strategy1HContiguousBars": 0,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": false
+    },
+    {
+      "symbol": "TMO",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "TMUS",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "TSLA",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "TSM",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "TTE",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": false,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "TXN",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "UBER",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": false,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "UBS",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "UL",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "UNH",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": false,
+        "1W": false,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "UNP",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "V",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "VLO",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": false,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "VRTX",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "VZ",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "WDC",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "WELL",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": true,
+        "1Mo": true
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": true,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "WFC",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": false,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "WMT",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": false,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    },
+    {
+      "symbol": "XOM",
+      "frameCoverage": {
+        "5M": true,
+        "15M": true,
+        "30M": true,
+        "1H": true,
+        "4H": true,
+        "1D": true,
+        "1W": false,
+        "1Mo": false
+      },
+      "strategy1HVerified": true,
+      "strategy1HContiguousBars": 400,
+      "allEightStrategyCoverage": false,
+      "strategyClockCompatible": true
+    }
+  ]
+}
