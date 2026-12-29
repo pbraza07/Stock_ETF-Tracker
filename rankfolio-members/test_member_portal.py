@@ -4,6 +4,8 @@ import tempfile
 import unittest
 from pathlib import Path
 from urllib.parse import urlencode
+from layouts import LAYOUT_COOKIE, presentation
+from setup_wsgi import SetupLocked
 from member_portal import (App, Store, ADMIN, COOKIE, client_ip, market_projection,
                             performance_projection, password_hash, password_matches)
 import ipaddress
@@ -33,12 +35,13 @@ class PortalTest(unittest.TestCase):
         self.store.create(ADMIN,'reader1','ReaderStrongPass123')
         self.app=App(self.store,ORIGIN,data=Fixture())
     def tearDown(self):self.tmp.cleanup()
-    def call(self,path='/',method='GET',form=None,token=None,origin=ORIGIN,query=''):
+    def call(self,path='/',method='GET',form=None,token=None,origin=ORIGIN,query='',layout=None):
         body=urlencode(form or {}).encode();out={}
         env={'PATH_INFO':path,'REQUEST_METHOD':method,'QUERY_STRING':query,'CONTENT_LENGTH':str(len(body)),
              'CONTENT_TYPE':'application/x-www-form-urlencoded','wsgi.input':io.BytesIO(body),'REMOTE_ADDR':'203.0.113.17'}
         if origin:env['HTTP_ORIGIN']=origin
         if token:env['HTTP_COOKIE']=COOKIE+'='+token
+        if layout:env['HTTP_COOKIE']=env.get('HTTP_COOKIE','')+'; '+LAYOUT_COOKIE+'='+layout
         def start(status,headers):out['status']=int(status.split()[0]);out['headers']=dict(headers)
         out['body']=b''.join(self.app(env,start)).decode()
         return out
@@ -114,6 +117,35 @@ class PortalTest(unittest.TestCase):
         self.assertEqual(client_ip('203.0.113.7','8.8.8.8',proxy),'203.0.113.7')
         self.assertEqual(client_ip('10.0.0.5','1.1.1.1, 8.8.8.8, 10.0.0.6',proxy),'8.8.8.8')
         self.assertEqual(client_ip('10.0.0.5','not-an-ip',proxy),'Unknown')
+    def test_role_specific_layouts_and_global_original(self):
+        admin,csrf=self.signed(ADMIN);reader,_=self.signed()
+        b=self.call(token=admin)['body'];self.assertIn('data-layout="institutional"',b);self.assertIn('Original layout',b)
+        r=self.call('/admin/layout','POST',{'csrf':csrf,'layout':'heatmap','return':'/'},admin)
+        self.assertEqual(r['status'],303);self.assertIn(LAYOUT_COOKIE+'=heatmap',r['headers']['Set-Cookie'])
+        b=self.call(token=admin,layout='heatmap')['body'];self.assertIn('data-layout="heatmap"',b);self.assertIn('Sector heatmap',b)
+        self.assertIn('1 of 1 with data',b)
+        for path in ('/','/settings','/admin','/scorecard'):
+            self.assertIn('data-layout="original"',self.call(path,token=admin,layout='original')['body'])
+        self.assertIn('data-layout="strategy"',self.call('/scorecard',token=admin,layout='heatmap')['body'])
+        self.assertIn('data-layout="member"',self.call(token=reader,layout='heatmap')['body'])
+        self.assertNotIn('Open original RankFolio workspace',self.call(token=reader)['body'])
+        self.assertIn('data-layout="strategy"',self.call('/scorecard',token=reader,layout='original')['body'])
+        self.assertIn('Average return across scored open records',self.call('/scorecard',token=reader)['body'])
+        self.assertEqual(self.call('/admin/layout','POST',{'csrf':self.store.session(reader)['csrf'],'layout':'original','return':'/'},reader)['status'],403)
+        self.assertEqual(self.call('/admin/layout','POST',{'csrf':csrf,'layout':'heatmap','return':'https://evil.test'},admin)['status'],400)
+        self.assertEqual(self.call('/admin/layout','POST',{'csrf':'invalid','layout':'heatmap','return':'/'},admin)['status'],403)
+    def test_setup_locked_has_no_login_or_private_data(self):
+        app=SetupLocked()
+        for path in ('/','/login','/scorecard','/admin','/ready','/api/schwab/connect'):
+            result={}
+            def start(status,headers):result['status']=status
+            html=b''.join(app({'PATH_INFO':path,'REQUEST_METHOD':'GET'},start)).decode()
+            self.assertTrue(result['status'].startswith('503'))
+            self.assertNotIn('name="password"',html);self.assertNotIn('Actual tracked orders',html)
+        result={}
+        def start(status,headers):result['status']=status
+        raw=b''.join(app({'PATH_INFO':'/health','REQUEST_METHOD':'GET'},start))
+        self.assertTrue(result['status'].startswith('200'));self.assertIn(b'"memberReady":false',raw)
     def test_real_password_hash(self):
         encoded=password_hash('123456');self.assertNotEqual(encoded,'123456');self.assertEqual(len(encoded.split(':')[1]),64)
         self.assertTrue(password_matches('123456',encoded));self.assertFalse(password_matches('123457',encoded))

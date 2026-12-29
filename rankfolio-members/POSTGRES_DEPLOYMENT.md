@@ -71,3 +71,31 @@ scheduled is independent and must not have its commit or deployment changed.
 The existing member portal displays rankings, current modeled orders, settings
 and actual tracked-order projection. Additional legacy market features and
 full admin workspace must be ported/secured before declaring full migration.
+
+## Layout release and locked service
+The selected role-aware layouts are implemented in layouts.py: 01 Institutional
+Pro and 06 Market Heatmap for administrators, 07 Member Experience for readers,
+04 Strategy Intelligence for scorecards. The admin-only Original selector
+restores the baseline portal appearance for every portal page; the legacy
+workspace link remains until full legacy access migration. Layout preferences
+are a secure presentation-only cookie and are never authorization evidence.
+The heatmap uses the mean daily percentage change of tracked stocks per sector;
+the scorecard summary uses mean returns of available open rows, not portfolio
+returns. No new provider requests or trading actions are introduced.
+
+For the separate setup-locked Render service use startup:
+`gunicorn --workers 1 --threads 1 --timeout 60 --bind 0.0.0.0:$PORT 'setup_wsgi:create_app()'`.
+Without RF_MEMBER_DATABASE_URL, every user/data route is denied with 503 and
+/health explicitly reports "setup-locked"; /ready returns 503. Once a properly
+restricted URL is set, the configured app starts only if the expected schema,
+view and administrator are available; /ready verifies actual database readiness.
+
+Optionally use the operator-only secure script `provision_members.py` from a
+trusted SQL-capable terminal. It prompts for credentials via getpass (no echo),
+checks the exact database, asks for backup confirmation, installs the isolated
+schema, creates a dedicated limited login using a SCRAM verifier, checks
+unexpected effective grants, and seeds pbraza only if absent. It never
+uses the production QR/order service. If the role already exists it stops;
+never rerun blindly after partial failure. Additional permission and connection
+checks must still be completed before user migration. Render service must
+receive only the dedicated role connection URL through its secret settings.

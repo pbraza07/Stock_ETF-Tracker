@@ -3,6 +3,7 @@
 This service is a staging candidate, not the authorization boundary for the
 legacy public RankFolio site. Do not replace that site's URL until migration.
 """
+from layouts import (ADMIN_LAYOUTS, LAYOUT_COOKIE, THEMES, presentation, market_metrics, sector_heatmap, strategy_metrics)
 import hashlib
 import hmac
 import html
@@ -308,13 +309,21 @@ def performance_projection(raw):
 def form_token(session):
     return '<input type="hidden" name="csrf" value="'+esc(session['csrf'])+'">'
 
-def page(body, session=None):
-    nav=''
+def page(body, session=None, section=''):
+    nav=''; controls=''
+    layout=presentation(session['role'],session.get('layout'),section) if session else 'member'
     if session:
         nav='<nav><a href="/">Top stocks</a><a href="/scorecard">Scorecard</a><a href="/settings">Settings</a>'
-        if session['role']=='admin':nav+='<a href="/admin">User accounts</a>'
+        if session['role']=='admin':
+            nav+='<a href="/admin">User accounts</a>'
+            pref=session.get('layout','institutional')
+            destination={'scorecard':'/scorecard','settings':'/settings','admin':'/admin'}.get(section,'/')
+            controls='<div class="layout-controls"><form method="post" action="/admin/layout">'+form_token(session)+'<input type="hidden" name="return" value="'+destination+'">'
+            for val,label in (('institutional','Institutional Pro'),('heatmap','Market Heatmap'),('original','Original layout')):
+                controls+='<button class="subtle" name="layout" value="'+val+'" aria-pressed="'+str(val==pref).lower()+'">'+label+'</button>'
+            controls+='</form><a class="legacy-link" href="'+LEGACY_ADMIN+'">Open original RankFolio workspace</a></div>'
         nav+='<form method="post" action="/logout" class="inline">'+form_token(session)+'<button class="subtle">Sign out</button></form></nav>'
-    return ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RankFolio</title><style>'+CSS+'</style></head><body><main><header><span class="brand"><b>▥</b> RankFolio</span>'+nav+'</header>'+body+'</main></body></html>')
+    return ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RankFolio</title><style>'+CSS+THEMES+'</style></head><body data-layout="'+layout+'"><main><header><span class="brand"><b>▥</b> RankFolio</span>'+nav+'</header>'+controls+body+'</main></body></html>')
 
 def table(headers, rows):
     return '<div class="scroll"><table><thead><tr>'+''.join('<th scope="col">'+esc(x)+'</th>' for x in headers)+'</tr></thead><tbody>'+''.join('<tr>'+''.join('<td>'+esc(v)+'</td>' for v in row)+'</tr>' for row in rows)+'</tbody></table></div>'
@@ -335,6 +344,9 @@ class App:
         except Exception:pass
         token=cookie[COOKIE].value if COOKIE in cookie else ''
         session=self.store.session(token)
+        if session and session['role']=='admin':
+            pref=cookie[LAYOUT_COOKIE].value if LAYOUT_COOKIE in cookie else 'institutional'
+            session=dict(session,layout=pref if pref in ADMIN_LAYOUTS else 'institutional')
         headers=[('Cache-Control','no-store'),('X-Content-Type-Options','nosniff'),
                  ('Referrer-Policy','no-referrer'),('X-Frame-Options','DENY'),
                  ('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"),
@@ -370,6 +382,12 @@ class App:
                 self.store.logout(token)
                 return redirect('/login',[('Set-Cookie',f'{COOKIE}=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0')])
             if session['role']!='admin':return fail('403 Forbidden','Read-only account')
+            if path=='/admin/layout':
+                choice=f.get('layout')
+                destination=f.get('return','/')
+                if choice not in ADMIN_LAYOUTS or destination not in ('/','/scorecard','/settings','/admin'):
+                    return fail('400 Bad Request','Invalid layout selection')
+                return redirect(destination,[('Set-Cookie',f'{LAYOUT_COOKIE}={choice}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=31536000')])
             try:
                 if path=='/admin/create':self.store.create(session['username'],f.get('username',''),f.get('password',''))
                 elif path=='/admin/change':self.store.change(session['username'],f.get('username',''),f.get('action',''),f.get('password'))
@@ -387,18 +405,22 @@ class App:
                 raw=self.data.get('market');rows=market_projection(raw,mode)
                 search=query.get('search',[''])[0][:80]
                 sector=query.get('sector',[''])[0][:80]
+                layout=presentation(session['role'],session.get('layout'),'market')
+                if layout=='institutional':body+=market_metrics(rows)
+                if layout=='heatmap':body+=sector_heatmap(rows,mode,sector,search)
                 sectors=sorted({r['sector'] for r in rows if r['sector']})
                 body+='<section class="panel"><form class="row" method="get" action="/"><input type="hidden" name="mode" value="'+str(mode)+'"><input name="search" aria-label="Search stocks" placeholder="Search stocks" value="'+esc(search)+'"><select name="sector" aria-label="Sector"><option value="">All sectors</option>'+''.join('<option'+(' selected' if v==sector else '')+'>'+esc(v)+'</option>' for v in sectors)+'</select><button>Filter</button></form>'
                 rows=[r for r in rows if (not sector or r['sector']==sector) and (not search or search.casefold() in (r['symbol']+' '+r['name']).casefold())]
                 body+='<p class="muted">'+str(len(rows))+' stocks · Published market snapshot</p>'+table(['Rank','Symbol','Company','Sector','Price','Day'],[[r['rank'],r['symbol'],r['name'],r['sector'],fmt(r['price']),fmt(r['change'],'%')] for r in rows])+'</section>'
             except (OSError,ValueError,TypeError,KeyError,AttributeError):body+='<p class="notice">Rankings are temporarily unavailable.</p>'
-            return reply('200 OK',page(body,session))
+            return reply('200 OK',page(body,session,'market'))
         if path=='/scorecard':
             body='<h1>Current order performance</h1>'
             if self.actual:
                 body+='<section class="panel"><h2>Actual tracked orders</h2><p class="muted">Recorded broker fills, matched to tracked orders. Not a complete brokerage-position reconciliation. Returns are estimated before costs; unavailable for stale marks or missing entry costs.</p>'
                 try:
                     actual=self.actual()
+                    if presentation(session['role'],session.get('layout'),'scorecard')=='strategy':body+=strategy_metrics(actual,'Actual tracked orders by strategy')
                     body+=table(['Symbol','Strategy','Entry','Last mark','Est. return','Mark time','Mark status'],[[r['symbol'],r['strategy'],fmt(r['entry']),fmt(r['mark']),fmt(r['pnl'],'%'),stamp(r['markAt']),r['markStatus']] for r in actual])
                     if not actual:body+='<p>No eligible tracked orders are available.</p>'
                 except Exception:body+='<p class="notice">Tracked-order performance is temporarily unavailable.</p>'
@@ -406,14 +428,15 @@ class App:
             body+='<section class="panel"><h2>Modeled scorecard</h2><p class="muted">Published modeled orders. These results do not confirm actual brokerage fills.</p>' 
             try:
                 raw=self.data.get('performance'); rows=performance_projection(raw)
+                if presentation(session['role'],session.get('layout'),'scorecard')=='strategy':body+=strategy_metrics(rows,'Modeled open orders by strategy')
                 body+='<p class="muted">Updated '+esc(stamp(raw.get('updatedAt')))+'</p>'+table(['Symbol','Strategy','Entry','Mark','Net return','Entry time','Mark time'],[[r['symbol'],r['strategy'],fmt(r['entry']),fmt(r['mark']),fmt(r['pnl'],'%'),stamp(r['entryAt']),stamp(r['markAt'])] for r in rows])
                 if not rows:body+='<p>No published open modeled orders.</p>'
             except (OSError,ValueError,TypeError,KeyError,AttributeError):body+='<p class="notice">Scorecard is temporarily unavailable.</p>'
-            return reply('200 OK',page(body+'</section>',session))
+            return reply('200 OK',page(body+'</section>',session,'scorecard'))
         if path=='/settings':
             body='<h1>Settings</h1><section class="panel"><h2>Account</h2><p>'+esc(session['username'])+' · '+('Administrator' if session['role']=='admin' else 'Read only')+'</p>'
             if session['role']=='admin':body+='<p><a class="btn" href="/admin">Manage user accounts</a></p><p><a href="'+LEGACY_ADMIN+'">Open existing administrator workspace</a></p>'
-            return reply('200 OK',page(body+'</section>',session))
+            return reply('200 OK',page(body+'</section>',session,'settings'))
         if path=='/admin':
             if session['role']!='admin':return fail('403 Forbidden','Administrator access required')
             users,logs=self.store.admin_data(session['username']);csrf=form_token(session)
@@ -424,7 +447,7 @@ class App:
                     name=esc(u['username']);action='disable' if u['active'] else 'enable'
                     body+='<form class="inline" method="post" action="/admin/change">'+csrf+'<input type="hidden" name="username" value="'+name+'"><button class="subtle" name="action" value="'+action+'">'+action.title()+'</button></form><form class="row" method="post" action="/admin/change">'+csrf+'<input type="hidden" name="username" value="'+name+'"><input type="password" name="password" required minlength="6" maxlength="128" autocomplete="new-password" placeholder="New password" aria-label="New password for '+name+'"><button name="action" value="reset">Reset password</button></form>'
             body+='</section><section class="panel"><h2>Login activity</h2><p class="muted">Successful sign-ins. IP regions are approximate; unknown if not verified. Retention: 90 days.</p>'+table(['Username','Time (UTC)','IP address','Region'],[[r['username'],stamp(r['at']),r['ip'],r['region']] for r in logs])+'</section>'
-            return reply('200 OK',page(body,session))
+            return reply('200 OK',page(body,session,'admin'))
         return fail('404 Not Found','Page not found')
 
 def create_app():
