@@ -1,2 +1,3 @@
 gunicorn>=23.0,<24
 geoip2>=4.8,<6
+psycopg[binary]>=3.2,<4

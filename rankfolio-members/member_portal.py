@@ -143,6 +143,8 @@ CREATE INDEX IF NOT EXISTS login_log_at ON login_log(at);
 """
 
 class Store:
+    integrity_errors = (sqlite3.IntegrityError,)
+
     def __init__(self, path, clock=time.time, hash_fn=password_hash, match_fn=password_matches):
         self.path, self.clock = path, clock
         self.hash_fn, self.match_fn = hash_fn, match_fn
@@ -161,9 +163,12 @@ class Store:
         finally:
             c.close()
 
+    def begin_write(self, db):
+        db.execute("BEGIN IMMEDIATE")
+
     def bootstrap(self, password=None):
         with self.db() as db:
-            db.execute('BEGIN IMMEDIATE')
+            self.begin_write(db)
             if db.execute('SELECT 1 FROM users WHERE username=?',(ADMIN,)).fetchone():
                 return False
             if password is None:
@@ -180,13 +185,13 @@ class Store:
         # Reserve an attempt before the expensive password KDF. Never trust an
         # unauthenticated username or IP as an authorization decision.
         with self.db() as db:
-            db.execute('BEGIN IMMEDIATE')
+            self.begin_write(db)
             db.execute('DELETE FROM login_attempts WHERE at<?',(now-LOGIN_WINDOW,))
             db.execute('DELETE FROM sessions WHERE expires<=?',(now,))
             db.execute('DELETE FROM login_log WHERE at<?',(now-LOG_TTL,))
-            if db.execute('SELECT count(*) FROM login_attempts WHERE username=?',(name,)).fetchone()[0]>=6:
+            if db.execute('SELECT count(*) AS n FROM login_attempts WHERE username=?',(name,)).fetchone()['n']>=6:
                 return None
-            if db.execute('SELECT count(*) FROM login_attempts WHERE ip=?',(ip,)).fetchone()[0]>=25:
+            if db.execute('SELECT count(*) AS n FROM login_attempts WHERE ip=?',(ip,)).fetchone()['n']>=25:
                 return None
             db.execute('INSERT INTO login_attempts VALUES (?,?,?)',(name,ip,now))
             row=db.execute('SELECT * FROM users WHERE username=?',(name,)).fetchone()
@@ -195,7 +200,7 @@ class Store:
             return None
         token,csrf=secrets.token_urlsafe(32),secrets.token_urlsafe(32)
         with self.db() as db:
-            db.execute('BEGIN IMMEDIATE')
+            self.begin_write(db)
             latest=db.execute('SELECT * FROM users WHERE username=?',(name,)).fetchone()
             if not latest or not latest['active'] or not hmac.compare_digest(latest['password_hash'],row['password_hash']):
                 return None
@@ -224,16 +229,16 @@ class Store:
     def create(self, actor, name, password):
         name=username(name); hashed=self.hash_fn(password)
         with self.db() as db:
-            db.execute('BEGIN IMMEDIATE');self._admin(db,actor)
+            self.begin_write(db);self._admin(db,actor)
             try: db.execute('INSERT INTO users VALUES (?,?,?,?,?)',(name,hashed,'reader',1,int(self.clock())))
-            except sqlite3.IntegrityError: raise ValueError('Username is already taken.')
+            except self.integrity_errors: raise ValueError('Username is already taken.')
 
     def change(self, actor, name, action, password=None):
         name=username(name)
         if name==ADMIN or action not in ('disable','enable','reset'):
             raise ValueError('This action is not available for the administrator.')
         with self.db() as db:
-            db.execute('BEGIN IMMEDIATE');self._admin(db,actor)
+            self.begin_write(db);self._admin(db,actor)
             if action=='reset':
                 db.execute('UPDATE users SET password_hash=? WHERE username=? AND role=\'reader\'',(self.hash_fn(password),name))
             else: db.execute('UPDATE users SET active=? WHERE username=? AND role=\'reader\'',(int(action=='enable'),name))
@@ -315,12 +320,13 @@ def table(headers, rows):
     return '<div class="scroll"><table><thead><tr>'+''.join('<th scope="col">'+esc(x)+'</th>' for x in headers)+'</tr></thead><tbody>'+''.join('<tr>'+''.join('<td>'+esc(v)+'</td>' for v in row)+'</tr>' for row in rows)+'</tbody></table></div>'
 
 class App:
-    def __init__(self, store, origin, data=None, trusted=(), geo_db=None):
+    def __init__(self, store, origin, data=None, trusted=(), geo_db=None, actual=None):
         if not origin.startswith('https://') or origin.endswith('/'):
             raise ValueError('Configure exact HTTPS portal origin without trailing slash.')
         self.store=store;self.origin=origin;self.data=data or PublishedData()
         self.trusted=tuple(ipaddress.ip_network(x) for x in trusted)
         self.geo_db=geo_db
+        self.actual=actual
 
     def __call__(self, e, start):
         path=e.get('PATH_INFO','');method=e.get('REQUEST_METHOD','')
@@ -388,7 +394,16 @@ class App:
             except (OSError,ValueError,TypeError,KeyError,AttributeError):body+='<p class="notice">Rankings are temporarily unavailable.</p>'
             return reply('200 OK',page(body,session))
         if path=='/scorecard':
-            body='<h1>Current order performance</h1><section class="panel"><p class="muted">Published modeled orders. These results do not confirm actual brokerage fills.</p>'
+            body='<h1>Current order performance</h1>'
+            if self.actual:
+                body+='<section class="panel"><h2>Actual tracked orders</h2><p class="muted">Recorded broker fills, matched to tracked orders. Not a complete brokerage-position reconciliation. Returns are estimated before costs; unavailable for stale marks or missing entry costs.</p>'
+                try:
+                    actual=self.actual()
+                    body+=table(['Symbol','Strategy','Entry','Last mark','Est. return','Mark time','Mark status'],[[r['symbol'],r['strategy'],fmt(r['entry']),fmt(r['mark']),fmt(r['pnl'],'%'),stamp(r['markAt']),r['markStatus']] for r in actual])
+                    if not actual:body+='<p>No eligible tracked orders are available.</p>'
+                except Exception:body+='<p class="notice">Tracked-order performance is temporarily unavailable.</p>'
+                body+='</section>'
+            body+='<section class="panel"><h2>Modeled scorecard</h2><p class="muted">Published modeled orders. These results do not confirm actual brokerage fills.</p>' 
             try:
                 raw=self.data.get('performance'); rows=performance_projection(raw)
                 body+='<p class="muted">Updated '+esc(stamp(raw.get('updatedAt')))+'</p>'+table(['Symbol','Strategy','Entry','Mark','Net return','Entry time','Mark time'],[[r['symbol'],r['strategy'],fmt(r['entry']),fmt(r['mark']),fmt(r['pnl'],'%'),stamp(r['entryAt']),stamp(r['markAt'])] for r in rows])
