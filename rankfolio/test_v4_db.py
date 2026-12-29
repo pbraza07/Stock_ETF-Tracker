@@ -1,6 +1,6 @@
 """Run only in ephemeral GitHub CI against the isolated v4_ci database."""
 import os, time
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 if __name__=='__main__':
     assert os.environ.get('GITHUB_ACTIONS')=='true' and os.environ['DATABASE_URL']=='postgresql://postgres:test@localhost:5432/v4_ci'
     from broker_settings import sql,save,settings
@@ -32,7 +32,7 @@ if __name__=='__main__':
     fake=Mock()
     fake.submit.return_value='123'
     def send():
-        return submit_selected_entry(owner,j['id'],'v4-live','GE','Industrials',1,100,fake,102)
+        # Test the database's real same-day, authorization and reservation gates.\n        # Mock the external read-only Schwab sales response; never call brokerage APIs.\n        with patch('sale_guard.broker_sales',return_value=set()):\n            return submit_selected_entry(owner,j['id'],'v4-live','GE','Industrials',1,100,fake,102,\n                ath_verified=True,portfolio_enabled=False)
     save(owner,fields)
     assert send() is None
     fake.submit.assert_not_called()
