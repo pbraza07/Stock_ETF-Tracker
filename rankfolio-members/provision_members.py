@@ -67,12 +67,13 @@ def provision_on_connection(conn,member_password,admin_password,share=False,expe
         conn.execute("INSERT INTO rankfolio_members.users(username,password_hash,role,active,created) VALUES ('pbraza',%s,'admin',1,extract(epoch FROM now())::bigint)",(hashed,))
         if share:
             conn.execute(migration_body('002_enable_live_sharing.sql'))
-        assert conn.execute("SELECT count(*) FROM rankfolio_members.users WHERE username='pbraza' AND role='admin' AND active=1").fetchone()[0]==1
+        if conn.execute("SELECT count(*) FROM rankfolio_members.users WHERE username='pbraza' AND role='admin' AND active=1").fetchone()[0]!=1:
+            raise RuntimeError("Admin initialization could not be verified.")
         conn.execute("SELECT symbol FROM rankfolio_members.member_open_orders LIMIT 0")
 
 def provision(dsn,member_password,admin_password,share=False):
     with psycopg.connect(check_dsn(dsn),connect_timeout=5,autocommit=True) as conn:
-        if not conn.pgconn.ssl_in_use:
+        if conn.execute('SELECT ssl FROM pg_stat_ssl WHERE pid=pg_backend_pid()').fetchone()!=(True,):
             raise RuntimeError('Database connection must use TLS.')
         provision_on_connection(conn,member_password,admin_password,share)
 
