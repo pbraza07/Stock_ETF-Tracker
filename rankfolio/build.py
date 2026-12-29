@@ -156,15 +156,12 @@ for symbol, stock in stocks.items():
     stock['business'] = summaries.get(symbol, '')
     stock['earnings'] = earnings.get(ISSUER.get(symbol, symbol), {})
 meta = json.loads((DATA / 'snapshot_metadata.json').read_text())
-sector_holdings = {}
-for row in leaders:
-    if not row['sector'] or row['symbol'] not in stocks or row['score'] is None:
-        continue
-    holdings = sector_holdings.setdefault(row['sector'], [])
-    if len(holdings) < 5 and row['symbol'] not in holdings:
-        holdings.append(row['symbol'])
-sector_prices = publish_prices({**stocks, **funds}, OUT,
-                              sector_symbols={symbol for holdings in sector_holdings.values() for symbol in holdings})
+from sector_snapshot import buckets, project, display_sector
+for ticker,stock in stocks.items():
+    stock['displaySector']=display_sector(ticker,stock)
+sector_holdings = buckets(stocks)
+sector_prices = publish_prices({**stocks, **funds}, OUT, sector_symbols=set(stocks))
+project(stocks,sector_prices)
 (OUT/'sector-performance.json').write_text(json.dumps(
     {'sectors': sector_holdings, 'prices': sector_prices}, allow_nan=False, separators=(',', ':')))
 change_updates = publish_history(DATA, OUT)

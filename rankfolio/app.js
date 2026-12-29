@@ -92,7 +92,32 @@ function targetMetrics(stock,price=stock.price){
 }
 function formatScore(value){return Number.isFinite(value)?value+'/100':'—'}
 const cagrPeriods=[1,5,10,20];
+const rfPeriods={'1D':'Day','5D':'Week','1M':'1M',YTD:'YTD','1Y':'1Y','2Y':'2Y','5Y':'5Y','10Y':'10Y'};
+function rfCompare(a,b,x,y,order){
+ if(Number.isFinite(a)!==Number.isFinite(b))return Number.isFinite(a)?-1:1;
+ return (Number.isFinite(a)&&a!==b?(order==='Low'?a-b:b-a):x.localeCompare(y));
+}
+function rfHeat(rows){
+ const period=$('heatPeriod').value,order=$('heatOrder').value;
+ const groups=new Map();
+ for(const {symbol} of rows){
+   const stock=data.stocks[symbol],key=stock.displaySector||stock.sector||'Unclassified';
+   if(!groups.has(key))groups.set(key,[]);
+   groups.get(key).push({symbol,value:stock.periodReturns?.[period]});
+ }
+ const scale=[4,8,15,30,45,75,150,300][Object.keys(rfPeriods).indexOf(period)];
+ return '<p class="small">Price returns · '+esc(data.updated)+' · Week = 5 sessions · Long ranges may use prior month-end · — unavailable</p>'+
+ [...groups.keys()].sort().map(key=>{
+ const items=groups.get(key).sort((a,b)=>rfCompare(a.value,b.value,a.symbol,b.symbol,order));
+ return '<h3>'+esc(key)+' · '+items.length+'</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:4px">'+items.map(({symbol,value})=>{
+ const valid=Number.isFinite(value),level=valid?Math.min(4,Math.ceil(4*Math.sqrt(Math.abs(value)/scale))):0;
+ const bg=!valid?'#edf0f3':!level?'#d9e0e5':(value>0?['#d6f6e6','#8fdfb9','#137750','#06472e']:['#ffe1df','#ffa7a2','#b43939','#731a28'])[level-1];
+ return '<button data-open="'+esc(symbol)+'" title="'+esc(name(symbol))+'" style="border:0;border-radius:6px;padding:12px 2px;background:'+bg+';color:'+(level>=3?'white':'#132332')+'"><strong>'+esc(symbol)+'</strong><br>'+(valid?pct(value):'—')+'</button>';
+ }).join('')+'</div>';
+ }).join('');
+}
 const sortFields={
+ ...Object.fromEntries(Object.entries(rfPeriods).filter(([k])=>k!=='1D').map(([k,label])=>['period'+k,{stockOnly:true,label:label+' price return',value:s=>s.periodReturns?.[k],format:pct}])),
  score:{label:'Model score',value:(stock,row)=>row.score,format:v=>Number.isFinite(v)?v.toFixed(2)+'/100':'—'},
  technical:{stockOnly:true,label:'Technical grade',value:(_stock,row)=>technicalScore(scoreReadings(row.symbol)),format:v=>Number.isFinite(v)?v+'/100':'—'},
  fundamental:{stockOnly:true,label:'Fundamental investment grade',value:(_stock,row)=>figGrade(row.symbol)?.score,format:formatScore},
@@ -125,7 +150,7 @@ function sortRows(rows, stocks, sort) {
  }).map(entry=>entry.row);
 }
 function modelRows(group, stocks, sector){
- const scoped=group.filter(row=>sector==='All sectors'||row.sector===sector);
+ const scoped=group.map(row=>({...row,sector:stocks[row.symbol]?.displaySector||row.sector})).filter(row=>sector==='All sectors'||row.sector===sector);
  return sortRows(scoped,stocks,'score').map((row,index)=>({...row,rank:Number.isFinite(row.score)?index+1:null}));
 }
 const controls=document.createElement('div');
@@ -133,6 +158,11 @@ controls.className='market-list-controls';
 controls.style.margin='0 0 12px';
 controls.innerHTML='<label class="market-sort-label">Sort by <select id="ordering"><option value="score">Model score</option><option value="technicalHigh">Technical grade · highest first</option><option value="technicalLow">Technical grade · lowest first</option><option value="dailyHigh">Daily return · highest first</option><option value="dailyLow">Daily return · lowest first</option>'+Object.entries(sortFields).filter(([key])=>!['score','daily','technical'].includes(key)).map(([key,field])=>['High','Low'].map(dir=>'<option value="'+key+dir+'">'+field.label+' · '+(field.date?(dir==='High'?'latest':'earliest'):(dir==='High'?'highest':'lowest'))+' first</option>').join('')).join('')+'</select></label><label class="market-grade-filter" id="technicalFilterLabel">Technical grade <select id="technicalFilter"><option value="all">All technical grades</option><option value="above85">Above 85 (86–100)</option><option value="strongBuy">Strong Buy (85–100)</option><option value="buy">Buy (70–84)</option><option value="neutral">Watch / Neutral (31–69)</option><option value="sell">Sell (16–30)</option><option value="strongSell">Strong Sell (0–15)</option><option value="unrated">Technical grade unavailable</option></select></label><label class="market-grade-filter" id="figFilterLabel"> Fundamental grade <select id="figFilter"><option value="all">All grades</option><option value="A+">A+ Exceptional</option><option value="A">A Strong</option><option value="B">B Favorable</option><option value="C">C Moderate</option><option value="D">D Weak</option><option value="F">F Elevated risk</option><option value="unrated">Provisional / unavailable</option></select></label><details><summary style="padding:6px 0">How stocks are ranked</summary><p id="rankGuide"></p></details>';
 $('cards').before(controls);
+const heatTools=document.createElement('div');
+heatTools.hidden=true;
+heatTools.innerHTML='<label>Return period<select id="heatPeriod">'+Object.entries(rfPeriods).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select></label><label>Sort within sectors<select id="heatOrder"><option value="High">Highest first</option><option value="Low">Lowest first</option></select></label>';
+heatTools.addEventListener('change',()=>update());
+controls.prepend(heatTools);
 $('ordering').addEventListener('change',()=>{limit=18;update()});
 $('figFilter').addEventListener('change',()=>{limit=18;update()});
 $('technicalFilter').addEventListener('change',()=>{limit=18;update()});
@@ -947,11 +977,12 @@ function fundRows(sector){
 function refreshListControls(){
  const sector=$('sector'), prior=sector.value;
  const entries=Object.values(etfsOpen?data.funds||{}:data.stocks);
- const values=[...new Set(entries.map(d=>d.sector))].sort();
- const key=String(etfsOpen)+'|'+values.join('|');
+ const values=[...new Set(entries.map(d=>d.displaySector||d.sector))].sort();
+ const key=String(etfsOpen)+'|'+watch+'|'+values.join('|');
  if(sector.dataset.scope!==key){
    sector.replaceChildren(new Option(etfsOpen?'All categories':'All sectors','All sectors'),...values.map(s=>new Option(s,s)));
-   if(values.includes(prior))sector.value=prior;
+   if(!etfsOpen&&!watch)sector.add(new Option('All sectors · Heatmap','@heat'),1);
+   if(values.includes(prior)||(!etfsOpen&&!watch&&prior==='@heat'))sector.value=prior;
    sector.dataset.scope=key;
  }
  sector.setAttribute('aria-label',etfsOpen?'ETF category':'Sector');
@@ -1008,11 +1039,14 @@ function update(){
  $('more').textContent=etfsOpen?'Show more ETFs':'Show more stocks';
  const query=$('search').value.trim().toLowerCase(),sector=$('sector').value;
  const sort=$('ordering').value;
- const rows=etfsOpen?fundRows(sector):modelRows(data.groups[mode],data.stocks,sector);
+ const heat=sector==='@heat'&&!etfsOpen&&!watch;
+ heatTools.hidden=!heat;
+ $('ordering').parentElement.style.display=heat?'none':'';
+ const rows=etfsOpen?fundRows(sector):modelRows(data.groups[mode],data.stocks,heat?'All sectors':sector);
  let pool=rows;
  if(watch){
    const included=new Set(rows.map(row=>row.symbol));
-   const extra=[...saved].filter(s=>data.stocks[s]&&!included.has(s)&&(sector==='All sectors'||data.stocks[s].sector===sector)).map(s=>({symbol:s,sector:data.stocks[s].sector,driver:'Outside this model selection.'}));
+   const extra=[...saved].filter(s=>data.stocks[s]&&!included.has(s)&&(sector==='All sectors'||(data.stocks[s].displaySector||data.stocks[s].sector)===sector)).map(s=>({symbol:s,sector:data.stocks[s].sector,driver:'Outside this model selection.'}));
    pool=rows.filter(row=>saved.has(row.symbol));
    if(!etfsOpen)pool=pool.concat(extra);
 
@@ -1034,7 +1068,8 @@ function update(){
  document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',!etfsOpen&&Number(b.dataset.mode)===mode));
  document.querySelectorAll('[data-nav]').forEach(b=>b.setAttribute('aria-current',b.dataset.nav===(watch?(etfsOpen?'etf-watch':'watch'):'top')?'page':'false'));
  const expandedRanges=new Set([...$('cards').querySelectorAll('[data-weekly-ranges] details[open]')].map(el=>el.parentElement.dataset.weeklyRanges));
- $('cards').innerHTML=visible.slice(0,limit).map(r=>{
+ const showAll=!etfsOpen&&!watch&&sector!=='All sectors';
+ $('cards').innerHTML=heat&&visible.length?rfHeat(visible):visible.slice(0,showAll?visible.length:limit).map(r=>{
  const s=r.symbol,d=instrument(s);
  const expanded=expandedRanges.has(s);
  if(d.kind==='ETF')return fundCard(s,d,expanded);
@@ -1048,7 +1083,7 @@ function update(){
      $('cards').insertAdjacentHTML('beforeend',roots.map(futureCard).join(''));
    }else watchFuture=false;
  }
- $('more').hidden=visible.length<=limit;
+ $('more').hidden=showAll||visible.length<=limit;
  detail();
 }
 const chartRanges={'1D':'Day','5D':'5 days','1W':'Week','1M':'Month','YTD':'YTD','1Y':'Year','5Y':'5 years','10Y':'10 years'};
@@ -1545,7 +1580,7 @@ function detail(){
  const d=instrument(s), fund=d.kind==='ETF';
  const tabs='<div class="companyTabs" aria-label="Company views" role="group">'+[['overview','Overview'],['business','Business Summary']].map(([id,label])=>'<button data-company-view="'+id+'" aria-pressed="'+(companyView===id)+'">'+label+'</button>').join('')+'</div>';
  const identity='<div class="identity"><div class="detailCompanyLogo">'+logo(s)+'</div><div class="detailCompanyIdentity"><h2>'+esc(name(s))+'</h2><div class="stockTickerLine"><span class="ticker">'+esc(s)+'</span>'+
-   (fund?'':entryBadge(s,true))+'<span class="ticker">'+esc(d.sector)+'</span>'+'</div></div>'+save(s)+'</div>';
+   (fund?'':entryBadge(s,true))+'<span class="ticker">'+esc(d.displaySector||d.sector)+'</span>'+'</div></div>'+save(s)+'</div>';
  const cnn=d.cnn||{},next=nextEarnings(d);
  const report=Object.entries(d.report||cnn.report||{}).map(([key,v])=>esc(({eps:'EPS','net income':'Net income','total revenue':'Revenue'})[key]||key)+' '+pct(v)).join(' · ');
  const extra=report?'<p class="small">Reported year-over-year change · '+report+' · <a href="'+esc(cnn.url)+'">CNN Markets</a></p>':'';
