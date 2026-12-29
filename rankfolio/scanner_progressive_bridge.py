@@ -9,7 +9,7 @@ import threading
 import time
 from collections import deque
 from urllib.error import HTTPError
-from progressive_schwab import evidence, snapshot
+from progressive_schwab import research_universe, snapshot
 from progressive_history_cache import cached_daily
 
 OWNER = re.compile(r'[a-f0-9]{64}')
@@ -88,7 +88,7 @@ def request(handler, *, verify=None, grant=None, provider_factory=None, environ=
         obj=json.loads(handler.rfile.read(length))
         if not isinstance(obj,dict) or set(obj)!={'symbol'} or not isinstance(obj['symbol'],str) or not SYMBOL.fullmatch(obj['symbol']): raise ValueError('payload')
         symbol=obj['symbol']
-        if symbol not in evidence()[0]: raise ValueError('outside validated universe')
+        if symbol not in research_universe(): raise ValueError('outside validated universe')
     except (ValueError,TypeError,KeyError): return reply(400, {'error':'Invalid scanner symbol','routingEligible':False})
     phase='budget-lock'
     if not LIMIT.acquire(blocking=False):
