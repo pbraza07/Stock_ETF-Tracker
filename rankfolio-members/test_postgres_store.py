@@ -7,7 +7,7 @@ import psycopg
 from psycopg.rows import dict_row
 from postgres_store import PostgresStore
 from member_portal import ADMIN
-from provision_members import provision_on_connection
+from provision_members import provision_on_connection, repair_connect_on_connection
 import time
 
 ADMIN_DSN=os.environ.get('RF_PG_ISOLATED_TEST_ADMIN_DSN')
@@ -23,6 +23,7 @@ class PostgresTest(unittest.TestCase):
             if cfg.get('host') not in ('localhost','127.0.0.1') or cfg.get('dbname')!='rf_members_ci':
                 raise RuntimeError('Refuse non-disposable database')
         with psycopg.connect(ADMIN_DSN,autocommit=True) as c:
+            c.execute('REVOKE CONNECT ON DATABASE rf_members_ci FROM PUBLIC')
             c.execute('CREATE SCHEMA rankfolio')
             c.execute('CREATE TABLE rankfolio.broker_connection(owner_id text PRIMARY KEY)')
             c.execute('CREATE TABLE rankfolio.routing_intent(owner_id text,signal_id text,symbol text,side text,broker_order_id text,broker_snapshot jsonb,exit_signal jsonb)')
@@ -45,6 +46,11 @@ class PostgresTest(unittest.TestCase):
             assert not c.execute("SELECT 1 FROM pg_roles WHERE rolname='rankfolio_members_login'").fetchone()
             c.execute("DELETE FROM rankfolio.broker_connection WHERE owner_id='second-fake-owner'")
             provision_on_connection(c,'ci-only-not-production-long','FakeAdminPass123',True,'rf_members_ci')
+            assert c.execute("SELECT has_database_privilege('rankfolio_members_login',current_database(),'CONNECT')").fetchone()[0]
+            c.execute('REVOKE CONNECT ON DATABASE rf_members_ci FROM rankfolio_members_login')
+            assert not c.execute("SELECT has_database_privilege('rankfolio_members_login',current_database(),'CONNECT')").fetchone()[0]
+            repair_connect_on_connection(c,'rf_members_ci')
+            assert c.execute("SELECT has_database_privilege('rankfolio_members_login',current_database(),'CONNECT')").fetchone()[0]
             with unittest.TestCase().assertRaises(RuntimeError):
                 provision_on_connection(c,'ci-only-not-production-long','FakeAdminPass123',True,'rf_members_ci')
         cls.store=PostgresStore(MEMBER_DSN)

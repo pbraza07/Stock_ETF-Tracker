@@ -64,6 +64,7 @@ def provision_on_connection(conn,member_password,admin_password,share=False,expe
             raise RuntimeError('Unexpected share-config access; migration rolled back.')
         verifier=conn.pgconn.encrypt_password(member_password.encode(),LOGIN.encode(),b'scram-sha-256').decode()
         conn.execute(sql.SQL('ALTER ROLE {} LOGIN PASSWORD {}').format(sql.Identifier(LOGIN),sql.Literal(verifier)))
+        conn.execute(sql.SQL('GRANT CONNECT ON DATABASE {} TO {}').format(sql.Identifier(expected_db),sql.Identifier(LOGIN)))
         conn.execute("INSERT INTO rankfolio_members.users(username,password_hash,role,active,created) VALUES ('pbraza',%s,'admin',1,extract(epoch FROM now())::bigint)",(hashed,))
         if share:
             conn.execute(migration_body('002_enable_live_sharing.sql'))
@@ -76,6 +77,30 @@ def provision(dsn,member_password,admin_password,share=False):
         if conn.execute('SELECT ssl FROM pg_stat_ssl WHERE pid=pg_backend_pid()').fetchone()!=(True,):
             raise RuntimeError('Database connection must use TLS.')
         provision_on_connection(conn,member_password,admin_password,share)
+
+def repair_connect_on_connection(conn,expected_db=DB_NAME):
+    """Repair only the dedicated role's CONNECT privilege on the intended DB."""
+    with conn.transaction():
+        conn.execute("SET LOCAL lock_timeout='2s'")
+        conn.execute("SET LOCAL statement_timeout='10s'")
+        if conn.execute("SELECT current_database()").fetchone()!=(expected_db,):
+            raise RuntimeError('Wrong database')
+        role=conn.execute("SELECT rolcanlogin AND NOT rolsuper AND NOT rolcreatedb AND NOT rolcreaterole AND NOT rolreplication AND NOT rolbypassrls FROM pg_roles WHERE rolname=%s",(LOGIN,)).fetchone()
+        if role!=(True,):
+            raise RuntimeError('Unexpected role')
+        if conn.execute("SELECT pg_has_role(%s,'rankfolio_members_access','MEMBER'), has_table_privilege(%s,'rankfolio.routing_intent','SELECT,INSERT,UPDATE,DELETE'), has_table_privilege(%s,'rankfolio.broker_connection','SELECT,INSERT,UPDATE,DELETE'), has_table_privilege(%s,'rankfolio_members.share_config','SELECT,INSERT,UPDATE,DELETE')",(LOGIN,)*4).fetchone()!=(True,False,False,False):
+            raise RuntimeError('Unexpected grants')
+        if conn.execute("SELECT count(*) FROM rankfolio_members.users WHERE username='pbraza' AND role='admin' AND active=1").fetchone()!=(1,):
+            raise RuntimeError('Admin missing')
+        conn.execute(sql.SQL('GRANT CONNECT ON DATABASE {} TO {}').format(sql.Identifier(expected_db),sql.Identifier(LOGIN)))
+        if conn.execute("SELECT has_database_privilege(%s,current_database(),'CONNECT')",(LOGIN,)).fetchone()!=(True,):
+            raise RuntimeError('CONNECT grant not verified')
+
+def repair_connect(dsn):
+    with psycopg.connect(check_dsn(dsn),connect_timeout=5,autocommit=True) as conn:
+        if conn.execute('SELECT ssl FROM pg_stat_ssl WHERE pid=pg_backend_pid()').fetchone()!=(True,):
+            raise RuntimeError('TLS required')
+        repair_connect_on_connection(conn)
 
 def main():
     print('RankFolio member provisioning (isolated schema only).')
