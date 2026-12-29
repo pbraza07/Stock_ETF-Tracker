@@ -337,6 +337,7 @@ def dashboard(handler):
         <button>Save trading settings</button></form>
         <p>Your settings stay saved until you edit them. <a href="/api/schwab/connect">Renew Schwab authorization</a></p>
         <h2>Schwab market data</h2>
+        <p><a href="/api/schwab/progressive-settings">Progressive scoring · authorize scanner market data</a></p>
         <p><a href="/api/schwab/card-connect">Use Schwab prices on RankFolio stock cards</a></p>
         <p><a href="/api/schwab/live-data">Open live Schwab quotes and modeled trades</a></p>
         <p>Check quote coverage, minute bars, positions and recent orders. This check does not place orders.</p>

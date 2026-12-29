@@ -7,3 +7,7 @@ Activation of the shadow bridge is not activation of live trades. Do not increas
 
 ## Request efficiency update
 The owner-scoped compressed daily cache is capped at 16 MiB and 162 entries, rejects missing latest completed daily session, and invalidates at each completed session and after 12 hours. Intraday observations are never cached. In a fully warmed uninterrupted regular session, ordinary requests fall from 324 to 162 per cycle; first cycle, eviction, restart and hourly recovery require additional requests. The bridge defaults to 6 GET/min and accepts an explicitly configured 6–12 only after measured shared headroom; 12 is not a Schwab-confirmed quota. Run full-universe validation and verify throughput and all strategy inputs before any live activation. No DB writes, no grant refresh, no production worker modifications.
+
+
+## Owner-authorized binding
+The new /api/schwab/progressive-settings GET/POST uses the current remembered-device session, same-origin CSRF, and an isolated singleton permission table. Only the single existing connected account may bind the global read-only scanner. No broker password, token, grant, order or strategy setting is copied or modified. The owner can revoke the binding, and an explicit environment off switch overrides it. The production order source remains legacy; the authorization is only for market-data reads, not a live activation toggle. A normal quote-service rollout replaces the worker process, which requires a controlled release window and post-deploy monitoring.

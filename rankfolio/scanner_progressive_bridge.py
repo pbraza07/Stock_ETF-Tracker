@@ -39,11 +39,14 @@ def bounded(get, *, monotonic=time.monotonic, limit=GETS_PER_MINUTE):
             raise
     return read
 
-def request(handler, *, verify=None, grant=None, provider_factory=None, environ=None, clock=time.time):
+def request(handler, *, verify=None, grant=None, provider_factory=None, environ=None, clock=time.time, binding=None):
     """Reuses existing GitHub OIDC validation, and reads only the pinned grant."""
     env = os.environ if environ is None else environ
     reply=handler.send_json
-    if env.get('RF_PROGRESSIVE_SCANNER_SHADOW') != '1':
+    # Explicit off is an emergency stop. Without explicit override, only an
+    # authenticated owner authorization can activate read-only access.
+    flag=env.get('RF_PROGRESSIVE_SCANNER_SHADOW')
+    if flag=='0' or (environ is not None and binding is None and flag!='1'):
         return reply(503, {'error':'Progressive scanner shadow disabled','routingEligible':False})
     # Raise only after the operator has verified shared quota/headroom.
     raw_budget=env.get('RF_SCANNER_HISTORY_GETS_PER_MINUTE','6')
@@ -51,7 +54,7 @@ def request(handler, *, verify=None, grant=None, provider_factory=None, environ=
         return reply(503, {'error':'Invalid shadow request budget','routingEligible':False})
     budget=int(raw_budget)
     owner=env.get('RF_SCANNER_MARKET_OWNER','')
-    if not OWNER.fullmatch(owner):
+    if flag=='1' and not OWNER.fullmatch(owner) and environ is not None and binding is None:
         return reply(503, {'error':'Market-data grant not explicitly configured','routingEligible':False})
     auth=handler.headers.get('Authorization','')
     if not auth.startswith('Bearer ') or len(auth)>20000:
@@ -72,6 +75,14 @@ def request(handler, *, verify=None, grant=None, provider_factory=None, environ=
     if not LIMIT.acquire(blocking=False):
         return reply(429,{'error':'Shadow validation busy','routingEligible':False})
     try:
+        if flag!='1' or not OWNER.fullmatch(owner):
+            if binding is None:
+                from broker_settings import sql
+                from progressive_bridge_settings import current_owner
+                binding=lambda:current_owner(sql)
+            owner=binding()
+            if not isinstance(owner,str) or not OWNER.fullmatch(owner):
+                return reply(503, {'error':'Authorize scanner market data in Progressive Settings','routingEligible':False})
         if grant is None:
             from schwab_market_check import authorized_grant
             grant=authorized_grant

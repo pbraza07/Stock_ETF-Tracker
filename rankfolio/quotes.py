@@ -206,6 +206,9 @@ class Handler(BaseHTTPRequestHandler):
         if self.path in ('/api/schwab/card-quotes','/api/schwab/card-cache'):
             from schwab_card_quotes import snapshot
             return snapshot(self,cache_only=self.path.endswith('/card-cache'))
+        if self.path == '/api/schwab/progressive-settings':
+            from progressive_bridge_settings import dashboard
+            return dashboard(self)
         if self.path == broker_settings.PATH:
             return broker_settings.dashboard(self)
         if self.path=='/api/schwab/callback':
@@ -275,6 +278,9 @@ class Handler(BaseHTTPRequestHandler):
         if self.path in ('/api/schwab/card-connect','/api/schwab/card-auto-connect'):
             from schwab_card_quotes import connect
             return connect(self,automatic=self.path.endswith('/card-auto-connect'))
+        if self.path == '/api/schwab/progressive-settings':
+            from progressive_bridge_settings import dashboard
+            return dashboard(self)
         if self.path == broker_settings.PATH:
             return broker_settings.dashboard(self)
         if self.path.startswith('/api/schwab/live-data/statement?') or self.path in ('/api/schwab/live-data','/api/schwab/live-data/snapshot','/api/schwab/live-data/script.js'):
