@@ -65,9 +65,26 @@ def run(status, scores, now, *, fetch=candidate, clock=time.time):
                     counts[f]['publishedFallbackCurrent']+=1
                 else:counts[f]['publishedFallbackUnverified']+=1
         if symbol==sample:sample_report=report
+    frame_evidence={}
+    if sample_report and source=='received':
+        # Only publish aggregate pass/hold reasons, never grade values or bars.
+        raw=payload.get('frames',{})
+        valid_payload=(isinstance(raw,dict) and payload.get('symbol')==sample
+                       and payload.get('routingEligible') is False
+                       and payload.get('publishedGradesChanged') is False
+                       and type(payload.get('asOf')) is int and 0<=observed-payload['asOf']<=120)
+        allowed={'chart-clock-mismatch','historical-coverage-not-verified','hourly-model-mismatch',
+                 'four-hour-model-mismatch','candle-close-mismatch','current-coverage-insufficient',
+                 'stale-or-invalid-response','unverified-shadow'}
+        for f,row in sample_report['frames'].items():
+            reason=row.get('reason')
+            raw_frame=raw.get(f,{}) if valid_payload else {}
+            frame_evidence[f]=dict(currentDataVerified=bool(isinstance(raw_frame,dict) and raw_frame.get('currentDataVerified') is True),
+                strategyAlignedCandidate=row['source']=='Schwab-shadow',
+                reason=reason if isinstance(reason,str) and reason in allowed else None if row['source']=='Schwab-shadow' else 'unverified-shadow')
     return dict(mode='production-scanner-shadow',asOf=observed,scanSlot=status.get('scanSlot'),active=active,
                 publishedSymbols=len(symbols),sample=sample,bridgeStatus=source,bridgeHttpStatus=http_status,
-                bridgeLatencyMs=latency,frameCounts=counts,
+                bridgeLatencyMs=latency,frameCounts=counts,sampleFrameEvidence=frame_evidence,
                 comparison=sample_report,routingEligible=False,publishedGradesChanged=False)
 
 def main():

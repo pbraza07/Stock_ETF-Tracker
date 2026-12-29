@@ -55,3 +55,13 @@ class CycleTests(unittest.TestCase):
         r=run(self.status,self.scores,self.now,fetch=timed_out,clock=lambda:self.now)
         self.assertEqual(r['bridgeStatus'],'bridge-timeout')
         self.assertIsNone(r['bridgeHttpStatus'])
+
+    def test_research_evidence_reports_without_score_or_routing(self):
+        def fetch(symbol):
+            return dict(symbol=symbol,asOf=self.now,mode='progressive-shadow',routingEligible=False,
+              publishedGradesChanged=False,frames={'4H':dict(source='existing-published',score=None,
+              keepPublishedGrade=True,routingEligible=False,currentDataVerified=True,reason='historical-coverage-not-verified')})
+        r=run(self.status,self.scores,self.now,fetch=fetch,clock=lambda:self.now)
+        self.assertEqual(r['sampleFrameEvidence']['4H'],dict(currentDataVerified=True,
+            strategyAlignedCandidate=False,reason='historical-coverage-not-verified'))
+        self.assertFalse(r['routingEligible'])
