@@ -42,6 +42,8 @@ def _assess(primary, alternate, expected, resolution):
     return dict(sourceResolution=resolution,time=latest,expectedClose=end,
                 contiguousBars=len(tail),overlap=len(matches),disagreements=disagreements,
                 coverageVerified=bool(grade),score=grade["score"] if grade else None,
+                components=grade["components"] if grade else None,
+                weights=grade["weights"] if grade else None, atr=grade["atr"] if grade else None,
                 reason=("verified" if grade else "not enough contiguous bars" if len(tail)<MIN_BARS
                         else "stale candle" if latest!=end else "overlap insufficient or inconsistent"),
                 routingEligible=False)
