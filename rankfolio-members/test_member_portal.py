@@ -11,7 +11,7 @@ from urllib.parse import urlencode
 from layouts import LAYOUT_COOKIE, presentation
 from setup_wsgi import SetupLocked
 from member_portal import (App, Store, ADMIN, COOKIE, client_ip, market_projection,
-                            performance_projection, password_hash, password_matches, PublishedData, PRIVATE_URLS, URLS, region_for)
+                            performance_projection, password_hash, password_matches, PublishedData, PRIVATE_URLS, URLS, region_for, render_edge_ip, ingress_probe)
 import ipaddress
 
 ORIGIN='https://members.example.test'
@@ -148,6 +148,19 @@ class PortalTest(unittest.TestCase):
         self.assertEqual(client_ip('10.0.0.5','224.0.0.5',proxy),'Unknown')
         self.assertEqual(client_ip('10.0.0.5','1.1.1.1, 8.8.8.8, 10.0.0.6',proxy),'8.8.8.8')
         self.assertEqual(client_ip('10.0.0.5','not-an-ip',proxy),'Unknown')
+    def test_edge_mode_is_gated_and_requires_corroborated_headers(self):
+        good={'REMOTE_ADDR':'127.0.0.1','HTTP_X_FORWARDED_FOR':'8.8.8.8, 10.0.0.2','HTTP_CF_CONNECTING_IP':'8.8.8.8','HTTP_CF_RAY':'fixture','HTTP_RNDR_ID':'fixture'}
+        self.assertEqual(render_edge_ip(good),'8.8.8.8')
+        self.assertEqual(self.app.resolve_ip(good),'Unknown')
+        self.app.edge_verified=True
+        self.assertEqual(self.app.resolve_ip(good),'8.8.8.8')
+        for bad in (dict(good,REMOTE_ADDR='10.0.0.5'),dict(good,HTTP_X_FORWARDED_FOR='1.1.1.1, 8.8.8.8'),dict(good,HTTP_CF_CONNECTING_IP='1.1.1.1'),dict(good,HTTP_RNDR_ID=''),dict(good,HTTP_CF_RAY=''),dict(good,HTTP_CF_CONNECTING_IP='127.0.0.1')):
+            self.assertEqual(render_edge_ip(bad),'Unknown')
+        probe=ingress_probe(good)
+        self.assertTrue(probe['candidateUsable'])
+        self.assertNotIn('8.8.8.8',str(probe))
+        self.assertNotIn('fixture',str(probe))
+
     def test_region_lookup_and_authenticated_audit_path(self):
         # Synthetic resolver only: no external IP lookup or real visitor data.
         mock=Mock()

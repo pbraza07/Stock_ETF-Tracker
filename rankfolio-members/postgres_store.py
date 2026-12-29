@@ -10,6 +10,7 @@ import secrets
 import psycopg
 from psycopg.rows import dict_row
 from member_portal import Store, App, password_hash, password_matches
+from geoip_bootstrap import configure as configure_geoip
 
 
 class DB:
@@ -61,4 +62,5 @@ def create_app():
     store.bootstrap(os.environ.get('RF_ADMIN_BOOTSTRAP_PASSWORD'))
     return App(store, os.environ['RF_MEMBER_ORIGIN'], actual=store.live_rows,
                trusted=[x.strip() for x in os.environ.get('RF_TRUSTED_PROXY_CIDRS','').split(',') if x.strip()],
-               geo_db=os.environ.get('RF_GEOIP_DB'))
+               geo_db=configure_geoip(),edge_verified=os.environ.get('RF_RENDER_EDGE_VERIFIED')=='1',
+               probe_enabled=os.environ.get('RF_INGRESS_PROBE_ENABLED')=='1')

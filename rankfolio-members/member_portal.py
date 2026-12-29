@@ -110,6 +110,38 @@ def client_ip(peer, forwarded, trusted):
             return str(hop) if public_unicast(hop) else 'Unknown'
     return 'Unknown'
 
+PROBE_VALUES = {'8.8.8.8','1.1.1.1','9.9.9.9'}
+def edge_headers(e):
+    """Return parsed evidence; neither a caller header nor a proxy alone proves identity."""
+    peer=safe_ip(e.get('REMOTE_ADDR',''))
+    raw=e.get('HTTP_X_FORWARDED_FOR','')
+    hops=[safe_ip(x) for x in raw.split(',')] if raw and len(raw)<=4096 else []
+    if any(x is None for x in hops):hops=[]
+    cf=safe_ip(e.get('HTTP_CF_CONNECTING_IP',''))
+    return peer,hops,cf
+
+def render_edge_ip(e):
+    peer,hops,cf=edge_headers(e)
+    # Explicit operator enablement is required after ingress spoof checks.
+    # Reject direct/private peer access, uncorroborated or malformed sources.
+    if not peer or not peer.is_loopback or not hops or not public_unicast(cf):
+        return 'Unknown'
+    if not e.get('HTTP_CF_RAY') or not e.get('HTTP_RNDR_ID') or hops[0]!=cf:
+        return 'Unknown'
+    return str(cf)
+
+def ingress_probe(e):
+    peer,hops,cf=edge_headers(e)
+    first=hops[0] if hops else None;last=hops[-1] if hops else None
+    # No addresses, raw headers, identities, cookies or request ids returned.
+    return {'peerLoopback': bool(peer and peer.is_loopback),
+            'xffCount': len(hops), 'firstPublic':public_unicast(first),
+            'cfPublic':public_unicast(cf), 'firstMatchesCF':bool(first and cf and first==cf),
+            'firstSentinel':str(first) in PROBE_VALUES,'lastSentinel':str(last) in PROBE_VALUES,
+            'cfSentinel':str(cf) in PROBE_VALUES,'cfRayPresent':bool(e.get('HTTP_CF_RAY')),
+            'renderRequestIdPresent':bool(e.get('HTTP_RNDR_ID')),
+            'candidateUsable':render_edge_ip(e)!='Unknown'}
+
 def region_for(ip, dbpath):
     address = safe_ip(ip)
     if not public_unicast(address) or not dbpath:
@@ -377,13 +409,21 @@ def table(headers, rows):
     return '<div class="scroll"><table><thead><tr>'+''.join('<th scope="col">'+esc(x)+'</th>' for x in headers)+'</tr></thead><tbody>'+''.join('<tr>'+''.join('<td>'+esc(v)+'</td>' for v in row)+'</tr>' for row in rows)+'</tbody></table></div>'
 
 class App:
-    def __init__(self, store, origin, data=None, trusted=(), geo_db=None, actual=None):
+    def __init__(self, store, origin, data=None, trusted=(), geo_db=None, actual=None, edge_verified=False, probe_enabled=False):
         if not origin.startswith('https://') or origin.endswith('/'):
             raise ValueError('Configure exact HTTPS portal origin without trailing slash.')
         self.store=store;self.origin=origin;self.data=data or PublishedData()
         self.trusted=tuple(ipaddress.ip_network(x) for x in trusted)
         self.geo_db=geo_db
+        self.edge_verified=edge_verified
+        self.probe_enabled=probe_enabled
         self.actual=actual
+
+    def resolve_ip(self,e):
+        if self.edge_verified:
+            result=render_edge_ip(e)
+            if result!='Unknown':return result
+        return client_ip(e.get('REMOTE_ADDR',''),e.get('HTTP_X_FORWARDED_FOR',''),self.trusted)
 
     def __call__(self, e, start):
         path=e.get('PATH_INFO','');method=e.get('REQUEST_METHOD','')
@@ -409,7 +449,11 @@ class App:
         def login_form(error=''):
             return page('<section class="panel login"><h1>Sign in</h1>'+('<p class="notice">'+esc(error)+'</p>' if error else '')+
                 '<form method="post" action="/login"><label for="name">Username</label><input id="name" name="username" autocomplete="username" required maxlength="32"><label for="pw">Password</label><input id="pw" name="password" type="password" autocomplete="current-password" required minlength="6" maxlength="128"><button>Sign in</button></form><p class="muted">Access is managed by your administrator.</p></section>')
-        if path=='/health' and method=='GET':return reply('200 OK','ok')
+        if path=='/health' and method=='GET':
+            if self.probe_enabled and e.get('HTTP_X_RF_INGRESS_PROBE')=='rankfolio-diagnostic-v1':
+                result=ingress_probe(e);result['geoDbReady']=bool(self.geo_db and os.path.isfile(self.geo_db));result['edgeEnabled']=self.edge_verified
+                start('200 OK',headers+[('Content-Type','application/json')]);return [json.dumps(result).encode()]
+            return reply('200 OK','ok')
         if method not in ('GET','POST'):return fail('405 Method Not Allowed','Method not allowed')
         if method=='POST':
             if e.get('HTTP_ORIGIN')!=self.origin:
@@ -423,7 +467,7 @@ class App:
                 f={k:v[0] for k,v in fields.items()}
             except (ValueError,UnicodeError,KeyError):return fail('400 Bad Request','Invalid form')
             if path=='/login':
-                ip=client_ip(e.get('REMOTE_ADDR',''),e.get('HTTP_X_FORWARDED_FOR',''),self.trusted)
+                ip=self.resolve_ip(e)
                 new=self.store.login(f.get('username',''),f.get('password',''),ip,region_for(ip,self.geo_db))
                 if not new:return reply('401 Unauthorized',login_form('Sign in failed. Check your details or wait before trying again.'))
                 return redirect('/',[('Set-Cookie',f'{COOKIE}={new}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age={SESSION_TTL}')])
@@ -435,7 +479,7 @@ class App:
             if session['role']!='admin':return fail('403 Forbidden','Read-only account')
             if path=='/admin/password':
                 try:
-                    ip=client_ip(e.get('REMOTE_ADDR',''),e.get('HTTP_X_FORWARDED_FOR',''),self.trusted)
+                    ip=self.resolve_ip(e)
                     self.store.rotate_admin_password(session['username'],token,f.get('current',''),f.get('replacement',''),f.get('confirm',''),ip)
                 except (ValueError,PermissionError) as exc:
                     return fail('400 Bad Request',str(exc))
@@ -506,7 +550,7 @@ class App:
                 if u['role']=='reader':
                     name=esc(u['username']);action='disable' if u['active'] else 'enable'
                     body+='<form class="inline" method="post" action="/admin/change">'+csrf+'<input type="hidden" name="username" value="'+name+'"><button class="subtle" name="action" value="'+action+'">'+action.title()+'</button></form><form class="row" method="post" action="/admin/change">'+csrf+'<input type="hidden" name="username" value="'+name+'"><input type="password" name="password" required minlength="6" maxlength="128" autocomplete="new-password" placeholder="New password" aria-label="New password for '+name+'"><button name="action" value="reset">Reset password</button></form>'
-            body+='</section><section class="panel"><h2>Login activity</h2><p class="muted">Successful sign-ins. IP regions are approximate; unknown if not verified. Retention: 90 days.</p>'+table(['Username','Time (UTC)','IP address','Region'],[[r['username'],stamp(r['at']),r['ip'],r['region']] for r in logs])+'<p class="muted">Proxy trust: '+('Configured; requires verified ingress' if self.trusted else 'Not configured; internal proxy addresses are not visitor IPs')+'. Region database: '+('Configured; lookups may be unavailable' if self.geo_db else 'Not configured')+'.</p></section>'
+            body+='</section><section class="panel"><h2>Login activity</h2><p class="muted">Successful sign-ins. IP regions are approximate; unknown if not verified. Retention: 90 days.</p>'+table(['Username','Time (UTC)','IP address','Region'],[[r['username'],stamp(r['at']),r['ip'],r['region']] for r in logs])+'<p class="muted">Proxy trust: '+('Verified Render edge mode' if self.edge_verified else 'Configured; requires verified ingress' if self.trusted else 'Not configured; internal proxy addresses are not visitor IPs')+'. Region database: '+('Ready' if self.geo_db and os.path.isfile(self.geo_db) else 'Configured; not ready' if self.geo_db else 'Not configured')+'.</p>'+('<p class="muted"><a href="https://db-ip.com">IP Geolocation by DB-IP</a></p>' if self.geo_db and 'rankfolio-dbip-city-lite' in self.geo_db else '')+'</section>'
             return reply('200 OK',page(body,session,'admin'))
         return fail('404 Not Found','Page not found')
 
