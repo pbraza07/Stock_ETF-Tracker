@@ -154,13 +154,21 @@ const dayFmt=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/New_York',year:'
 const exitDay=r=>dayFmt.format(new Date(r.exitFill));
 const cache=new Map(),pendingCache=new Map(),limited=new Set();
 let recentPending=[],exportRows=[],exportBasis='gross',exportURL=null;
-let firstMonth='',lastMonth='',recent=[],orderIndex=5,direction=-1,loading=false,lastCheck=0;
+let firstMonth='',lastMonth='',recent=[],orderIndex=6,direction=-1,loading=false,lastCheck=0;
 const headers=[...element('completed').closest('table').querySelectorAll('th')];
 const collator=new Intl.Collator('en',{numeric:true});
 const returnPct=r=>Number.isFinite(r.net)?r.netPct:r.grossPct;
 const returnLabel=r=>Number.isFinite(returnPct(r))?percent.format(returnPct(r)/100)+(Number.isFinite(r.net)?' net':' gross'):'—';
 const pnlClass=v=>Number.isFinite(v)?v>0?'pnl-gain':v<0?'pnl-loss':'':'';
-const byTrade=r=>[r.symbol+' '+r.strategy,r.net??r.gross,returnPct(r)??NaN,Date.parse(r.entryFill),Date.parse(r.targetFill),Date.parse(r.exitFill),r.shares,r.entryPrice,r.exitPrice,r.gross,r.buyIds.join(),r.sellIds.join()][orderIndex];
+const capitalValue=(r,basis)=>{const v=r[basis==='net'?'netCost':'grossCost'];return Number.isFinite(v)&&v>0?v:null};
+const capitalLabel=(r,basis)=>{const v=capitalValue(r,basis);return v===null?'—':fmtUSD.format(v)+' '+basis};
+const sumCapital=(rows,basis)=>{
+ if(!rows.length)return 0;
+ const amounts=rows.map(r=>capitalValue(r,basis));
+ return amounts.some(v=>v===null)?null:amounts.reduce((n,v)=>n+Math.round(v*100),0)/100;
+};
+const capitalTotalLabel=v=>v===null?'Unavailable':fmtUSD.format(v);
+const byTrade=r=>[r.symbol+' '+r.strategy,r.net??r.gross,returnPct(r)??NaN,capitalValue(r,Number.isFinite(r.net)?'net':'gross')??NaN,Date.parse(r.entryFill),Date.parse(r.targetFill),Date.parse(r.exitFill),r.shares,r.entryPrice,r.exitPrice,r.gross,r.buyIds.join(),r.sellIds.join()][orderIndex];
 function sortTrades(a,b){
  const x=byTrade(a),y=byTrade(b);
  if(Number.isNaN(x)||Number.isNaN(y))return Number(Number.isNaN(x))-Number(Number.isNaN(y));
@@ -187,28 +195,37 @@ function periodList(){
  }
  return out;
 }
-function drawBars(rows,basis){
- const amounts=new Map(),period=groupPick.value;
+function groupCapital(rows,basis,period){
+ const grouped=new Map();
  for(const r of rows){
    const key=bucketKey(exitDay(r),period);
-   amounts.set(key,(amounts.get(key)||0)+Math.round(100*r[basis]));
+   if(!grouped.has(key))grouped.set(key,[]);
+   grouped.get(key).push(r);
  }
+ return [...grouped].sort(([a],[b])=>a.localeCompare(b)).map(([key,trades])=>({
+   key,count:trades.length,cents:trades.reduce((n,r)=>n+Math.round(r[basis]*100),0),capital:sumCapital(trades,basis)
+ }));
+}
+function drawBars(rows,basis){
+ const period=groupPick.value,groups=groupCapital(rows,basis,period);
  element('chart-title').textContent=groupPick.selectedOptions[0].text+' realized P/L · '+basis+(period==='week'?' · Monday start':'');
  const chart=element('bars'),left=chart.scrollLeft;
  chart.replaceChildren();
- const max=Math.max(1,...Array.from(amounts.values(),Math.abs));
- for(const [key,cents] of [...amounts].sort(([a],[b])=>a.localeCompare(b))){
-   const btn=document.createElement('button'),plot=document.createElement('span'),bar=document.createElement('i');
+ const max=Math.max(1,...groups.map(g=>Math.abs(g.cents)));
+ for(const {key,cents,capital,count} of groups){
+   const btn=document.createElement('button'),plot=document.createElement('span'),bar=document.createElement('i'),invested=document.createElement('span');
    plot.className='plot';bar.className=cents<0?'loss':'';
    bar.style.height=(Math.abs(cents)/max*47)+'%';
    plot.append(bar);
-   const label=fmtUSD.format(cents/100);
-   btn.append(label,plot,key);btn.title=key+' · '+label;
-   btn.onclick=()=>{element('bucket').textContent=(period==='week'?'Week starting ':'')+btn.title+' · '+rows.filter(r=>bucketKey(exitDay(r),period)===key).length+' trades'};
+   const label=fmtUSD.format(cents/100),capitalText='Capital: '+capitalTotalLabel(capital);
+   invested.className='capital-label';invested.textContent=capitalText;
+   btn.append(label,plot,key,invested);btn.title=key+' · P/L '+label+' · '+capitalText;
+   btn.onclick=()=>{element('bucket').textContent=(period==='week'?'Week starting ':'')+btn.title+' · '+count+' trades'};
    chart.append(btn);
  }
- if(!amounts.size)chart.textContent='No completed trades to chart.';
+ if(!groups.length)chart.textContent='No completed trades to chart.';
  chart.scrollLeft=left;
+ fill('period-capital-rows',groups.map(g=>[g.key,g.count,capitalTotalLabel(g.capital),fmtUSD.format(g.cents/100)]),'No matched trades for this selection.',4,(i,j)=>j===3?pnlClass(groups[i].cents):'');
 }
 function statement(){
  const periods=periodList(),wanted=new Set(periods);
@@ -236,20 +253,20 @@ function statement(){
  element('reconcile').textContent=pending.size?Array.from(pending.values()).map(p=>p.symbol+': '+p.reason).join(' | '):'No unmatched linked entries reported for this view.';
 
  const box=element('metrics');box.replaceChildren();
- for(const [title,val] of [['Completed',done.length],['Winning trades',cents.filter(c=>c>0).length],['Losing trades',cents.filter(c=>c<0).length],['Realized '+basis,fmtUSD.format(total)]]){
+ for(const [title,val] of [['Completed',done.length],['Winning trades',cents.filter(c=>c>0).length],['Losing trades',cents.filter(c=>c<0).length],['Realized '+basis,fmtUSD.format(total)],['Capital invested · '+basis,capitalTotalLabel(sumCapital(done,basis))]]){
    const item=document.createElement('div'),big=document.createElement('strong');
    big.textContent=val;item.append(title,big);box.append(item);
  }
- element('completed-total').textContent=basis==='gross'?'Some fees are unverified. Summary and chart use gross P/L for every trade.':'';
+ element('completed-total').textContent=basis==='gross'?'Some fees are unverified. Summary and chart use gross P/L and gross buy cost for every trade.':'';
  headers.forEach((h,i)=>{
    if(i===orderIndex)h.setAttribute('aria-sort',direction===1?'ascending':'descending');else h.removeAttribute('aria-sort');
    h.firstChild.textContent=h.dataset.label+(i===orderIndex?(direction===1?' ↑':' ↓'):' ↕');
  });
  drawBars(done,basis);
- fill('completed',done.map(r=>[r.symbol+' · '+(r.strategy||'Unknown')+(r.reconciledManual?' · Reconciled':''),profit(r),returnLabel(r),tradeTime(r.entryFill),
+ fill('completed',done.map(r=>[r.symbol+' · '+(r.strategy||'Unknown')+(r.reconciledManual?' · Reconciled':''),profit(r),returnLabel(r),capitalLabel(r,Number.isFinite(r.net)?'net':'gross'),tradeTime(r.entryFill),
     tradeTime(r.targetFill),tradeTime(r.exitFill),r.shares,dollars(r.entryPrice),dollars(r.exitPrice),
-    dollars(r.gross),r.buyIds.join(', '),r.sellIds.join(', ')]),'No matched trades for this selection.',12,
-    (i,j)=>j===1?pnlClass(done[i].net??done[i].gross):j===2?pnlClass(returnPct(done[i])):j===9?pnlClass(done[i].gross):'');
+    dollars(r.gross),r.buyIds.join(', '),r.sellIds.join(', ')]),'No matched trades for this selection.',13,
+    (i,j)=>j===1?pnlClass(done[i].net??done[i].gross):j===2?pnlClass(returnPct(done[i])):j===10?pnlClass(done[i].gross):'');
 }
 async function requestMonth(key){
  const res=await fetch('/api/schwab/live-data/statement?month='+key,{cache:'no-store',signal:AbortSignal.timeout(90000)});
@@ -307,32 +324,44 @@ function makeStatementPDF(rows,basis,range,period,coverage){
  function footer(){text(28,17,'RankFolio activity report - not an official brokerage or tax statement. Times Eastern.',8);text(704,17,'Page '+(pages.length+1),8);}
  const total=rows.reduce((a,r)=>a+Math.round(100*r[basis]),0)/100;
  page();line(rows.length+' completed | '+rows.filter(r=>r[basis]>0).length+' wins | '+rows.filter(r=>r[basis]<0).length+' losses | Realized '+basis+' P/L: '+fmt(total));
+ line('Capital invested ('+basis+'): '+capitalTotalLabel(sumCapital(rows,basis))+' | Completed trades grouped by final exit.');
+ line('Reused capital counts per completed trade; not peak exposure or account equity.');
  line(coverage.slice(0,120));if(coverage.length>120)line(coverage.slice(120,240));
  line('Net uses verified Schwab transactions; gross excludes fees. Manual reconciliation is labeled.');
  const amounts=new Map();
  for(const r of rows){const k=bucketKey(exitDay(r),period);amounts.set(k,(amounts.get(k)||0)+Math.round(100*r[basis]));}
- const entries=[...amounts].sort(([a],[b])=>a.localeCompare(b));
- const max=Math.max(1,...entries.map(([,v])=>Math.abs(v)));
- for(let off=0;off<entries.length;off+=12){
+ const chartEntries=[...amounts].sort(([a],[b])=>a.localeCompare(b));
+ const max=Math.max(1,...chartEntries.map(([,v])=>Math.abs(v)));
+ for(let off=0;off<chartEntries.length;off+=12){
    if(y<165){footer();page();}
    text(28,y,period.toUpperCase()+' REALIZED '+basis.toUpperCase()+' P/L',10,true);y-=22;
    const baseline=y-44;
    rect(28,baseline,736,1,'0.65 0.72 0.75');
-   entries.slice(off,off+12).forEach(([k,v],i)=>{
+   chartEntries.slice(off,off+12).forEach(([k,v],i)=>{
     const x=34+i*61,height=Math.max(1,Math.abs(v)/max*36);
     rect(x+12,v<0?baseline-height:baseline,27,height,v<0?'0.75 0.19 0.24':'0.05 0.56 0.38');
     text(x,baseline+44,fmt(v/100),7,true);text(x,baseline-49,k,6.5);
    });y=baseline-70;
  }
- function headers(){rect(28,y-6,736,20,'0.87 0.93 0.93');['Stock / strategy','Entry ET','Target ET','Exit ET','Qty','Buy / sell avg','P/L ('+basis+')','P/L %'].forEach((v,i)=>text([32,125,235,345,455,500,624,704][i],y,v,8,true));y-=23;}
+ const entries=groupCapital(rows,basis,period);
+ for(let off=0;off<entries.length;off+=12){
+   if(y<210){footer();page();}
+   text(28,y,period.toUpperCase()+' REALIZED '+basis.toUpperCase()+' P/L AND CAPITAL INVESTED',10,true);y-=21;
+   const chunk=entries.slice(off,off+12);
+   for(const g of chunk){
+     if(y<60){footer();page();}
+     text(32,y,g.key,8,true);text(154,y,g.count+' trades',8);text(250,y,'Capital: '+capitalTotalLabel(g.capital),9);text(500,y,'P/L: '+fmt(g.cents/100),9,true);y-=15;
+   }y-=10;
+ }
+ function headers(){rect(28,y-6,736,20,'0.87 0.93 0.93');['Stock / strategy','Entry ET','Target ET','Exit ET','Qty','Capital invested','P/L ('+basis+')','P/L %'].forEach((v,i)=>text([32,125,235,345,455,500,624,704][i],y,v,8,true));y-=23;}
  if(y<80){footer();page();}headers();
  rows.forEach((r,i)=>{
    if(y<54){footer();page();headers();}
    if(i%2===0)rect(28,y-8,736,29,'0.96 0.97 0.97');
    const pct=basis==='net'?r.netPct:r.grossPct;
-   const v=[r.symbol+' / '+(r.strategy||'?')+(r.reconciledManual?' *':''),dt(r.entryFill),dt(r.targetFill),dt(r.exitFill),r.shares,fmt(r.entryPrice)+' / '+fmt(r.exitPrice),fmt(r[basis]),Number.isFinite(pct)?pct.toFixed(2)+'%':'n/a'];
+   const v=[r.symbol+' / '+(r.strategy||'?')+(r.reconciledManual?' *':''),dt(r.entryFill),dt(r.targetFill),dt(r.exitFill),r.shares,capitalTotalLabel(capitalValue(r,basis)),fmt(r[basis]),Number.isFinite(pct)?pct.toFixed(2)+'%':'n/a'];
    v.forEach((item,j)=>text([32,125,235,345,455,500,624,704][j],y,item,8,j>=6,j>=6?(r[basis]<0?'0.72 0.12 0.16':'0.03 0.45 0.26'):undefined));
-   text(32,y-12,'Buy: '+r.buyIds.join(', ')+'   Sell: '+r.sellIds.join(', ')+(r.reconciledManual?'  * Reconciled manual exit':''),7);y-=31;
+   text(32,y-12,'Buy avg: '+fmt(r.entryPrice)+' | Sell avg: '+fmt(r.exitPrice)+'  | Buy: '+r.buyIds.join(', ')+'   Sell: '+r.sellIds.join(', ')+(r.reconciledManual?'  * Reconciled manual exit':''),7);y-=31;
  });
  footer();pages.push(cmd.join('\n'));
  const objects=['<< /Type /Catalog /Pages 2 0 R >>','', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>'],kids=[];
