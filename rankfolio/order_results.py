@@ -103,6 +103,7 @@ def summarize(group,tx):
         net=net_cost=None
     details=dict(entryFill=entry,targetFill=min(targets,key=stamp) if targets else None,
                  exitFill=closed,gross=dollars(gross),net=dollars(net) if net is not None else None,
+                 grossCost=dollars(cost),netCost=dollars(net_cost) if net_cost is not None and net_cost>0 else None,
                  grossPct=float(100*gross/cost) if cost>0 else None,
                  netPct=float(100*net/net_cost) if net_cost is not None and net_cost>0 else None)
     for o in active:o.update(details)
