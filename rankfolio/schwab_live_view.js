@@ -195,6 +195,22 @@ function periodList(){
  }
  return out;
 }
+// Weighted return on matched purchase cost, in percent (not average trade return).
+const periodReturn=(cents,capital)=>Number.isFinite(cents)&&Number.isFinite(capital)&&capital>0?cents/capital:null;
+const periodReturnLabel=v=>Number.isFinite(v)?(v>0?'+':'')+v.toFixed(2)+'%':'—';
+function summarizeCapital(trades,basis){
+ const cents=trades.reduce((n,r)=>n+Math.round(r[basis]*100),0),capital=sumCapital(trades,basis);
+ return {count:trades.length,cents,capital,pct:periodReturn(cents,capital)};
+}
+function groupStocks(trades,basis){
+ const stocks=new Map();
+ for(const r of trades){
+   const symbol=r.symbol||'Unknown';
+   if(!stocks.has(symbol))stocks.set(symbol,[]);
+   stocks.get(symbol).push(r);
+ }
+ return [...stocks].sort(([a],[b])=>a.localeCompare(b)).map(([symbol,items])=>({symbol,...summarizeCapital(items,basis)}));
+}
 function groupCapital(rows,basis,period){
  const grouped=new Map();
  for(const r of rows){
@@ -203,8 +219,46 @@ function groupCapital(rows,basis,period){
    grouped.get(key).push(r);
  }
  return [...grouped].sort(([a],[b])=>a.localeCompare(b)).map(([key,trades])=>({
-   key,count:trades.length,cents:trades.reduce((n,r)=>n+Math.round(r[basis]*100),0),capital:sumCapital(trades,basis)
+   key,...summarizeCapital(trades,basis),stocks:groupStocks(trades,basis)
  }));
+}
+const expandedPeriods=new Set();
+let expansionScope='';
+function renderPeriodTable(groups,basis,period){
+ const scope=[period,yearPick.value,monthPick.value,basis].join('|');
+ if(scope!==expansionScope){expandedPeriods.clear();expansionScope=scope;}
+ const body=element('period-capital-rows'),focus=document.activeElement?.dataset?.periodKey;
+ element('period-pct-heading').textContent=basis==='net'?'Net %':'Gross %';
+ const output=document.createDocumentFragment();
+ if(!groups.length){
+   const row=output.appendChild(document.createElement('tr')),cell=row.insertCell();
+   cell.colSpan=6;cell.textContent='No matched trades for this selection.';
+ }
+ for(const [i,g] of groups.entries()){
+   const row=output.appendChild(document.createElement('tr'));
+   row.className='period-summary';
+   const values=[g.key,g.count,capitalTotalLabel(g.capital),fmtUSD.format(g.cents/100),periodReturnLabel(g.pct)];
+   values.forEach((v,j)=>{const c=row.insertCell();c.textContent=v;if(j===3)c.className=pnlClass(g.cents);if(j===4)c.className=pnlClass(g.pct);});
+   const button=row.insertCell().appendChild(document.createElement('button'));
+   button.type='button';button.className='period-stocks-button';button.dataset.periodKey=g.key;
+   const details=output.appendChild(document.createElement('tr'));details.className='period-stock-detail';details.id='period-stock-detail-'+i;
+   const cell=details.insertCell();cell.colSpan=6;
+   const heading=document.createElement('div');heading.className='period-stock-heading';heading.textContent=g.key+' · '+g.stocks.length+' stocks';cell.append(heading);
+   const list=document.createElement('div');list.className='period-stock-list';cell.append(list);
+   for(const stock of g.stocks){
+     const item=document.createElement('div');item.className='period-stock-item';
+     const name=document.createElement('strong');name.textContent=stock.symbol;item.append(name);
+     for(const [label,value,style] of [['Trades',stock.count,''],['Capital',capitalTotalLabel(stock.capital),''],['P/L',fmtUSD.format(stock.cents/100),pnlClass(stock.cents)],[basis==='net'?'Net %':'Gross %',periodReturnLabel(stock.pct),pnlClass(stock.pct)]]){
+       const detail=document.createElement('span'),caption=document.createElement('small'),amount=document.createElement('strong');
+       caption.textContent=label;amount.textContent=value;amount.className=style;detail.append(caption,amount);item.append(detail);
+     }
+     list.append(item);
+   }
+   const sync=()=>{const open=expandedPeriods.has(g.key);details.hidden=!open;button.textContent=open?'Hide stocks':'View stocks ('+g.stocks.length+')';button.setAttribute('aria-expanded',String(open));button.setAttribute('aria-label',(open?'Hide':'View')+' stocks for '+g.key);};
+   button.setAttribute('aria-controls',details.id);button.onclick=()=>{if(expandedPeriods.has(g.key))expandedPeriods.delete(g.key);else expandedPeriods.add(g.key);sync();};sync();
+ }
+ body.replaceChildren(output);
+ if(focus)Array.from(body.querySelectorAll('button')).find(b=>b.dataset.periodKey===focus)?.focus({preventScroll:true});
 }
 function drawBars(rows,basis){
  const period=groupPick.value,groups=groupCapital(rows,basis,period);
@@ -225,7 +279,7 @@ function drawBars(rows,basis){
  }
  if(!groups.length)chart.textContent='No completed trades to chart.';
  chart.scrollLeft=left;
- fill('period-capital-rows',groups.map(g=>[g.key,g.count,capitalTotalLabel(g.capital),fmtUSD.format(g.cents/100)]),'No matched trades for this selection.',4,(i,j)=>j===3?pnlClass(groups[i].cents):'');
+ renderPeriodTable(groups,basis,period);
 }
 function statement(){
  const periods=periodList(),wanted=new Set(periods);
@@ -350,7 +404,7 @@ function makeStatementPDF(rows,basis,range,period,coverage){
    const chunk=entries.slice(off,off+12);
    for(const g of chunk){
      if(y<60){footer();page();}
-     text(32,y,g.key,8,true);text(154,y,g.count+' trades',8);text(250,y,'Capital: '+capitalTotalLabel(g.capital),9);text(500,y,'P/L: '+fmt(g.cents/100),9,true);y-=15;
+     text(32,y,g.key,8,true);text(154,y,g.count+' trades',8);text(250,y,'Capital: '+capitalTotalLabel(g.capital),9);text(500,y,'P/L: '+fmt(g.cents/100),9,true);text(650,y,(basis==='net'?'Net %: ':'Gross %: ')+periodReturnLabel(g.pct),9,true);y-=15;
    }y-=10;
  }
  function headers(){rect(28,y-6,736,20,'0.87 0.93 0.93');['Stock / strategy','Entry ET','Target ET','Exit ET','Qty','Capital invested','P/L ('+basis+')','P/L %'].forEach((v,i)=>text([32,125,235,345,455,500,624,704][i],y,v,8,true));y-=23;}
