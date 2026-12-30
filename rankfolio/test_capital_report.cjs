@@ -1,0 +1,28 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const js=fs.readFileSync(__dirname+'/schwab_live_view.js','utf8');
+const html=fs.readFileSync(__dirname+'/schwab_live_view.html','utf8');
+const slice=(start,end)=>js.slice(js.indexOf(start),js.indexOf(end,js.indexOf(start)));
+const env={console,TextEncoder,Intl,Date};
+vm.createContext(env);
+vm.runInContext(slice('const fmtUSD=','let recentPending=')+slice('const capitalValue=','const byTrade=')+slice('function bucketKey','function periodList')+slice('function groupCapital','function drawBars')+slice('function makeStatementPDF','element(\'export\').onclick')+`
+globalThis.api={capitalValue,capitalLabel,sumCapital,groupCapital,makeStatementPDF};
+`,env);
+const {capitalValue,capitalLabel,sumCapital,groupCapital,makeStatementPDF}=env.api;
+const base={symbol:'ABC',strategy:'V2',shares:1,entryPrice:100,exitPrice:101,entryFill:'2026-12-18T16:00:00Z',targetFill:null,buyIds:['1'],sellIds:['2'],gross:1,net:.89,grossCost:100,netCost:100.10,grossPct:1,netPct:.889};
+const rows=[{...base,exitFill:'2026-12-22T16:00:00Z'},{...base,exitFill:'2026-12-23T02:00:00Z',gross:-2,net:-2.1,grossCost:200,netCost:200.02},{...base,exitFill:'2026-12-28T16:00:00Z',grossCost:300,netCost:300.03}];
+assert.equal(sumCapital(rows,'net'),600.15);
+assert.equal(sumCapital(rows,'gross'),600);
+assert.equal(sumCapital([],'gross'),0);
+assert.equal(sumCapital([...rows,{grossCost:1,net:1}],'net'),null);
+assert.equal(capitalValue({...base,netCost:null},'net'),null);
+assert.equal(capitalLabel(base,'net'),'$100.10 net');
+const day=groupCapital(rows,'net','day');
+assert.equal(day.length,2);assert.equal(day[0].key,'2026-12-22');assert.equal(day[0].count,2);assert.equal(day[0].capital,300.12);assert.equal(day[0].cents,-121);
+const week=groupCapital(rows,'gross','week');
+assert.equal(week.length,2);assert.equal(week[0].key,'2026-12-21');assert.equal(week[0].capital,300);
+assert.equal(groupCapital(rows,'gross','month')[0].capital,600);
+assert.equal(groupCapital(rows,'net','year')[0].capital,600.15);
+const pdf=Buffer.from(makeStatementPDF(rows,'net','All months','week','Available history')).toString('ascii');
+assert(pdf.startsWith('%PDF-1.4'));assert(pdf.includes('Capital invested'));assert(pdf.includes('$600.15'));assert(pdf.includes('$300.12'));assert(pdf.includes('WEEK REALIZED NET P/L'));assert(pdf.includes('$100.10'));
+assert(html.includes('id="period-capital-rows"'));assert(html.includes('<th scope="col">Capital invested</th>'));assert(js.includes("['Capital invested · '+basis"));assert(js.includes("'No matched trades for this selection.',13,"));
+console.log('Capital report tests passed: gross/net, unknown cost, ET day, Monday week, month, year, chart/PDF and columns.');
