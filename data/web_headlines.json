@@ -1,39 +1,51 @@
 {
   "Yahoo Finance": {
-    "checked": "2026-12-31T16:33:02+00:00",
-    "status": "No readable headlines",
+    "checked": "2026-12-31T22:43:30+00:00",
+    "status": "Available",
     "rows": [
       {
-        "title": "Only Child Challenged Her Father’s Will in Court. Then Her Lawyer Delivered a $750 Check a Week Late, and She Lost Her Share of His Estate",
-        "url": "https://www.yahoo.com/news/us/articles/only-child-challenged-her-father-214723487.html"
-      },
-      {
-        "title": "Adam Schiff Wants Democrats to Take ‘Big Swings’ on Healthcare: Medicare for All, Lower Eligibility Age and More",
-        "url": "https://www.yahoo.com/news/politics/articles/adam-schiff-wants-democrats-big-213005410.html"
-      },
-      {
-        "title": "Medicaid Cuts Retroactive Nursing Home Coverage in 2027",
-        "url": "https://www.yahoo.com/news/politics/articles/medicaid-cuts-retroactive-nursing-home-210023267.html"
+        "title": "’What Do They Know That We Don’t?’: Bernie Sanders Sounds Alarm Over Sam Altman’s Reported Doomsday Preparations That Include Guns, Gold and Gas Masks",
+        "url": "https://www.yahoo.com/news/politics/articles/know-don-t-bernie-sanders-213005698.html"
       }
     ],
-    "collected": "2026-12-31T00:31:34+00:00"
+    "collected": "2026-12-31T22:43:30+00:00"
   },
   "MarketWatch": {
-    "checked": "2026-12-31T16:33:02+00:00",
+    "checked": "2026-12-31T22:43:30+00:00",
     "status": "HTTP 401",
     "rows": [],
     "collected": null
   },
   "Google Finance": {
-    "checked": "2026-12-31T16:33:02+00:00",
+    "checked": "2026-12-31T22:43:30+00:00",
     "status": "No readable headlines",
     "rows": [],
     "collected": null
   },
   "StockAnalysis.com": {
-    "checked": "2026-12-31T16:33:02+00:00",
+    "checked": "2026-12-31T22:43:30+00:00",
     "status": "Available",
     "rows": [
+      {
+        "title": "S&P 500 ends 2026 up 6.1% in weakest year since 2022 after fourth straight daily loss",
+        "url": "https://stockanalysis.com/news/sp-500-ends-2026-weakest-year-since-2022/"
+      },
+      {
+        "title": "Anthropic falls 5.7%, researcher says Claude Desktop sent private chat titles to fraud firm Sift",
+        "url": "https://stockanalysis.com/news/anthropic-claude-desktop-sift-chat-titles/"
+      },
+      {
+        "title": "Dollar hits highest since March 2025 as oil surge lifts Fed hike bets, heads for best year in over a decade",
+        "url": "https://stockanalysis.com/news/dollar-highest-since-march-2025/"
+      },
+      {
+        "title": "California's under-16 feed and autoplay ban to take effect Friday after judge rejects Meta, Google and TikTok",
+        "url": "https://stockanalysis.com/news/judge-refuses-block-california-ab-1709/"
+      },
+      {
+        "title": "30-year mortgage rate rises from 7.21% to 7.25%, ends 2026 at six-week high",
+        "url": "https://stockanalysis.com/news/mortgage-rates-rise-fifth-week-december-2026/"
+      },
       {
         "title": "S&P 500 enters last session of 2026 up 7.1%, set for weakest year since 2022",
         "url": "https://stockanalysis.com/news/sp-500-smallest-annual-gain-since-2022/"
@@ -113,32 +125,12 @@
       {
         "title": "SK Hynix to buy €6.5B of ASML chipmaking machines for memory production",
         "url": "https://stockanalysis.com/news/sk-hynix-asml-duv-scanner-order/"
-      },
-      {
-        "title": "Oracle's $15.7B mystery lender is Broadcom, not Nvidia, new report suggests",
-        "url": "https://stockanalysis.com/news/oracle-broadcom-loan-openai-jalapeno-chips/"
-      },
-      {
-        "title": "SEC questioned Anthropic's compute deals in all six comment letters before its IPO",
-        "url": "https://stockanalysis.com/news/anthropic-sec-letters-compute-deals/"
-      },
-      {
-        "title": "S&P 500 and Dow hit death crosses as 50-day averages sink below 200-day",
-        "url": "https://stockanalysis.com/news/sp-500-dow-death-crosses-first-since-april-2025/"
-      },
-      {
-        "title": "Amodei, Altman, Musk, Zuckerberg and Pichai to testify at February 9 House AI hearing",
-        "url": "https://stockanalysis.com/news/house-hearing-ai-ceos-amodei-altman-musk-february/"
-      },
-      {
-        "title": "Google says attacker stole code from two Gemini AI models over Christmas",
-        "url": "https://stockanalysis.com/news/google-gemini-model-code-stolen-breach/"
       }
     ],
-    "collected": "2026-12-31T16:33:02+00:00"
+    "collected": "2026-12-31T22:43:30+00:00"
   },
   "MarketBeat": {
-    "checked": "2026-12-31T16:33:02+00:00",
+    "checked": "2026-12-31T22:43:30+00:00",
     "status": "HTTP 403",
     "rows": [
       {
@@ -245,7 +237,7 @@
     "collected": "2026-11-19T21:06:46+00:00"
   },
   "The Motley Fool": {
-    "checked": "2026-12-31T16:33:02+00:00",
+    "checked": "2026-12-31T22:43:30+00:00",
     "status": "Available",
     "rows": [
       {
@@ -257,99 +249,187 @@
         "url": "https://www.fool.com/investing/2026/12/31/snap-to-pay-up-to-usd500-million-to-settle-lawsuit-over-young-users/"
       },
       {
-        "title": "My Top 3 Under-the-Radar AI Stocks for 2027 Cerebras, SentinelOne, and GitLab are three under-the-radar stocks that could have big years in 2027.",
-        "url": "https://www.fool.com/investing/2026/12/31/my-top-3-under-the-radar-ai-stocks-for-2027/"
+        "title": "3 Tech Giants to Buy in January and Hold for 20 Years Tech stocks have pulled back in recent months, giving long-term investors a chance to buy them at more attractive prices.",
+        "url": "https://www.fool.com/investing/2026/12/31/3-tech-giants-to-buy-in-january-and-hold-for-20-years/"
       },
       {
-        "title": "Is Nvidia Stock a Buy Below $145? Not while Jensen Huang is at the helm.",
-        "url": "https://www.fool.com/investing/2026/12/31/is-nvidia-stock-a-buy-below-145/"
+        "title": "Prediction: A $10,000 Investment in Nvidia on the First Trading Day of 2027 Will Be Worth This Much by Year's End The stock has experienced massive volatility as it closes out 2026 but is expected to see strong earnings growth in the year ahead.",
+        "url": "https://www.fool.com/investing/2026/12/31/prediction-a-usd10-000-investment-in-nvidia-on-the-first-trading-day-of-2027-will-be-worth-this-much-by-year-s-end/"
       },
       {
-        "title": "Beyond SpaceX. This Space Stock Is Building a Space Empire of Its Own. Rocket Lab's latest acquisition makes it a much more formidable player in the rapidly growing space economy.",
-        "url": "https://www.fool.com/investing/2026/12/31/beyond-spacex-this-space-stock-is-building-a-space-empire-of-its-own/"
+        "title": "Stock Market Today, Dec. 31: Nvidia Ends 2026 Down Amid AI Chip Probe Fallout Today, Dec. 31, 2026, Nvidia shares slid as investors weighed semiconductor chip export-compliance scrutiny.",
+        "url": "https://www.fool.com/coverage/stock-market-today/2026/12/31/stock-market-today-dec-31-nvidia-ends-2026-down-amid-ai-chip-probe-fallout/"
       },
       {
-        "title": "Is Joby Aviation a Millionaire-Maker Stock? Here's My Honest Answer. The secret to Joby’s success may lie in a lesson Southwest Airlines learned more than 50 years ago.",
-        "url": "https://www.fool.com/investing/2026/12/31/is-joby-aviation-a-millionaire-maker-stock-here-s-my-honest-answer/"
+        "title": "MercadoLibre vs. Shopify: Which Stock Is a Better Buy for 2027? MercadoLibre posted about $38.5 billion in revenue over the 12 months ended Sept. 30, 2026, while Shopify reported about $14.2 billion over the same span.",
+        "url": "https://www.fool.com/coverage/better-buy/2026/12/31/mercadolibre-vs-shopify-which-stock-is-a-better-buy-for-2027/"
       },
       {
-        "title": "Honeywell Technologies vs. Vertiv: Which Industrial Tech Stock Is a Better Buy for 2027? Honeywell Technologies' revenue was just about $20 billion for fiscal 2025, while Vertiv's rose about 28% to $10.2 billion.",
-        "url": "https://www.fool.com/coverage/better-buy/2026/12/31/honeywell-technologies-vs-vertiv-which-industrial-tech-stock-is-a-better-buy-for-2027/"
+        "title": "Crypto Market Today, Dec. 31: Bitcoin's Rally Fizzles as Prices Slip Below $50,000. Can Crypto Rebound in 2027? Bitcoin's latest pullback caps a difficult year for cryptocurrencies, with monetary policy, institutional demand, and emerging security risks shaping the outlook for 2027.",
+        "url": "https://www.fool.com/coverage/stock-market-today/2026/12/31/crypto-market-today-dec-31-bitcoin-s-rally-fizzles-as-prices-slip-below-usd50-000-can-crypto-rebound-in-2027/"
       },
       {
-        "title": "Lucid Is Down More Than 99% From Its High. Is It Time to Sound the Alarm? Here’s what investors need to see before betting on a turnaround for Lucid Group.",
-        "url": "https://www.fool.com/investing/2026/12/31/lucid-is-down-more-than-99-from-its-high-is-it-time-to-sound-the-alarm/"
+        "title": "Stock Market Today, Dec. 31: BlackBerry Stock Slips Today After a 12% Surge. Can Its Massive 2026 Rally Continue? BlackBerry's latest pullback follows a sharp surge and extraordinary annual gains, leaving investors to assess whether improving business fundamentals can support further upside.",
+        "url": "https://www.fool.com/coverage/stock-market-today/2026/12/31/stock-market-today-dec-31-blackberry-stock-slips-today-after-a-12-surge-can-its-massive-2026-rally-continue/"
       },
       {
-        "title": "Anthropic Soared to Close 2026. Can It Continue in 2027? Anthropic has exploded higher to end 2026. I think 2027 will be just as good.",
-        "url": "https://www.fool.com/investing/2026/12/31/anthropic-soared-to-close-2026-can-it-continue-in-2027/"
+        "title": "Stock Market Today, Dec. 31: Dow, S&P 500, and Nasdaq Tumble as Oil Surges and Copper Tariffs Shake Wall Street on 2026's Final Trading Day A sharp rise in oil prices and renewed geopolitical uncertainty rattled markets, complicating the outlook for stocks heading into the new year.",
+        "url": "https://www.fool.com/coverage/stock-market-today/2026/12/31/stock-market-today-dec-31-dow-s-and-p-500-and-nasdaq-tumble-as-oil-surges-and-copper-tariffs-shake-wall-street-on-2026-s-final-trading-day/"
       },
       {
-        "title": "Qualcomm vs. Western Digital: Which Technology Stock Is a Better Buy for 2027? Western Digital's cloud end market accounted for about 89% of net revenue in its latest annual report.",
-        "url": "https://www.fool.com/coverage/better-buy/2026/12/31/qualcomm-vs-western-digital-which-technology-stock-is-a-better-buy-for-2027/"
+        "title": "Coupang vs. Uber Technologies: Which Stock Is a Better Buy for 2027? Coupang's revenue reached about $36.2 billion in the 12 months ended Sept. 30, 2026, while Uber Technologies posted GAAP net income of about $3.5 billion over the same period.",
+        "url": "https://www.fool.com/coverage/better-buy/2026/12/31/coupang-vs-uber-technologies-which-stock-is-a-better-buy-for-2027/"
       },
       {
-        "title": "Here's Why Sandisk Could Have the Most Upside of Any Stock in the Market in 2027 The memory and data storage product specialist delivered some of Wall Street's biggest gains this year, but next year could be even better.",
-        "url": "https://www.fool.com/investing/2026/12/31/here-s-why-sandisk-could-have-the-most-upside-of-any-stock-in-the-market-in-2027/"
+        "title": "Bitcoin Fell Below $50,000. I Still Think It Will Top $100K by the End of 2027. Longtime Bitcoin investors have seen this story before: a crash and then a spectacular recovery.",
+        "url": "https://www.fool.com/investing/2026/12/31/bitcoin-fell-below-usd50-000-i-still-think-it-will-top-usd100k-by-the-end-of-2027/"
+      },
+      {
+        "title": "Palantir Stock at a Record High: Strong Business, Steep Price A William Blair analyst says Palantir's Pentagon software program now brings in more than $1 billion a year. Here's how that compares with the business model surrounding it and the share price.",
+        "url": "https://www.fool.com/investing/2026/12/31/palantir-stock-at-a-record-high-strong-business-steep-price/"
       },
       {
         "title": "Prosper Junior Bakiny",
         "url": "https://www.fool.com/author/20111/"
       },
       {
-        "title": "Prediction: $1,000 Invested in CoreWeave Will Be Worth This Much by 2030 How much growth fuel does CoreWeave have left in the tank?",
-        "url": "https://www.fool.com/investing/2026/12/31/prediction-usd1-000-invested-in-coreweave-will-be-worth-this-much-by-2030/"
+        "title": "AMD vs. Intel: Here’s the 1 I’d Buy Heading Into 2027 AMD is beating Intel where it counts, and it is the cheaper stock, too.",
+        "url": "https://www.fool.com/investing/2026/12/31/amd-vs-intel-here-s-the-1-i-d-buy-heading-into-2027/"
       },
       {
-        "title": "Rivian Just Gave Investors 12,000 Reasons to Be Optimistic One of the biggest numbers from Rivian's Q3 was the sharp drop in cost of goods sold per vehicle -- this is a big deal.",
-        "url": "https://www.fool.com/investing/2026/12/31/rivian-just-gave-investors-12-000-reasons-to-be-optimistic/"
+        "title": "Advance Auto Parts vs. DoorDash: Which Stock Is a Better Buy for 2027? DoorDash connects over 56 million monthly active users, while about 50% of Advance Auto Parts' sales come from professional installers.",
+        "url": "https://www.fool.com/coverage/better-buy/2026/12/31/advance-auto-parts-vs-doordash-which-stock-is-a-better-buy-for-2027/"
       },
       {
-        "title": "Marvell Technology vs. SK Hynix: Which Tech Stock Is a Better Buy for 2027? SK Hynix reported nearly $202 billion in revenue for the 12 months ended Sept. 30, 2026, with a net margin of approximately 70%.",
-        "url": "https://www.fool.com/coverage/better-buy/2026/12/31/marvell-technology-vs-sk-hynix-which-tech-stock-is-a-better-buy-for-2027/"
+        "title": "Rocket Lab's Biggest Business Isn't Rockets For investors who are willing to look at the opportunity from a long-term perspective, I think the stock is well worth considering.",
+        "url": "https://www.fool.com/investing/2026/12/31/rocket-lab-s-biggest-business-isn-t-rockets/"
       },
       {
-        "title": "My Reckless Predictions: Starter Stocks 2027 A look at how a focus on cash flow and stability has played out across four annual rosters.",
-        "url": "https://www.fool.com/investing/2026/12/31/my-reckless-predictions-starter-stocks-2027/"
+        "title": "My Top 3 Dividend Stocks to Buy for 2027 and Hold Forever These Dividend Kings are built to reward patient investors for decades.",
+        "url": "https://www.fool.com/investing/2026/12/31/my-top-3-dividend-stocks-to-buy-for-2027-and-hold-forever/"
       },
       {
-        "title": "SoFi Stock Is Down More Than 50%. Here's the Price I'd Pay. SoFi's stock is getting much more interesting as its business continues to grow rapidly. However, I'm waiting for a more compelling entry point.",
-        "url": "https://www.fool.com/investing/2026/12/31/sofi-stock-is-down-more-than-50-here-s-the-price-i-d-pay/"
+        "title": "Airbnb vs. GameStop: Which Stock Is a Better Buy for 2027? Airbnb's revenue rose about 17% to approximately $13.9 billion over the past year, while GameStop's fell about 9% to about $3.5 billion over the trailing 12 months.",
+        "url": "https://www.fool.com/coverage/better-buy/2026/12/31/airbnb-vs-gamestop-which-stock-is-a-better-buy-for-2027/"
       },
       {
-        "title": "The 3 Consumer Stocks Wall Street Expects to Grow Earnings the Fastest in 2027 Revenue growth grabs the headlines, but these three consumer companies stand out for how quickly Wall Street expects their profits to grow in 2027.",
-        "url": "https://www.fool.com/investing/2026/12/31/the-3-consumer-stocks-wall-street-expects-to-grow-earnings-the-fastest-in-2027/"
+        "title": "Millions of Kids Just Got 2 Free Shares of SpaceX. Here's What Parents Should Do Next. A surprise stock gift could be most valuable as a nudge to start investing for the long haul.",
+        "url": "https://www.fool.com/investing/2026/12/31/millions-of-kids-just-got-2-free-shares-of-spacex-here-s-what-parents-should-do-next/"
       },
       {
-        "title": "Forget AI and Quantum Encryption Fears. This Crypto Investor Thinks Bitcoin Is Going to $150K. One Bitcoin investor believes this is a great entry point and that the cryptocurrency could more than triple from here.",
-        "url": "https://www.fool.com/investing/2026/12/31/forget-ai-and-quantum-encryption-fears-this-crypto-investor-thinks-bitcoin-is-going-to-150k/"
+        "title": "If Starship Launches Every 5 Days Like Morgan Stanley Predicts, Here's What a $10,000 Investment in SpaceX Could Be Worth by 2030 SpaceX's launch business isn't a big moneymaker, but it's still a crucial part of the company's long-term growth.",
+        "url": "https://www.fool.com/investing/2026/12/31/if-starship-launches-every-5-days-like-morgan-stanley-predicts-heres-what-a-10000-investment-in-spacex-could-be-worth-by-2030/"
       },
       {
-        "title": "Archer Aviation Stock Is Under $3. Is It a Bargain or a Trap? Archer is becoming more interesting, but not necessarily cheaper.",
-        "url": "https://www.fool.com/investing/2026/12/31/archer-aviation-stock-is-under-3-is-it-a-bargain-or-a-trap/"
+        "title": "These 2 Healthcare Giants Declared Dividend Raises in Time for 2027 Neither was a token or marginal hike.",
+        "url": "https://www.fool.com/investing/2026/12/31/these-2-healthcare-giants-declared-dividend-raises-in-time-for-2027/"
       },
       {
-        "title": "Wall Street Thinks Nvidia Will Hit $233 in 2027. I Think It Will Go Far Higher. The chipmaker's stock is cheap compared to its historical valuation levels, yet its growth outlook is strong.",
-        "url": "https://www.fool.com/investing/2026/12/31/wall-street-thinks-nvidia-will-hit-usd233-in-2027-i-think-it-will-go-far-higher/"
+        "title": "Palantir Stock Just Hit a Record High. Here's the Big Software Stock I Think Has an Easier 2027 Ahead. Even another extraordinary year of earnings growth would leave the software company's stock looking expensive at today's price.",
+        "url": "https://www.fool.com/investing/2026/12/31/palantir-stock-just-hit-a-record-high-here-s-the-big-software-stock-i-think-has-an-easier-2027-ahead/"
       },
       {
-        "title": "Starlink, Explained: The Engine Behind SpaceX Stock Starlink is a key part of the bullish scenario for Space Exploration Technologies stock over the near, medium, and long term.",
-        "url": "https://www.fool.com/investing/2026/12/31/starlink-explained-the-engine-behind-spacex-stock/"
+        "title": "Accenture vs. Adobe: Which Tech Stock Is a Better Buy for 2027? Accenture serves about 75% of the Fortune Global 100, while Adobe's revenue grew about 12% in the 12 months ended Nov. 27.",
+        "url": "https://www.fool.com/coverage/better-buy/2026/12/31/accenture-vs-adobe-which-tech-stock-is-a-better-buy-for-2027/"
       }
     ],
-    "collected": "2026-12-31T16:33:02+00:00"
+    "collected": "2026-12-31T22:43:30+00:00"
   },
   "Finviz": {
-    "checked": "2026-12-31T16:33:02+00:00",
+    "checked": "2026-12-31T22:43:30+00:00",
     "status": "Available",
     "rows": [
       {
-        "title": "Just one of the 30 components of the Dow is in positive territory today",
-        "url": "https://www.marketwatch.com/bulletins/redirect/go?g=2542736c-ad3a-45b9-bd16-38f5f08a106e&mod=mw_rss_bulletins"
+        "title": "Spread-Your-Bets Investing Again Trails Stocks in Volatile Year",
+        "url": "https://www.bloomberg.com/news/articles/2026-12-31/spread-your-bets-investing-again-trails-stocks-in-volatile-year"
       },
       {
-        "title": "S&P 500 slides for a fourth day as final session kicks off, cutting 2026's gain to less than 6%",
+        "title": "ServiceNow stands out on this list of stocks expected to recover in 2027",
+        "url": "https://www.marketwatch.com/bulletins/redirect/go?g=ce0fceb3-ccbb-4516-baad-f8a24bf88b49&mod=mw_rss_bulletins"
+      },
+      {
+        "title": "Canada Advised Stashing Emergency Cash. Then Came a Record Dash to the Bank.",
+        "url": "https://www.wsj.com/finance/banking/canada-advised-stashing-emergency-cash-then-came-a-record-dash-to-the-bank-38d04fc8?mod=rss_markets_main"
+      },
+      {
+        "title": "Trump Raises Tariffs on Canadian Cars, Reigniting Trade War",
+        "url": "https://www.nytimes.com/2026/12/31/business/trump-canadian-tariffs-cars.html"
+      },
+      {
+        "title": "Why SpaceX's $1 trillion revenue goal in 2027 isn’t as ‘outlandish’ as it sounds",
+        "url": "https://www.marketwatch.com/bulletins/redirect/go?g=f13db55e-cfec-4c05-b393-1d52ca92b407&mod=mw_rss_bulletins"
+      },
+      {
+        "title": "Nvidia’s stock just had its worst year since 2022. Why analysts are betting on a big 2027 comeback.",
+        "url": "https://www.marketwatch.com/story/nvidias-stock-is-having-its-worst-year-since-2022-why-analysts-are-betting-on-a-big-2027-comeback-74e95c28"
+      },
+      {
+        "title": "Stocks Slide as Oil Surges on Fresh War Worries: Markets Wrap",
+        "url": "https://www.bloomberg.com/news/articles/2026-12-30/stock-market-today-dow-s-p-live-updates"
+      },
+      {
+        "title": "Markets Cap a Tumultuous Year With a New Bout of Uncertainty",
+        "url": "https://www.wsj.com/finance/commodities-futures/markets-cap-a-tumultuous-year-with-a-new-bout-of-uncertainty-c137be26?mod=rss_markets_main"
+      },
+      {
+        "title": "Dow, S&P 500 and Nasdaq close lower, as stocks end turbulent 2026 on a down note",
+        "url": "https://www.marketwatch.com/bulletins/redirect/go?g=9835d84e-1938-4831-85b4-ea82574cedfa&mod=mw_rss_bulletins"
+      },
+      {
+        "title": "US stocks stumble to end 2026, down for fourth straight day",
+        "url": "https://www.reuters.com/business/wall-st-set-weakest-year-since-2022-ai-jitters-rate-hikes-dent-appetite-2026-12-31/"
+      },
+      {
+        "title": "Stocks end 2026 on 4-day losing streak, cutting S&P 500's gain for the year to 6%",
         "url": "https://www.cnbc.com/2026/12/30/stock-market-today-live-updates.html"
+      },
+      {
+        "title": "Stocks down sharply in final hour of 2026 as inflation fears push up bond yields",
+        "url": "https://www.marketwatch.com/bulletins/redirect/go?g=07d7dff2-ac3a-4f79-8ba0-02578534941c&mod=mw_rss_bulletins"
+      },
+      {
+        "title": "After a rough year-end selloff, why Micron’s stock could regain its mojo in 2027",
+        "url": "https://www.marketwatch.com/bulletins/redirect/go?g=8cfa566b-a287-4c90-b9b4-0d886f69323a&mod=mw_rss_bulletins"
+      },
+      {
+        "title": "Microsoft exec lays out 2027 AI predictions",
+        "url": "https://www.foxbusiness.com/video/6410327245112"
+      },
+      {
+        "title": "Nvidia is going to be the 'king of chips' for a while, R 'Ray' Wang says",
+        "url": "https://www.foxbusiness.com/video/6410318244112"
+      },
+      {
+        "title": "Nvidia and Micron named top stock buys during market dip",
+        "url": "https://www.foxbusiness.com/video/6410354134112"
+      },
+      {
+        "title": "Treasurys are flashing a 5% warning for stocks and the economy ahead of 2027",
+        "url": "https://www.marketwatch.com/bulletins/redirect/go?g=0639719f-4ac2-4976-af21-6d8d8f689f5a&mod=mw_rss_bulletins"
+      },
+      {
+        "title": "Fed Reserve signals gradual interest rate hikes in 2027",
+        "url": "https://www.foxbusiness.com/video/6410353405112"
+      },
+      {
+        "title": "Traders expect three Fed rate hikes by June as inflation risks rise",
+        "url": "https://www.reuters.com/business/traders-expect-three-fed-rate-hikes-by-june-inflation-risks-rise-2026-12-31/"
+      },
+      {
+        "title": "OpenAI targets 2027 IPO as SpaceX, Anthropic set record listings",
+        "url": "https://www.foxbusiness.com/video/6410354545112"
+      },
+      {
+        "title": "Three big things that will shape the U.S. economy in 2027",
+        "url": "https://www.marketwatch.com/bulletins/redirect/go?g=6988baaf-4359-4303-9ee9-b568c9dfde69&mod=mw_rss_bulletins"
+      },
+      {
+        "title": "Indexes notch single-digit gains in 2026 despite late-year slump",
+        "url": "https://finance.yahoo.com/markets/live/stock-market-today-dow-sp-500-nasdaq-notch-single-digit-gains-in-2026-despite-late-year-slump-210149147.html"
+      },
+      {
+        "title": "Just one of the 30 components of the Dow is in positive territory today",
+        "url": "https://www.marketwatch.com/bulletins/redirect/go?g=2542736c-ad3a-45b9-bd16-38f5f08a106e&mod=mw_rss_bulletins"
       },
       {
         "title": "CrowdStrike and cyber stocks just stole 2026's AI title from memory chips",
@@ -358,98 +438,30 @@
       {
         "title": "The U.S. dollar is on track for its best year since 2015 — live market updates",
         "url": "https://www.marketwatch.com/bulletins/redirect/go?g=c8fe16b6-cfda-4970-804d-74ad3d706278&mod=mw_rss_bulletins"
-      },
-      {
-        "title": "Wall St set for weakest year since 2022 as AI jitters, rate hikes hurt",
-        "url": "https://www.reuters.com/business/wall-st-set-weakest-year-since-2022-ai-jitters-rate-hikes-dent-appetite-2026-12-31/"
-      },
-      {
-        "title": "Stocks and Bonds Extend Losses as Oil Prices Surge: Markets Wrap",
-        "url": "https://www.bloomberg.com/news/articles/2026-12-30/stock-market-today-dow-s-p-live-updates"
-      },
-      {
-        "title": "Five Dem governors call for AI regulation",
-        "url": "https://www.foxbusiness.com/video/6410352240112"
-      },
-      {
-        "title": "Stock Market Today: Oil, Treasury Yields Jump on Prospect of Attack on Iran",
-        "url": "https://www.wsj.com/livecoverage/stock-market-today-dow-sp-500-nasdaq-12-31-2026"
-      },
-      {
-        "title": "What leaked remarks by Gucci parent Kering’s CEO say about the state of luxury",
-        "url": "https://www.marketwatch.com/bulletins/redirect/go?g=21854552-a340-4ef0-8013-9a66bc87c920&mod=mw_rss_bulletins"
-      },
-      {
-        "title": "Concerns about Fed’s inflation fight and rising oil prices lift Treasury yields and ratchet up pressure on stocks",
-        "url": "https://www.marketwatch.com/livecoverage/stock-market-today-dow-sp500-nasdaq-down-hawkish-fed-bond-yields-up-oil-iran"
-      },
-      {
-        "title": "Anthropic's $2 trillion IPO is outrunning SpaceX, Facebook, and every other giant, 28 days in",
-        "url": "https://finance.yahoo.com/markets/article/anthropic-stock-is-off-to-the-best-start-of-any-giant-us-ipo-since-1999-150812910.html"
-      },
-      {
-        "title": "Why has the US banned Chinese cars?",
-        "url": "https://www.bbc.co.uk/news/articles/c6kgxrvmg0m7o?at_medium=RSS&at_campaign=rss"
-      },
-      {
-        "title": "MarketWatch Live: S&P 500 looks set to end year in four-day tailspin. Again.",
-        "url": "https://www.marketwatch.com/bulletins/redirect/go?g=1a8a0ca5-a1ba-432b-a5e8-1738f13696c2&mod=mw_rss_bulletins"
-      },
-      {
-        "title": "Economic calendar: Weekly jobless claims are year’s final major data point",
-        "url": "https://www.marketwatch.com/bulletins/redirect/go?g=b2dccedb-c494-40b4-88e9-cdd4dd921048&mod=mw_rss_bulletins"
-      },
-      {
-        "title": "U.S. stocks have declined in five straight New Year’s Eve trading sessions",
-        "url": "https://www.marketwatch.com/bulletins/redirect/go?g=8c1e203f-53b8-49ed-9f70-704a99e76d91&mod=mw_rss_bulletins"
-      },
-      {
-        "title": "Inflation climbed in 2026 as Iran war energy shock pushed gas prices higher",
-        "url": "https://foxbusiness.com/economy/inflation-climbed-2026-iran-war-energy-shock-pushed-gas-prices-higher"
-      },
-      {
-        "title": "Stocks Extend Losses as Surging Copper, Oil Spur Inflation Fears",
-        "url": "https://www.bloomberg.com/news/articles/2026-12-31/us-futures-slump-as-surging-copper-oil-reignite-inflation-fears"
-      },
-      {
-        "title": "What you need to know about stock and bond trading on New Year’s Eve",
-        "url": "https://www.marketwatch.com/bulletins/redirect/go?g=f5242350-c3d4-4023-831f-d84c4379d567&mod=mw_rss_bulletins"
-      },
-      {
-        "title": "Getting rid of bureaucratic red tape is opening economic opportunities for low-income Americans: EJ Antoni",
-        "url": "https://www.foxbusiness.com/video/6410349176112"
-      },
-      {
-        "title": "Pessimism will go away if Fed backs off, Jay Hatfield says",
-        "url": "https://www.foxbusiness.com/video/6410287152112"
-      },
-      {
-        "title": "Oil Prices Jump on Prospect of U.S. Strikes on Iran",
-        "url": "https://www.nytimes.com/2026/12/31/business/oil-prices-iran-war.html"
-      },
-      {
-        "title": "From Gucci to Lululemon: How a boss's gaffe can hurt a business",
-        "url": "https://www.bbc.co.uk/news/articles/cvj66889373do?at_medium=RSS&at_campaign=rss"
-      },
-      {
-        "title": "China Growth Slows to 4.6% as Xi Projects Confidence for 2027",
-        "url": "https://www.bloomberg.com/news/articles/2026-12-31/china-growth-slows-to-4-6-as-xi-projects-confidence-for-2027"
-      },
-      {
-        "title": "Nvidia loses its No. 1 title. Is it the next IBM, Microsoft, GE, or Apple?",
-        "url": "https://finance.yahoo.com/markets/article/nvidia-lost-the-stock-market-crown-history-says-that-usually-ends-in-a-rebound-chart-of-the-day-110000278.html"
-      },
-      {
-        "title": "Emerging Stocks Set for Fourth Year of Gains as Oil Heralds Risk",
-        "url": "https://www.bloomberg.com/news/articles/2026-12-31/emerging-stocks-set-for-fourth-year-of-gains-as-oil-heralds-risk"
       }
     ],
-    "collected": "2026-12-31T16:33:02+00:00"
+    "collected": "2026-12-31T22:43:30+00:00"
   },
   "Stocktwits": {
-    "checked": "2026-12-31T16:33:02+00:00",
+    "checked": "2026-12-31T22:43:30+00:00",
     "status": "Available",
     "rows": [
+      {
+        "title": "Ark Invest Launches New Biotech ETF As Sector Hits ‘Inflection Point’: Here Are The Fund’s Biggest Bets",
+        "url": "https://stocktwits.com/news-articles/markets/equity/ark-invest-launches-new-biotech-etf-as-sector-hits-inflection-point-here-are-the-fund-s-biggest-bets/cN3bL4ZRagm"
+      },
+      {
+        "title": "Ford Cut Its Recalls In 2026 And Still Had More Than Any Other Automaker",
+        "url": "https://stocktwits.com/news-articles/markets/equity/ford-cut-its-recalls-in-2026-and-still-had-more-than-any-other-automaker/cN3bg8QRagj"
+      },
+      {
+        "title": "US Weekly Treasury Wrap: Iran Strike Jitters Lift Yields to Six-Week High With Dollar At Multi-Year Peak",
+        "url": "https://stocktwits.com/news-articles/markets/equity/us-weekly-treasury-wrap-iran-strike-jitters-lift-yields-to-six-week-high-with-dollar-at-multi-year-peak/cN3bgBWRagL"
+      },
+      {
+        "title": "XEL Edges Higher On Deal To Power Data Center For Unnamed Hyperscaler With $8B Investment",
+        "url": "https://stocktwits.com/news-articles/markets/equity/xel-edges-higher-on-deal-to-power-data-center-for-unnamed-hyperscaler-with-8-b-investment/cN3bQaaRagh"
+      },
       {
         "title": "How The US Economy Looks Heading Into 2027: AI Boom Aids Markets, While Rate Jitters And War Risks Persist",
         "url": "https://stocktwits.com/news-articles/markets/equity/how-the-us-economy-looks-heading-into-2027-ai-boom-aids-markets-while-rate-jitters-and-war-risks-persist/cN3bfZURagg"
@@ -533,24 +545,8 @@
       {
         "title": "‘They Are Out Of Control’ — Congressman Ro Khanna Calls For Removal Of Meta AI Chief Alexandr Wang After AI Remarks",
         "url": "https://stocktwits.com/news-articles/markets/equity/ro-khanna-calls-for-removal-of-meta-ai-chief-alexandr-wang/cN3GU5jRaXF"
-      },
-      {
-        "title": "BlackBerry Stock Nears 300% Gain In 2026 — CEO, CFO Propose $1.6M In Share Sales, But Retail Bulls Shrug It Off",
-        "url": "https://stocktwits.com/news-articles/markets/equity/black-berry-stock-ceo-cfo-propose-share-sales-retail-bulls-shrug-it-off/cN3Gw0xRaXl"
-      },
-      {
-        "title": "IREN Co-CEO Touts Microsoft, Nvidia Wins As Bitcoin Mining Era Winds Down — So Why Are Investors Still Worried?",
-        "url": "https://stocktwits.com/news-articles/markets/equity/iren-ceo-touts-microsoft-nvidia-wins-bitcoin-mining-era-winds-down-investors-worried/cN3GwOMRaXj"
-      },
-      {
-        "title": "PLTR Stock Hits Record High As Beth Kindig Flags ‘Rare’ AI Growth — Analyst Sees Pentagon AI Business Doubling In 2027",
-        "url": "https://stocktwits.com/news-articles/markets/equity/pltr-stock-hits-record-high-as-beth-kindig-flags-rare-ai-growth-analyst-sees-pentagon-ai-business-doubling-in-2027/cN3GweeRaXS"
-      },
-      {
-        "title": "SpaceX Shoots For The Moon In 2026’s Final Weekly Space Race — SPCX Slips But Beats ECHO, RDW, RKLB, FLY, LUNR And ASTS",
-        "url": "https://stocktwits.com/news-articles/markets/equity/spacex-shoots-for-moon-2026-final-weekly-space-race-spcx-slips-beats-echo-rdw-rklb-fly-lunr-asts/cN3GvtdRaX1"
       }
     ],
-    "collected": "2026-12-31T16:33:02+00:00"
+    "collected": "2026-12-31T22:43:30+00:00"
   }
 }
