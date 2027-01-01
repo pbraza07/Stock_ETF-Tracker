@@ -17,13 +17,16 @@ FILES = frozenset(("market.json","changes-0.json","changes-1.json","changes-2.js
 SIGNALS = {"scorecards.json":("rankfolio-signals","scorecards.json"),
            "adaptive.json":("rankfolio-adaptive","adaptive.json"),
            "trend.json":("rankfolio-trend","trend.json"),
-           "independent.json":("rankfolio-independent","independent.json")}
+           "independent.json":("rankfolio-independent","independent.json"),
+           "entry-performance.json":("rankfolio-signals","entry-performance.json"),
+           "recent.json":("rankfolio-signals","recent.json"),"status.json":("rankfolio-signals","status.json")}
 ITERATIONS=600_000
 LIMIT=8
 WINDOW=900
 LIFETIME=8*3600
 MAX_BYTES=16*1024*1024
 CACHE, LOCK = {}, threading.Lock()
+GEO_DB=None
 LOGIN_LOCK = threading.Lock()
 DUMMY = "pbkdf2_sha256$600000$" + "0"*32 + "$" + "0"*64
 
@@ -36,6 +39,11 @@ def password_hash(password):
 
 def check_password(password, stored):
     if not isinstance(password,str) or len(password)>128: return False
+    # Existing administrator uses the previously deployed scrypt format.
+    if isinstance(stored,str) and re.fullmatch(r"[0-9a-f]{32}:[0-9a-f]{64}",stored):
+        salt,digest=stored.split(":")
+        calculated=hashlib.scrypt(password.encode(),salt=bytes.fromhex(salt),n=2**17,r=8,p=1,dklen=32,maxmem=160*1024*1024).hex()
+        return hmac.compare_digest(calculated,digest)
     try:
         alg, rounds, salt, digest = stored.split("$")
         if alg!="pbkdf2_sha256" or int(rounds)!=ITERATIONS or len(salt)!=32 or len(digest)!=64: raise ValueError()
@@ -53,23 +61,36 @@ def upstream(path):
     if path in SIGNALS:
         branch, file = SIGNALS[path]
         return ROOT+branch+"/"+file
+    if re.fullmatch(r"signals/[A-Z0-9.-]{1,15}\.json",path): return ROOT+"rankfolio-signals/"+path.removeprefix("signals/")
     raise ValueError("Unknown snapshot")
 
-def client_ip(headers, peer):
-    # Render forwards the ingress client chain. Prefer its rightmost public IP,
-    # avoiding spoofable client-added prefixes. Audit source still requires live verification.
-    for s in reversed(headers.get("X-Forwarded-For","").split(",")):
-        try:
-            address=ipaddress.ip_address(s.strip())
-            if address.is_global: return str(address)
-        except ValueError: pass
-    try: return str(ipaddress.ip_address(peer))
-    except ValueError: return "unknown"
+def safe_ip(value):
+    try: return ipaddress.ip_address(value.strip())
+    except (ValueError,AttributeError): return None
+
+def ingress(headers,peer):
+    peer=safe_ip(peer)
+    raw=headers.get("X-Forwarded-For","")
+    hops=[safe_ip(x) for x in raw.split(",")] if raw and len(raw)<=4096 else []
+    cf=safe_ip(headers.get("CF-Connecting-IP",""))
+    good=bool(peer and peer.is_loopback and hops and all(hops) and cf and cf.is_global
+              and not cf.is_multicast and not cf.is_reserved and hops[0]==cf
+              and headers.get("CF-Ray") and headers.get("Rndr-Id"))
+    return good, cf
+
+def client_ip(headers,peer):
+    good,cf=ingress(headers,peer)
+    if os.getenv("RF_RENDER_EDGE_VERIFIED")=="1" and good: return str(cf)
+    # Unverified proxy headers must not be treated as audit evidence.
+    address=safe_ip(peer)
+    if address and address.is_global and not address.is_multicast and not address.is_reserved:
+        return str(address)
+    return "Unknown"
 
 def region_for(ip):
     # No outbound IP lookup or external disclosure. Optional locally installed
     # GeoIP database; if unavailable, record unknown rather than fabricate.
-    path=os.getenv("RF_GEOIP_DB")
+    path=GEO_DB or os.getenv("RF_GEOIP_DB")
     if not path: return "Unavailable"
     try:
         import geoip2.database
@@ -82,7 +103,7 @@ def connect():
     import psycopg
     from psycopg.rows import dict_row
     dsn=os.environ["RF_AUTH_DATABASE_URL"]
-    conn=psycopg.connect(dsn, connect_timeout=5, row_factory=dict_row,
+    conn=psycopg.connect(dsn, connect_timeout=5, row_factory=dict_row, sslmode="require",
                          options="-c statement_timeout=5000 -c lock_timeout=2000")
     with conn.cursor() as c:
         c.execute("SELECT current_user AS role")
@@ -175,11 +196,14 @@ class Handler(BaseHTTPRequestHandler):
     def handle_route(self,method):
         path=urlsplit(self.path).path
         if method=="GET" and path=="/health": return self.send(200,{"service":"rankfolio-auth","configured":bool(os.getenv("RF_AUTH_DATABASE_URL"))})
+        if method=="GET" and path=="/ingress" and os.getenv("RF_INGRESS_PROBE_ENABLED")=="1":
+            good,cf=ingress(self.headers,self.client_address[0])
+            return self.send(200,{"edgeCandidate":good,"sentinel":str(cf) in {"8.8.8.8","1.1.1.1","9.9.9.9"},"geoDatabaseReady":bool(GEO_DB and os.path.isfile(GEO_DB))})
         if method=="GET" and path=="/ready":
             try:
                 with connect() as c:
                     row=c.execute("SELECT password_hash,active,role FROM rankfolio_members.users WHERE username='pbraza'").fetchone()
-                    ready=bool(row and row["active"] and row["role"]=="admin" and row["password_hash"].startswith("pbkdf2_sha256$"))
+                    ready=bool(row and row["active"] and row["role"]=="admin" and (row["password_hash"].startswith("pbkdf2_sha256$") or re.fullmatch(r"[0-9a-f]{32}:[0-9a-f]{64}",row["password_hash"])))
                 return self.send(200 if ready else 503,{"ready":ready})
             except Exception: return self.send(503,{"ready":False})
         if self.headers.get("Origin")!=ORIGIN: return self.send(403,{"error":"Origin rejected"})
@@ -202,12 +226,13 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(200,{"quotes":c.execute("SELECT symbol,price,day_change,source_ms,fresh FROM rankfolio_members.member_cached_quotes ORDER BY symbol").fetchall()})
                 if path=="/v1/fundamentals":
                     return self.send(200,{"grades":c.execute("SELECT symbol,score,coverage,as_of,grade FROM rankfolio_members.member_fundamental_grades ORDER BY symbol").fetchall()})
-                if path.startswith("/v1/market/"):
+                if path=="/v1/layout":
+                    url=ROOT+"rankfolio-static-release/rankfolio-dist/index.html"
+                elif path.startswith("/v1/market/"):
                     url=upstream(path.removeprefix("/v1/market/"))
-                    # Close DB connection before remote HTTP; no trading service calls.
-                    # Database context closes normally after sending the result.
-                    return self.send(200,load_snapshot(url))
-                return self.send(404,{"error":"Not found"})
+                else: return self.send(404,{"error":"Not found"})
+            if path=="/v1/layout": return self.send(200,{"html":load_snapshot(url,text=True)})
+            return self.send(200,load_snapshot(url))
         except (ValueError,TypeError,json.JSONDecodeError): return self.send(400,{"error":"Invalid request"})
         except (URLError,TimeoutError): return self.send(503,{"error":"Snapshot temporarily unavailable"})
         except Exception: return self.send(503,{"error":"Authentication service temporarily unavailable"})
@@ -234,19 +259,42 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200,{"ok":True})
         return self.send(404,{"error":"Not found"})
 
-def load_snapshot(url):
+def load_snapshot(url,text=False):
     now=time.monotonic()
     with LOCK:
         if url in CACHE and now-CACHE[url][0]<60: return CACHE[url][1]
         with urlopen(Request(url,headers={"User-Agent":"RankFolioReadOnly/1.0","Accept":"application/json"}),timeout=12) as r:
             raw=r.read(MAX_BYTES+1)
         if len(raw)>MAX_BYTES: raise ValueError("Snapshot too large")
-        value=json.loads(raw)
-        if len(CACHE)>=30: CACHE.pop(min(CACHE,key=lambda x:CACHE[x][0]))
-        CACHE[url]=(now,value)
+        value=raw.decode("utf-8") if text else json.loads(raw)
+        # Bound cached raw content size; account for parsed object overhead.
+        while CACHE and (len(CACHE)>=16 or sum(x[2] for x in CACHE.values())+len(raw)>20*1024*1024):
+            CACHE.pop(min(CACHE,key=lambda x:CACHE[x][0]))
+        if len(raw)<=20*1024*1024: CACHE[url]=(now,value,len(raw))
         return value
+
+class BoundedServer(ThreadingHTTPServer):
+    daemon_threads=True
+    slots=threading.BoundedSemaphore(8)
+    def process_request(self,request,client_address):
+        if not self.slots.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        try: super().process_request(request,client_address)
+        except Exception:
+            self.slots.release()
+            raise
+    def process_request_thread(self,request,client_address):
+        try:
+            request.settimeout(20)
+            super().process_request_thread(request,client_address)
+        finally: self.slots.release()
 
 if __name__=="__main__":
     try: initialize()
     except Exception: print("Admin initialization unavailable; service remains locked",flush=True)
-    ThreadingHTTPServer(("0.0.0.0",int(os.getenv("PORT","10000"))),Handler).serve_forever()
+    if os.getenv("RF_AUTH_DATABASE_URL"):
+        from geoip_bootstrap import configure
+        os.environ.setdefault("RF_DBIP_ENABLED","1")
+        GEO_DB=configure()
+    BoundedServer(("0.0.0.0",int(os.getenv("PORT","10000"))),Handler).serve_forever()

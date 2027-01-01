@@ -27,12 +27,21 @@ class Tests(unittest.TestCase):
         self.assertFalse(a.check_password("wrong",h))
         self.assertFalse(a.check_password("x","legacy"))
         with self.assertRaises(ValueError): a.password_hash("short")
+    def test_legacy_password(self):
+        salt=bytes(16)
+        digest=a.hashlib.scrypt(b"existing-password",salt=salt,n=2**17,r=8,p=1,dklen=32,maxmem=160*1024*1024).hex()
+        self.assertTrue(a.check_password("existing-password",salt.hex()+":"+digest))
+        self.assertFalse(a.check_password("wrong",salt.hex()+":"+digest))
     def test_snapshot_allowlist(self):
         self.assertTrue(a.upstream("charts/BRK-B.json").endswith("/charts/BRK-B.json"))
         for path in ["../broker","https://evil.test/","api/schwab/connect","charts/../market.json","index.html","market.json?x=1"]:
             with self.assertRaises(ValueError): a.upstream(path)
     def test_ip(self):
-        self.assertEqual(a.client_ip({"X-Forwarded-For":"1.1.1.1, 8.8.8.8, 10.0.0.2"},"10.1.0.1"),"8.8.8.8")
+        self.assertEqual(a.client_ip({"X-Forwarded-For":"1.1.1.1, 8.8.8.8, 10.0.0.2"},"10.1.0.1"),"Unknown")
+        headers={"X-Forwarded-For":"8.8.8.8","CF-Connecting-IP":"8.8.8.8","CF-Ray":"trace","Rndr-Id":"id"}
+        with patch.dict(os.environ,{"RF_RENDER_EDGE_VERIFIED":"1"}):
+            self.assertEqual(a.client_ip(headers,"127.0.0.1"),"8.8.8.8")
+            self.assertEqual(a.client_ip({**headers,"X-Forwarded-For":"1.1.1.1, 8.8.8.8"},"127.0.0.1"),"Unknown")
     def setUp(self):
         self.server=ThreadingHTTPServer(("127.0.0.1",0),a.Handler)
         self.thread=threading.Thread(target=self.server.serve_forever,daemon=True);self.thread.start()

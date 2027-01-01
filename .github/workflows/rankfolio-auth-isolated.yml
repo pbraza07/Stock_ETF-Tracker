@@ -1,0 +1,32 @@
+name: Isolated RankFolio authentication validation
+on:
+  push:
+    branches: [rankfolio-auth-api]
+permissions:
+  contents: read
+jobs:
+  test:
+    if: github.repository == 'pbraza07/Stock_ETF-Tracker' && github.ref == 'refs/heads/rankfolio-auth-api'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: c791022b43d72ed8b34aaa3c73e443da3c772983
+          path: original
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /rankfolio-dist/index.html
+            /rankfolio-dist/market.json
+      - name: API permissions tests
+        working-directory: rankfolio-auth
+        run: python -m unittest -v
+      - name: Mocked original dashboard on desktop and mobile
+        run: |
+          npm install --no-save --no-package-lock playwright@1.51.1
+          npx playwright install --with-deps chromium
+          node rankfolio-auth-frontend/test_browser.cjs
