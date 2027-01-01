@@ -1,19 +1,17 @@
 {
-  "last_attempt_at_et": "2026-12-31T22:41:02.835489-05:00",
+  "last_attempt_at_et": "2026-12-31T22:52:30.047803-05:00",
   "last_attempt_status": "alternate",
   "last_attempt_reason": "Nasdaq unavailable; alternate screener verified membership",
-  "refreshed_at_et": "2026-12-31T22:41:02.835489-05:00",
-  "refreshed_at_display_et": "Dec 31, 2026 10:41:02 PM EST",
+  "refreshed_at_et": "2026-12-31T22:52:30.047803-05:00",
+  "refreshed_at_display_et": "Dec 31, 2026 10:52:30 PM EST",
   "timezone": "America/New_York",
   "source": "Yahoo Finance US Stock Screener",
   "stock_market_cap_rule": "> $100B",
   "stock_count": 163,
   "etf_count": 213,
-  "added_count": 1,
+  "added_count": 0,
   "removed_count": 0,
-  "added_symbols": [
-    "COF"
-  ],
+  "added_symbols": [],
   "removed_symbols": [],
   "analyst_rating_change_count": 0,
   "analyst_rating_changes": []
