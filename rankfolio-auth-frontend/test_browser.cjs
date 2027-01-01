@@ -26,7 +26,9 @@ await page.route('**/*',async route=>{
 await page.goto('https://rankfolio.onrender.com/');assert(await page.locator('#login').isVisible());assert(!(await page.locator('#workspace').isVisible()));
 await page.locator('[name=username]').fill(role);await page.locator('[name=password]').fill('secure-demo');await page.getByRole('button',{name:'Sign in'}).click();
 await page.locator('#workspace').waitFor({state:'visible',timeout:20000});
-const frame=page.frameLocator('#dashboard');await frame.locator('#heading').waitFor({state:'visible'});
+const frame=page.frameLocator('#dashboard');
+try {await frame.locator('#heading').waitFor({state:'visible',timeout:15000});}
+catch(e){console.log("diagnostic",JSON.stringify({role,width,frameBox:await page.locator('#dashboard').boundingBox(),srcdocLength:await page.locator('#dashboard').getAttribute('srcdoc').then(x=>x?.length),frames:page.frames().map(f=>f.url()),paths,errors,frameBody:await frame.locator('body').innerText({timeout:1000}).then(x=>x.slice(0,500)).catch(()=>null)}));throw e}
 await frame.locator('[data-open]').first().waitFor({state:'visible',timeout:20000});
 const count=await frame.locator('[data-open]').count();assert(count>0);assert.equal(await page.locator('#manage').isVisible(),role==='admin');
 if(role==='reader'){
