@@ -13,6 +13,9 @@ class DB:
     def __init__(self,role): self.role=role;self.queries=[]
     def execute(self,sql,params=()):
         self.queries.append((sql,params))
+        if "SELECT count(*) AS n FROM rankfolio_members.login_attempts" in sql: return Rows([{"n":0}])
+        if "SELECT username,password_hash,role,active" in sql: return Rows([{"username":"reader","password_hash":self.login_hash,"role":"reader","active":1}])
+        if "INSERT INTO rankfolio_members.login_log(id," in sql: raise RuntimeError("generated identity must use its default")
         if "JOIN rankfolio_members.users" in sql:
             return Rows([{"username":"pbraza" if self.role=="admin" else "reader","role":self.role}] if self.role else [])
         if "member_open_orders" in sql: return Rows([{"symbol":"ISRG","pnl_pct":1.2}])
@@ -61,6 +64,15 @@ class Tests(unittest.TestCase):
     def test_no_auth(self):
         for route in ["/v1/scorecard/open","/v1/market/market.json","/v1/admin/logins"]:
             self.assertEqual(self.request("GET",route,token=False)[0],401)
+    def test_reader_login_uses_generated_identity(self):
+        self.db.login_hash=a.password_hash("long-test-password")
+        status,payload=self.request("POST","/v1/login",token=False,body={"username":"reader","password":"long-test-password"})
+        self.assertEqual(status,200)
+        self.assertEqual(payload["role"],"reader")
+        audit=[q for q in self.db.queries if "INSERT INTO rankfolio_members.login_log" in q[0]]
+        self.assertEqual(len(audit),1)
+        self.assertIn("login_log(username,at,ip,region)",audit[0][0])
+        self.assertEqual(audit[0][1][0],"reader")
     def test_reader_cannot_write(self):
         self.assertEqual(self.request("POST","/v1/admin/users",body={"username":"test","password":"testpass"})[0],403)
         self.assertEqual(self.request("GET","/v1/admin/logins")[0],403)

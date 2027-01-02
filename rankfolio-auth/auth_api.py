@@ -190,7 +190,7 @@ class Handler(BaseHTTPRequestHandler):
             token=secrets.token_urlsafe(32)
             c.execute("DELETE FROM rankfolio_members.sessions WHERE expires<=%s",(now,))
             c.execute("INSERT INTO rankfolio_members.sessions(token_hash,username,csrf,expires) VALUES(%s,%s,%s,%s)",(token_hash(token),name,secrets.token_urlsafe(32),now+LIFETIME))
-            c.execute("INSERT INTO rankfolio_members.login_log(id,username,at,ip,region) VALUES(nextval('rankfolio_members.login_log_id_seq'),%s,%s,%s,%s)",(name,now,ip,region_for(ip)))
+            c.execute("INSERT INTO rankfolio_members.login_log(username,at,ip,region) VALUES(%s,%s,%s,%s)",(name,now,ip,region_for(ip)))
             c.commit()
         return self.send(200,{"username":name,"role":row["role"],"token":token,"expires":now+LIFETIME})
     def handle_route(self,method):
