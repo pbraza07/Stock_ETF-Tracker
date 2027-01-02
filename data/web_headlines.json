@@ -1,7 +1,7 @@
 {
   "Yahoo Finance": {
-    "checked": "2027-01-02T09:22:26+00:00",
-    "status": "Available",
+    "checked": "2027-01-02T16:29:08+00:00",
+    "status": "No readable headlines",
     "rows": [
       {
         "title": "At 78, One Word on His Hospital Chart Wipes Out His Medicare Rehab Coverage. He Files an Appeal Patients Were Never Allowed Before, and Wins It Back",
@@ -23,21 +23,29 @@
     "collected": "2027-01-02T09:22:26+00:00"
   },
   "MarketWatch": {
-    "checked": "2027-01-02T09:22:26+00:00",
+    "checked": "2027-01-02T16:29:08+00:00",
     "status": "HTTP 401",
     "rows": [],
     "collected": null
   },
   "Google Finance": {
-    "checked": "2027-01-02T09:22:26+00:00",
+    "checked": "2027-01-02T16:29:08+00:00",
     "status": "No readable headlines",
     "rows": [],
     "collected": null
   },
   "StockAnalysis.com": {
-    "checked": "2027-01-02T09:22:26+00:00",
+    "checked": "2027-01-02T16:29:08+00:00",
     "status": "Available",
     "rows": [
+      {
+        "title": "Tesla sets annual delivery record of 1.84M vehicles as Q4 tops estimates",
+        "url": "https://stockanalysis.com/news/tesla-record-deliveries-2026/"
+      },
+      {
+        "title": "US and Israel resume war on Iran, oil jumps more than 10% in weekend trading",
+        "url": "https://stockanalysis.com/news/us-israel-resume-iran-war-oil-jumps/"
+      },
       {
         "title": "Trump raises tariff on Canadian cars from 25% to 35%, stopping short of threatened 50%",
         "url": "https://stockanalysis.com/news/trump-raises-canadian-auto-tariffs-to-35/"
@@ -129,20 +137,12 @@
       {
         "title": "Fed minutes show almost all officials saw more rate hikes ahead, with a couple open to larger moves",
         "url": "https://stockanalysis.com/news/fed-minutes-december-2026/"
-      },
-      {
-        "title": "SpaceX engineers secretly trained Grok on Anthropic's Claude until access was cut off",
-        "url": "https://stockanalysis.com/news/spacex-trained-grok-anthropic-claude/"
-      },
-      {
-        "title": "Analysts see five tech giants' 2027 capital spending at $1.2T, more than all other S&P 500 companies combined",
-        "url": "https://stockanalysis.com/news/big-tech-capex-2027-outspend-sp-500/"
       }
     ],
-    "collected": "2027-01-02T09:22:26+00:00"
+    "collected": "2027-01-02T16:29:08+00:00"
   },
   "MarketBeat": {
-    "checked": "2027-01-02T09:22:26+00:00",
+    "checked": "2027-01-02T16:29:08+00:00",
     "status": "HTTP 403",
     "rows": [
       {
@@ -249,100 +249,156 @@
     "collected": "2026-11-19T21:06:46+00:00"
   },
   "The Motley Fool": {
-    "checked": "2027-01-02T09:22:26+00:00",
+    "checked": "2027-01-02T16:29:08+00:00",
     "status": "Available",
     "rows": [
       {
-        "title": "The 4 Best Growth Stocks to Buy for 2027 If You're Done With Chip Stocks",
-        "url": "https://www.fool.com/investing/2027/01/02/the-4-best-growth-stocks-to-buy-for-2027-if-you-re-done-with-chip-stocks/"
+        "title": "Fantastic News for SpaceX Stock Investors",
+        "url": "https://www.fool.com/investing/2027/01/02/fantastic-news-for-spacex-stock-investors/"
       },
       {
-        "title": "The 3 Best ETFs to Buy for 2027 in Case the Sell-Off Comes Back My top pick for protection against a stock market crash doesn't own a single stock.",
-        "url": "https://www.fool.com/investing/2027/01/02/the-3-best-etfs-to-buy-for-2027-in-case-the-sell-off-comes-back/"
+        "title": "3 High-Yield Stocks to Buy With Dividends Their Earnings Fully Cover High yields sometimes come with added risk, but these three dividend stocks have ample room for adversity.",
+        "url": "https://www.fool.com/investing/2027/01/02/3-high-yield-stocks-to-buy-with-dividends-their-earnings-fully-cover/"
       },
       {
-        "title": "3 Top Consumer Stocks to Buy in January and Hold for 10 Years These top brands have room to grow, yet their stocks are trading well off their highs.",
-        "url": "https://www.fool.com/investing/2027/01/02/3-top-consumer-stocks-to-buy-in-january-and-hold-for-10-years/"
+        "title": "Amazon and Nvidia Stock Both Came Back From Drops of About 90%. Can The Trade Desk Do It Too? The e-commerce giant's sales growth had stalled when its stock bottomed, too. But there was a good reason to expect growth to resume soon.",
+        "url": "https://www.fool.com/investing/2027/01/02/amazon-and-nvidia-stock-both-came-back-from-drops-of-about-90-can-the-trade-desk-do-it-too/"
       },
       {
-        "title": "Prediction: Jensen Huang Will Be Out as Nvidia's CEO Again By the End of 2027 Nvidia's Jensen Huang will face an enormous amount of pressure in 2027, and he may not survive as CEO.",
-        "url": "https://www.fool.com/investing/2027/01/02/prediction-jensen-huang-will-be-out-as-nvidia-s-ceo-again-by-the-end-of-2027/"
+        "title": "3 Dividend Stocks That Could Be Big Winners From the AI Boom in 2027. The AI boom is creating tremendous growth opportunities for companies that supply the infrastructure needed to support this rapidly expanding technology.",
+        "url": "https://www.fool.com/investing/2027/01/02/3-dividend-stocks-that-could-be-big-winners-from-the-ai-boom-in-2027/"
       },
       {
-        "title": "Could Buying Realty Income Stock Today Help Set You Up for Life? The REIT can help you build financial independence one dividend at a time.",
-        "url": "https://www.fool.com/investing/2027/01/02/could-buying-realty-income-stock-today-help-set-you-up-for-life/"
+        "title": "The Stock Market Had a Rough December. Here's What the Smartest Investors Are Doing Right Now. December may have tested your patience, but don't lose sight of the long-term plan.",
+        "url": "https://www.fool.com/investing/2027/01/02/the-stock-market-had-a-rough-december-heres-what-the-smartest-investors-are-doing-right-now/"
       },
       {
-        "title": "A New Inflation Report Portends Disaster for President Donald Trump's Economy and the AI-Driven Bull Market in 2027 Wall Street’s leading catalyst may ultimately be its undoing.",
-        "url": "https://www.fool.com/investing/2027/01/02/new-inflation-report-portends-disaster-for-donald-trump-economy-and-ai-driven-bull-market-in-2027/"
+        "title": "Prosper Junior Bakiny",
+        "url": "https://www.fool.com/author/20111/"
       },
       {
-        "title": "Anthropic vs. SpaceX: Which 2026 IPO Is the Best Pick for 2027? Anthropic and SpaceX each have big years ahead for them.",
-        "url": "https://www.fool.com/investing/2027/01/02/anthropic-vs-spacex-which-2026-ipo-is-the-best-pick-for-2027/"
+        "title": "ETF Investors: Here Is What the AI Sell-Off Means for Your Long-Term Portfolio AI's sell-off is testing ETF investors -- here's how to assess its implications for your long-term portfolio.",
+        "url": "https://www.fool.com/investing/2027/01/02/etf-investors-here-is-what-the-ai-sell-off-means-for-your-long-term-portfolio/"
       },
       {
-        "title": "Will Nvidia Stock Get Back to $240 in 2027? This Wall Street Analyst Says: Think Bigger. A shortage of AI chips is good news for Nvidia -- up to a point.",
-        "url": "https://www.fool.com/investing/2027/01/02/will-nvidia-stock-get-back-to-240-in-2027-this-wall-street-analyst-says-think-bigger/"
+        "title": "The Stock Market Is Doing Something for the First Time in 15 Years, and History Strongly Suggests a Big Move Is Imminent The S&P 500 is making dubious history before our eyes.",
+        "url": "https://www.fool.com/investing/2027/01/02/stock-market-is-doing-something-for-first-time-in-15-years-history-strongly-suggests-big-move-is-imminent/"
       },
       {
-        "title": "Solana Has Skyrocketed in Value Before. Is Tokenization the Next Big Catalyst for a Massive Price Move? Solana sits about 80% below its all-time high, even as a newer business on its blockchain network keeps growing.",
-        "url": "https://www.fool.com/investing/2027/01/02/solana-has-skyrocketed-in-value-before-is-tokenization-the-next-big-catalyst/"
+        "title": "Wall Street Expects Archer Aviation to Soar 247% in 2027. Here's Why the Analysts Could Be Right. A lot of things need to go right for Archer in 2027, but the potential is there.",
+        "url": "https://www.fool.com/investing/2027/01/02/wall-street-expects-archer-aviation-to-soar-247-in-2027-here-s-why-the-analysts-could-be-right/"
       },
       {
-        "title": "Sandisk's Nearly $94 Billion in Contracted Revenue Could Signal a New Era for Memory Stocks Sandisk's customers are committing to buy flash memory years in advance, which could change the way investors value the business.",
-        "url": "https://www.fool.com/investing/2027/01/02/sandisk-s-nearly-usd94-billion-in-contracted-revenue-could-signal-a-new-era-for-memory-stocks/"
+        "title": "Trump’s Latest Middle East Moves Expected to Spike Oil Prices Toward $100 a Barrel. Here’s the Investor Playbook for Monday Morning The U.S. and Israel are striking Iran again, Hormuz is shut, and oil is heading toward for $100. Here’s what to do when the market opens Monday -- and what not to.",
+        "url": "https://www.fool.com/investing/2027/01/02/trump-s-latest-middle-east-moves-expected-to-spike-oil-prices-toward-usd100-a-barrel-here-s-the-investor-playbook-for-monday-morning/"
       },
       {
-        "title": "Broadcom's AI Business Is Growing at a 245% Pace. Is the Stock Still a Buy for 2027? Broadcom's custom AI chip business is outgrowing its rivals.",
-        "url": "https://www.fool.com/investing/2027/01/02/broadcom-s-ai-business-is-growing-at-a-245-pace-is-the-stock-still-a-buy-for-2027/"
+        "title": "Warren Buffett Left Investors With 1 Final Stock Market Warning. History Says He's Right. More market volatility could be coming, and the right strategy is more important than ever.",
+        "url": "https://www.fool.com/investing/2027/01/02/warren-buffett-left-investors-with-1-final-stock-market-warning-history-says-he-s-right/"
       },
       {
-        "title": "Here's How Many Shares of Realty Income You'd Need for $500 in Monthly Dividends This real estate investment trust offers above-average income at below-average risk.",
-        "url": "https://www.fool.com/investing/2027/01/02/heres-how-many-shares-of-realty-income-youd-need-for-500-in-monthly-dividends/"
+        "title": "Got $1,000 to Invest? 1 No-Brainer Quantum Computing Stock to Buy in 2027. Quantum computing pure plays are speculative bets, but Microsoft pairs a serious quantum program with one of the strongest balance sheets in tech.",
+        "url": "https://www.fool.com/investing/2027/01/02/got-usd1-000-to-invest-1-no-brainer-quantum-computing-stock-to-buy-in-2027/"
       },
       {
-        "title": "The Motley Fool Team",
-        "url": "https://www.fool.com/author/20646/"
+        "title": "If You'd Invested $5,000 in the Vanguard S&P 500 ETF (VOO) 15 Years Ago, Here's What You'd Have Today Hint: You would have enjoyed a gain of more than 500%.",
+        "url": "https://www.fool.com/investing/2027/01/02/if-you-d-invested-usd5-000-in-the-vanguard-s-and-p-500-etf-voo-15-years-ago-here-s-what-you-d-have-today/"
       },
       {
-        "title": "3 Key Takeaways Investors Should Know About Hamilton Beach Stock Retailers are pulling back on orders, yet the company's own cash outlook moved higher.",
-        "url": "https://www.fool.com/earnings/takeaways/2027/01/02/3-key-takeaways-investors-should-know-about-hamilton-beach-stock/"
+        "title": "President Donald Trump Just Called the Federal Reserve \"Our Country's Most Dangerous Enemy\" -- but He's Completely Missed the Mark on Inflation President Trump is overlooking three sources of entrenched inflation.",
+        "url": "https://www.fool.com/investing/2027/01/02/donald-trump-just-called-federal-reserve-most-dangerous-enemy-but-hes-completely-missed-mark-on-inflation/"
       },
       {
-        "title": "3 Key Takeaways Investors Should Know About Arrow Electronics Stock Arrow's contract restructuring in its ECS division is a quieter bet on profitability, one that matters as much as the AI demand story.",
-        "url": "https://www.fool.com/earnings/takeaways/2027/01/02/3-key-takeaways-investors-should-know-about-arrow-electronics-stock/"
+        "title": "History Says Stocks Typically Fall 14% in the Year After a Rate Hike. Here's the Good News for Investors. Over 18 tightening cycles, the aftermath of the Fed's actions is clear, though not as bad as you may think.",
+        "url": "https://www.fool.com/investing/2027/01/02/history-says-stocks-typically-fall-14-in-the-year-after-a-rate-hike-heres-the-good-news-for-investors/"
       },
       {
-        "title": "3 Things to Know About Ur-Energy's Q3 Ur-Energy is counting on contract-backed volume from satellite mines as utilities prioritize security of supply.",
-        "url": "https://www.fool.com/earnings/takeaways/2027/01/01/ur-energy-3-key-takeaways-for-long-term-investors/"
+        "title": "Maxing Out Your Roth IRA in 2027? Here Are 3 Stocks I'd Buy With $7,500 and Hold for Decades. A single year's Roth IRA contribution could eventually grow into a six-figure retirement investment.",
+        "url": "https://www.fool.com/investing/2027/01/02/maxing-out-your-roth-ira-in-2027-here-are-3-stocks-i-d-buy-with-usd7-500-and-hold-for-decades/"
       },
       {
-        "title": "Gevo Posts Record Revenue of $83 Million Gevo has already paid for about half the equipment for its North Dakota expansion, which it plans to fund with cash, partner capital, and project-level debt.",
-        "url": "https://www.fool.com/earnings/takeaways/2027/01/01/gevo-3-key-takeaways-for-long-term-investors/"
+        "title": "CoreWeave Is Down 70% From Its High. Is the Worst Over? If CoreWeave can manage its debt, it's a winner. If it can't, it could drop even further.",
+        "url": "https://www.fool.com/investing/2027/01/02/coreweave-is-down-70-from-its-high-is-the-worst-over/"
       },
       {
-        "title": "Vanguard's Growth ETF Finished 2026 Within a Penny of Where It Started. Here's Why I Think That's Good News for Buyers. Investors are getting considerably more earnings for their money when it comes to some of the fund's biggest holdings.",
-        "url": "https://www.fool.com/investing/2027/01/01/vanguard-s-growth-etf-finished-2026-within-a-penny-of-where-it-started-here-s-why-i-think-that-s-good-news-for-buyers/"
+        "title": "Only About 1 in 8 Families Has Claimed Their Kids' Free SpaceX Shares. Here's What 2 Shares Could Be Worth in 18 Years. Free SpaceX shares could be the best part of kids' new Trump Accounts.",
+        "url": "https://www.fool.com/investing/2027/01/02/only-about-1-in-8-families-has-claimed-their-kids-free-spacex-shares-heres-what-2-shares-could-be-worth-in-18-years/"
       },
       {
-        "title": "Spire's Core Revenue Jumps 77% in Q3 Spire says higher revenue on a largely fixed cost base is narrowing its losses, though adjusted EBITDA was still negative in the third quarter.",
-        "url": "https://www.fool.com/earnings/takeaways/2027/01/01/spire-3-key-takeaways-for-long-term-investors/"
+        "title": "Prediction: Top Fidelity Strategist Says These 3 Investments Could Drive Big Growth in 2027 If you’re still bullish on the AI trade despite recent sell-offs, these three sector-specific plays could be ready for big growth in 2027.",
+        "url": "https://www.fool.com/investing/2027/01/02/prediction-top-fidelity-strategist-says-these-3-investments-could-drive-big-growth-in-2027/"
       },
       {
-        "title": "EquipmentShare's Q3 Revenue Jumps 55% EquipmentShare says demand for its touchless job site access controls consumes all of its production capacity for the next couple of years.",
-        "url": "https://www.fool.com/earnings/takeaways/2027/01/01/equipmentshare-3-key-takeaways-for-long-term-investors/"
+        "title": "MP Materials at $42: Buy Now, or Wait for a Better Price? America’s rare-earth champion has friends in high places.",
+        "url": "https://www.fool.com/investing/2027/01/02/mp-materials-at-42-buy-now-or-wait-for-a-better-price/"
       },
       {
-        "title": "Kaltura Raises Its Full-Year Guidance Kaltura said 12 of its 15 AI-related deals in the quarter were expansions or renewals with existing customers.",
-        "url": "https://www.fool.com/earnings/takeaways/2027/01/01/kaltura-3-key-takeaways-for-long-term-investors/"
+        "title": "Wealthy People Are Shopping Differently. These 3 Stocks Could Benefit. Costco, Target, and The RealReal each fit a different way that the affluent are adjusting their shopping habits.",
+        "url": "https://www.fool.com/investing/2027/01/02/wealthy-people-are-shopping-differently-these-3-stocks-could-benefit/"
       }
     ],
-    "collected": "2027-01-02T09:22:26+00:00"
+    "collected": "2027-01-02T16:29:08+00:00"
   },
   "Finviz": {
-    "checked": "2027-01-02T09:22:26+00:00",
+    "checked": "2027-01-02T16:29:08+00:00",
     "status": "Available",
     "rows": [
+      {
+        "title": "Iran Attacks Saudi’s Biggest Oil Refinery at Ras Tanura",
+        "url": "https://www.bloomberg.com/news/articles/2027-01-02/saudi-arabia-s-ras-tanura-refinery-targeted-in-iran-attack"
+      },
+      {
+        "title": "Trump Says New Iran Strikes Dwarfed Those That Opened War",
+        "url": "https://www.wsj.com/livecoverage/us-iran-war-latest-news"
+      },
+      {
+        "title": "Tesla beats quarterly delivery estimates",
+        "url": "https://www.reuters.com/business/media-telecom/tesla-beats-quarterly-delivery-estimates-2027-01-02/"
+      },
+      {
+        "title": "AI-driven layoffs jumped 160% in 2026—but there’s a bigger worry for job seekers",
+        "url": "https://www.marketwatch.com/bulletins/redirect/go?g=e21d35ad-fcf6-4900-b89b-8657068f9287&mod=mw_rss_bulletins"
+      },
+      {
+        "title": "Middle East Finance Hubs Face Fresh Shock as Iran War Resumes",
+        "url": "https://www.bloomberg.com/news/articles/2027-01-02/middle-east-hubs-saudi-arabia-uae-face-fresh-shock-as-iran-war-resumes"
+      },
+      {
+        "title": "Oil Prices Expected to Jump When Trading Resumes After Latest Strikes",
+        "url": "https://www.nytimes.com/2027/01/02/business/oil-prices-iran-war-hormuz.html"
+      },
+      {
+        "title": "Trump's Iran war could change how investors should play the next two years",
+        "url": "https://finance.yahoo.com/markets/article/trumps-re-escalation-of-the-iran-war-could-change-how-investors-need-to-play-the-next-two-years-114457969.html"
+      },
+      {
+        "title": "Oil price seen surging towards $100 after US attacks on Iran",
+        "url": "https://www.reuters.com/business/energy/renewed-attacks-iran-put-fresh-upward-pressure-oil-prices-2027-01-02/"
+      },
+      {
+        "title": "Middle East conflict could tip world closer to recession, economist warns",
+        "url": "https://www.bbc.co.uk/news/articles/cmwyywkxe011o?at_medium=RSS&at_campaign=rss"
+      },
+      {
+        "title": "Turkish Investment Funds Collapse Creates a Headache for Erdogan",
+        "url": "https://www.nytimes.com/2027/01/02/world/europe/16int-turkey-invest-tera-erdogan.html"
+      },
+      {
+        "title": "Why Some Seoul Nightclubs Won’t Let You in if You’re Over 29",
+        "url": "https://www.nytimes.com/2027/01/02/world/asia/seoul-korea-hongdae-nightclubs-age-limit.html"
+      },
+      {
+        "title": "Canada Pushes a Pacific Oil Pipeline. Coastal Communities Push Back.",
+        "url": "https://www.nytimes.com/2027/01/02/world/canada/carney-oil-pipeline-indigenous-opposition.html"
+      },
+      {
+        "title": "Oil Perpetual Futures Soar on Crypto Platform After Iran Strikes",
+        "url": "https://www.bloomberg.com/news/articles/2027-01-02/oil-perpetual-futures-soar-on-crypto-platform-after-iran-strikes"
+      },
+      {
+        "title": "Gulf Energy Producers Suspend Port Operations on Iran Threat",
+        "url": "https://www.bloomberg.com/news/articles/2027-01-02/qatarenergy-suspends-port-operations-after-iranian-threat"
+      },
       {
         "title": "US Suspends Hormuz Transit Support as Iran Strikes Resume",
         "url": "https://www.bloomberg.com/news/articles/2027-01-02/us-suspends-hormuz-transit-support-as-iran-conflict-reignites"
@@ -350,10 +406,6 @@
       {
         "title": "After New Strikes on Iran, Flights in the Persian Gulf Face Disruptions",
         "url": "https://www.nytimes.com/2027/01/02/business/iran-war-flights-grounded-qatar-uae.html"
-      },
-      {
-        "title": "Renewed attacks on Iran put fresh upward pressure on oil prices",
-        "url": "https://www.reuters.com/business/energy/renewed-attacks-iran-put-fresh-upward-pressure-oil-prices-2027-01-02/"
       },
       {
         "title": "Indonesia’s Prabowo to Visit Ambani’s Refinery for Fuel Talks",
@@ -384,72 +436,28 @@
         "url": "https://www.marketwatch.com/story/oil-prices-climb-bitcoin-slides-as-u-s-and-israel-launch-new-strikes-on-iran-21184e67"
       },
       {
-        "title": "U.S. and Israel Reignite Iran War With Wave of New Strikes",
-        "url": "https://www.wsj.com/livecoverage/us-iran-war-latest-news"
+        "title": "How Pepsi lost its fizz in the soda wars",
+        "url": "https://www.bbc.co.uk/news/articles/cwzr5gk76vj6o?at_medium=RSS&at_campaign=rss"
       },
       {
         "title": "D.E. Shaw’s Multistrategy Hedge Funds Soar Up to 35.5% in 2026",
         "url": "https://www.bloomberg.com/news/articles/2027-01-01/d-e-shaw-s-multistrategy-hedge-funds-soar-up-to-35-5-in-2026"
-      },
-      {
-        "title": "Strikes on Iran may reopen the door to market turmoil",
-        "url": "https://finance.yahoo.com/economy/article/us-and-israel-launch-major-new-round-of-strikes-on-iran-raising-prospect-of-renewed-market-disruption-234021853.html"
-      },
-      {
-        "title": "US Launches Missile and Drone Strikes in Iran, Trump Says",
-        "url": "https://www.bloomberg.com/news/articles/2027-01-01/us-israel-launch-major-strikes-against-iran-axios"
-      },
-      {
-        "title": "Wars, hacks and the AI race top investors' 2027 geopolitical risk watchlist",
-        "url": "https://www.reuters.com/world/china/wars-hacks-ai-race-top-investors-2027-geopolitical-risk-watchlist-2026-12-31/"
-      },
-      {
-        "title": "Jensen Huang gave $126M of Nvidia stock in one day",
-        "url": "https://finance.yahoo.com/markets/stocks/articles/jensen-huang-donated-126-million-125800476.html"
-      },
-      {
-        "title": "Top Democrat Jeffries calls for AI development pause, report says",
-        "url": "https://finance.yahoo.com/technology/ai/articles/top-democrat-jeffries-calls-ai-173820262.html"
-      },
-      {
-        "title": "Ghana Picks Chinese Firm to Build $3 Billion Expressway",
-        "url": "https://www.bloomberg.com/news/articles/2027-01-01/ghana-picks-chinese-firm-to-build-3-billion-expressway"
-      },
-      {
-        "title": "Tariff rates are set to rise in 2027 — unless Democrats intervene",
-        "url": "https://finance.yahoo.com/markets/article/2027-could-see-tariff-rates-rise-to-pre-supreme-court-levels--unless-democrats-intervene-first-120000738.html"
-      },
-      {
-        "title": "Want a Federal Tax Credit? You Can Donate to a New Scholarship Group.",
-        "url": "https://www.nytimes.com/2027/01/01/your-money/want-a-federal-tax-credit-you-can-donate-to-a-new-scholarship-group.html"
-      },
-      {
-        "title": "Indexes notch single-digit gains in 2026 despite late-year slump",
-        "url": "https://finance.yahoo.com/markets/live/stock-market-today-dow-sp-500-nasdaq-notch-single-digit-gains-in-2026-despite-late-year-slump-210149147.html"
-      },
-      {
-        "title": "Indian Companies Raise $33.9 Billion Under RBI’s Swap Window",
-        "url": "https://www.bloomberg.com/news/articles/2027-01-01/indian-companies-raise-33-9-billion-under-rbi-s-swap-window"
-      },
-      {
-        "title": "Indonesia Launches New Export System to Boost Trade Oversight",
-        "url": "https://www.bloomberg.com/news/articles/2027-01-01/indonesia-launches-new-export-system-to-boost-trade-oversight"
-      },
-      {
-        "title": "Hometown Banks Across America Are Hard-Pressed to Find Their Next CEO",
-        "url": "https://www.wsj.com/finance/banking/hometown-banks-across-america-are-hard-pressed-to-find-their-next-ceo-b4fd1aa2?mod=rss_markets_main"
-      },
-      {
-        "title": "Trump’s Ban on Payments to Somalia May Backfire",
-        "url": "https://www.nytimes.com/2027/01/01/business/economy/somalia-trump-remittances-ban.html"
       }
     ],
-    "collected": "2027-01-02T09:22:26+00:00"
+    "collected": "2027-01-02T16:29:08+00:00"
   },
   "Stocktwits": {
-    "checked": "2027-01-02T09:22:26+00:00",
+    "checked": "2027-01-02T16:29:08+00:00",
     "status": "Available",
     "rows": [
+      {
+        "title": "Ondas Caps Off 2026 With Military Robotics Contract — RTX, Lockheed Martin Dominate Year-End Defense Deals",
+        "url": "https://stocktwits.com/news-articles/markets/equity/ondas-caps-off-2026-with-military-robotics-contract-rtx-lockheed-martin-dominate-year-end-defense-deals/cAuXCP0RaWj"
+      },
+      {
+        "title": "Gary Black Compares Tesla Bulls To Titanic Captain, Says Robotaxi Success Isn't Enough To Save TSLA Stock — 'Never Saw The Giant Iceberg'",
+        "url": "https://stocktwits.com/news-articles/markets/equity/gary-black-tesla-bulls-titanic-captain-robotaxi-not-enough-save-tsla-stock/cAuXvAyRaW0"
+      },
       {
         "title": "Apollo's Torsten Slok Warns AI Boom Could Lose Steam In 2027, Says 'Headwinds' Could Drag On US Economic Growth",
         "url": "https://stocktwits.com/news-articles/markets/equity/apollo-torsten-slok-ai-boom-slowdown-warning-2027-us-economy/cAuXHFTRaWi"
@@ -541,16 +549,8 @@
       {
         "title": "New Chip Curbs And Gemini AI Hack Keep Tech Investors On Alert As 2026 Closes",
         "url": "https://stocktwits.com/news-articles/markets/equity/new-chip-curbs-and-gemini-ai-hack-keep-tech-investors-on-alert-as-2026-closes/cN3bRhLRaXv"
-      },
-      {
-        "title": "Coinbase CEO Sees Bitcoin At $400,000 By 2030 — Now His Own Strategist Warns The Rally Could Take Years",
-        "url": "https://stocktwits.com/news-articles/markets/equity/coinbase-ceo-sees-bitcoin-at-400-000-by-2030-now-his-own-strategist-warns-the-rally-could-take-years/cN3bRaZRaXH"
-      },
-      {
-        "title": "Nvidia's Business Strength, Trump Support And Mounting Probes — Wall Street's 2027 Price Targets Show A 167% Chasm",
-        "url": "https://stocktwits.com/news-articles/markets/equity/nvidia-s-business-strength-trump-support-and-mounting-probes-wall-street-s-2027-price-targets-show-a-167-chasm/cN3bGEgRaXu"
       }
     ],
-    "collected": "2027-01-02T09:22:26+00:00"
+    "collected": "2027-01-02T16:29:08+00:00"
   }
 }
